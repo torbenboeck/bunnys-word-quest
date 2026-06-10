@@ -10,10 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-001 Bootstrap the harness: copy `build.mjs`, `scripts/ralph.*`, `.claude/hooks/*`,
-      `scripts/codex-review.sh`, `scripts/gen-image.mjs`, `scripts/validate-assets.mjs`,
-      `package.json` scripts, and `tests/` scaffolding from the template + math game.
-      Confirm `smoke-perms` passes and `npm test` runs (empty-but-green).
 - [ ] T-002 Define the level data shape + JSON Schema in `spec/oracle/` (grid, cells,
       words-in-order, start cell, walls, optional teleporters, maxMoves, seed, locale).
 - [ ] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
@@ -44,3 +40,11 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
       wire into the build.
 
 ## Done
+
+- [x] T-001 Bootstrap the harness: copy `build.mjs`, `scripts/ralph.*`, `.claude/hooks/*`,
+      `scripts/codex-review.sh`, `scripts/gen-image.mjs`, `scripts/validate-assets.mjs`,
+      `package.json` scripts, and `tests/` scaffolding from the template + math game.
+      Confirm `smoke-perms` passes and `npm test` runs (empty-but-green). *(Done: harness
+      was pre-copied by `scripts/bootstrap-harness.ps1`; this task added `.gitignore`, fixed
+      the Windows path-containment bug in `pre_tool_write.sh` (+ UNC/traversal hardening per
+      Codex review), extended `smoke-perms.sh` regressions — all checks green, Codex PASS.)*
