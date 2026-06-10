@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "d": 1,
+  "seed": 1,
+  "locale": "da-DK",
+  "grid": { "rows": 5, "cols": 5 },
+  "start": { "r": 0, "c": 0 },
+  "cells": [
+    ".....",
+    ".SOL.",
+    ".....",
+    "..K..",
+    "....."
+  ],
+  "words": [
+    { "concept": "sun", "word": "SOL" }
+  ],
+  "maxMoves": 20
+}

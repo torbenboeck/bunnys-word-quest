@@ -10,8 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-002 Define the level data shape + JSON Schema in `spec/oracle/` (grid, cells,
-      words-in-order, start cell, walls, optional teleporters, maxMoves, seed, locale).
 - [ ] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
       continuous 8-dir route exists that spells every word in order within `maxMoves`.
 - [ ] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
@@ -41,6 +39,14 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-002 Define the level data shape + JSON Schema in `spec/oracle/` (grid, cells,
+      words-in-order, start cell, walls, optional teleporters, maxMoves, seed, locale).
+      *(Done: `spec/oracle/level.schema.json` (draft 2020-12, per-locale alphabet
+      conditionals, ß excluded per `[DECISION-D]`, 12×12 cap), normative companion
+      `spec/oracle/README.md` (cell encoding, route semantics, L1–L8 cross-field
+      invariants, `maxMoves` = solver bound per `[DECISION-C]`), one hand-verified
+      example per locale, and `tests/level-schema.test.mjs` + zero-dep subset validator
+      `tests/lib/schema-validator.mjs` — 42 tests incl. negative mutations.)*
 - [x] T-001 Bootstrap the harness: copy `build.mjs`, `scripts/ralph.*`, `.claude/hooks/*`,
       `scripts/codex-review.sh`, `scripts/gen-image.mjs`, `scripts/validate-assets.mjs`,
       `package.json` scripts, and `tests/` scaffolding from the template + math game.

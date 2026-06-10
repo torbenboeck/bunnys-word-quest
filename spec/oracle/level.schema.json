@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bunnys-word-quest.local/spec/oracle/level.schema.json",
+  "title": "Level",
+  "description": "One playable level of Bunny's Word Quest. This is the single interchange shape: genLevel(d, locale) emits it, solveLevel(level) consumes it, and spec/oracle/levels.json (T-004) freezes instances of it. Deterministic: a level is a pure function of (d, seed, locale) (spec/03). Cross-field invariants that JSON Schema cannot express are listed in spec/oracle/README.md and enforced by the loader test.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "d", "seed", "locale", "grid", "start", "cells", "words", "maxMoves"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Shape version; bump on breaking changes so frozen oracle cases can't silently drift."
+    },
+    "d": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Difficulty that produced this level (spec/04). Drives board size, word count, word length, walls, decoys."
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "uint32 PRNG seed. Campaign/Preset use detSeed(d); Random seeds at runtime (spec/03 Determinism). Never wall-clock derived."
+    },
+    "locale": {
+      "enum": ["da-DK", "en-US", "de-DE"],
+      "description": "Locale the puzzle was generated for. The image is shared across locales but the words (and so the board) are per-locale (spec/00, spec/02)."
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rows", "cols"],
+      "description": "Board dimensions. Cap 12x12 is binding (spec/04 Constraints, mobile readability).",
+      "properties": {
+        "rows": { "$ref": "#/$defs/gridDim" },
+        "cols": { "$ref": "#/$defs/gridDim" }
+      }
+    },
+    "start": {
+      "$ref": "#/$defs/cellRef",
+      "description": "The bunny's start cell. Must be a floor cell ('.') — the bunny starts on floor and walks to the first letter of word 1 (spec/01 mixed-board [DECISION])."
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 12,
+      "description": "Row-major board, one string per row, one character per cell: '.' floor (passable, no letter), '#' wall (impassable), or one uppercase letter tile (target-word letter or decoy). Diacritic letters (Æ Ø Å, Ä Ö Ü) are first-class tiles; ß never appears — words with ß are stored with SS ([DECISION-D] spec/02). Must measure exactly grid.rows x grid.cols (loader-checked).",
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 12,
+        "pattern": "^[A-ZÆØÅÄÖÜ.#]+$"
+      }
+    },
+    "words": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "description": "The level's target words IN SPELLING ORDER — the chained route spells words[0], then words[1], ... (spec/01 'The chained route'). maxItems mirrors the d-schedule's current top (4-6 words at d=11+, spec/04); adjust alongside difficulty tuning.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["concept", "word"],
+        "properties": {
+          "concept": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "Stable locale-neutral catalog id (spec/02); resolves to the shared picture shown in the HUD."
+          },
+          "word": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 7,
+            "pattern": "^[A-ZÆØÅÄÖÜ]+$",
+            "description": "The word to spell, uppercase, in this level's locale. Length 3-7 per the binding catalog tier table (spec/02). Must equal the catalog's word for (concept, locale)."
+          }
+        }
+      }
+    },
+    "maxMoves": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Upper bound on route length used by the BFS oracle to keep the search/routeCount finite, and to sanity-cap generated levels (minMoves <= maxMoves must hold). NOT a fail threshold: the runtime is forgiving and never fails on move count ([DECISION-C] spec/01); par for the star bonus is minMoves + slack, not maxMoves."
+    },
+    "teleporters": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "v1 (schemaVersion 1) levels contain NO teleporters — [DECISION-T] spec/01 is normative, so this array must be empty or absent (schema-enforced). The pair shape itself is defined at #/$defs/teleporterPair so the engine's state model stays teleporter-ready; v2 bumps schemaVersion and lifts this maxItems: 0 cap. Both endpoints of a pair must be floor cells (loader-checked).",
+      "items": { "$ref": "#/$defs/teleporterPair" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "locale": { "const": "da-DK" } }, "required": ["locale"] },
+      "then": {
+        "properties": {
+          "cells": { "items": { "pattern": "^[A-ZÆØÅ.#]+$" } },
+          "words": { "items": { "properties": { "word": { "pattern": "^[A-ZÆØÅ]+$" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "locale": { "const": "en-US" } }, "required": ["locale"] },
+      "then": {
+        "properties": {
+          "cells": { "items": { "pattern": "^[A-Z.#]+$" } },
+          "words": { "items": { "properties": { "word": { "pattern": "^[A-Z]+$" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "locale": { "const": "de-DE" } }, "required": ["locale"] },
+      "then": {
+        "properties": {
+          "cells": { "items": { "pattern": "^[A-ZÄÖÜ.#]+$" } },
+          "words": { "items": { "properties": { "word": { "pattern": "^[A-ZÄÖÜ]+$" } } } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "teleporterPair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["a", "b"],
+      "description": "v2 shape ([DECISION-T] spec/01): stepping on floor cell a moves the bunny to floor cell b (and vice versa). Defined here so the shape is pinned now; never instantiated in v1 levels.",
+      "properties": {
+        "a": { "$ref": "#/$defs/cellRef" },
+        "b": { "$ref": "#/$defs/cellRef" }
+      }
+    },
+    "gridDim": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 12,
+      "description": "3 is the geometric sanity floor (shortest catalog word is 3 letters + a distinct floor start); 12 is the binding mobile-readability cap (spec/04)."
+    },
+    "cellRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["r", "c"],
+      "description": "0-based board coordinate; must lie inside grid (loader-checked, schema only bounds it by the 12x12 cap).",
+      "properties": {
+        "r": { "type": "integer", "minimum": 0, "maximum": 11 },
+        "c": { "type": "integer", "minimum": 0, "maximum": 11 }
+      }
+    }
+  }
+}

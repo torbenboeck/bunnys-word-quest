@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "d": 3,
+  "seed": 42,
+  "locale": "de-DE",
+  "grid": { "rows": 6, "cols": 6 },
+  "start": { "r": 0, "c": 0 },
+  "cells": [
+    "......",
+    ".HUT..",
+    "......",
+    "..#...",
+    ".BÄR..",
+    "......"
+  ],
+  "words": [
+    { "concept": "hat", "word": "HUT" },
+    { "concept": "bear", "word": "BÄR" }
+  ],
+  "maxMoves": 30
+}

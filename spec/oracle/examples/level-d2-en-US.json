@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "d": 2,
+  "seed": 7,
+  "locale": "en-US",
+  "grid": { "rows": 6, "cols": 6 },
+  "start": { "r": 0, "c": 0 },
+  "cells": [
+    "......",
+    "..#...",
+    ".CAT..",
+    "......",
+    "...B..",
+    "......"
+  ],
+  "words": [
+    { "concept": "cat", "word": "CAT" }
+  ],
+  "maxMoves": 24
+}
