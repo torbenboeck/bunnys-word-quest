@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# run-supervised.sh — super-autonomous build for Bunny's Word Quest.
+# A worker Claude does one task per iteration (Codex-gated); a SUPERVISOR Claude triages any
+# escalation and unblocks with minimal human involvement. Project invariants are read from
+# CLAUDE.md + spec/ (NOT hardcoded here) so this stays correct as the spec evolves.
+#
+# Policy (low-interruption): up to 5 fix+re-review cycles per task; decide trivial/under-spec
+# calls yourself (log to docs/decisions.md); defer non-critical dead-ends to docs/backlog.md
+# and keep going; escalate to the human ONLY when genuinely stuck AND consequential.
+#
+# Usage:   export CODEX_REVIEW_CMD='codex exec --sandbox read-only -'
+#          bash scripts/run-supervised.sh
+# Watch:   bash scripts/watch-progress.sh   (second terminal)
+set -uo pipefail
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+: "${CODEX_REVIEW_CMD:?Set CODEX_REVIEW_CMD first (see docs/codex-review-setup.md).}"
+command -v claude >/dev/null 2>&1 || { echo "ERROR: 'claude' CLI not on PATH."; exit 1; }
+
+MAX_SUPERVISOR_ROUNDS="${MAX_SUPERVISOR_ROUNDS:-12}"
+export MAX_ITERATIONS="${MAX_ITERATIONS:-150}"
+
+# --- worker prompt: one task per iteration, Codex-gated, low-interruption policy ---
+export LOOP_PROMPT='Read CLAUDE.md and spec/ (the spec is normative — if it disagrees with code, the spec wins; if a point were ever unclear, escalate rather than guess, but note the spec is feature-complete with no [OPEN] items). Pick the first unchecked task in tasks.md. Implement it fully, honoring the non-negotiable invariants stated in CLAUDE.md and spec/ — in particular: determinism (Campaign/Preset levels are a pure function of (d, seed, locale); no wall-clock in generation); the BFS oracle (solveLevel) must agree EXACTLY with the runtime move()/spelling rules; one continuous chained route per level with no stranded letter cells; targets are child-readable single-token words from the curated catalog; trilingual da-DK/en-US/de-DE dict-sync stays structurally identical; mobile-first; local-only. Self-verify GREEN: tests + build (and lint/typecheck if present). Never proceed red. Then run the adversarial Codex review: bash scripts/codex-review.sh.
+
+REVIEW POLICY (minimize human interruptions):
+- You may run UP TO 5 fix+re-review cycles for this task. After each FAIL, fix what you can and re-review.
+- CLASSIFY every finding. CRITICAL = correctness, determinism, security, spec/rules fidelity (oracle vs runtime agreement, every level solvable as one chained route, no stranded letters), dict-sync breakage across the three locales, or invalid/contradictory accessibility markup. CRITICAL findings are ALWAYS blocking: fix them, never defer, never waive.
+- TRIVIAL / LOW-STAKES findings the spec under-determines (exact colour shade, copy wording, minor layout, naming): do NOT escalate. Pick the reasonable on-spec option yourself; if it is a judgment call you MAY ask Codex to choose and follow its pick. Record a one-line rationale in docs/decisions.md and proceed.
+- If after up to 5 cycles a finding still cannot reach PASS, judge whether it is DEFERRABLE: non-critical, does not break the playable game, reversible later without large blast-radius, and does not block other tasks. If deferrable: append it to docs/backlog.md (task id, finding, why deferred, suggested fix); and if everything CRITICAL is green, commit the task (note the deferred item in the commit message), move it to ## Done, and CONTINUE to the next task.
+- ESCALATE to a human (append a "## NEEDS-HUMAN: <crisp either/or>" entry to docs/escalations.md and stop) ONLY if the issue is genuinely blocking AND either deciding now would be hard to reverse / high blast-radius, OR it blocks the other remaining tasks too. When unsure between DEFER and ESCALATE, prefer DEFER and keep going.
+
+On PASS: make one local commit, apply the tasks.md idempotency rule, move the task to ## Done. Never weaken tests, hooks, .claude/settings, or the Codex review gate to make something pass. Local git only — never add a remote or push. When all tasks are done and the last non-empty line of verification.md is DONE, stop. State lives in files; do not rely on memory from previous turns.'
+
+# --- supervisor/arbiter prompt: resolve or defer; escalate only when stuck AND consequential ---
+RESOLVER_PROMPT='You are the SUPERVISOR/ARBITER for an autonomous build of Bunny'\''s Word Quest. The worker recorded a blocker in docs/escalations.md (the newest open entry has a "## " heading). Read it, the cited docs/reviews/ file(s), CLAUDE.md, the relevant spec/, and the git diff. Unblock the build with MINIMAL human involvement.
+
+RESOLVE-YOURSELF whenever possible: tooling artifacts, review false positives, clear correctness fixes, and trivial/aesthetic/ambiguous-but-reversible choices the spec under-determines (pick the reasonable on-spec option; you may rely on the Codex review as the gate). Apply the minimal change, record the decision + rationale in docs/decisions.md, and DELETE the resolved entry from docs/escalations.md so the build continues.
+
+DEFER when a finding is non-critical, does not break the playable game, is reversible later without large blast-radius, and does not block other tasks: move it to docs/backlog.md (with context + suggested fix), record the call in docs/decisions.md, DELETE the escalations entry, and let the loop continue.
+
+ESCALATE-TO-HUMAN (rewrite that entry heading to start with "## NEEDS-HUMAN:" and stop) ONLY if it is genuinely blocking AND either deciding now is hard to reverse / high blast-radius, OR it blocks all other remaining tasks. When unsure, prefer DEFER.
+
+CRITICAL correctness/determinism/security/spec-fidelity (oracle vs runtime, solvable chained route, trilingual dict-sync) and invalid-a11y-markup are NEVER deferred. Never weaken tests, hooks, .claude/settings, or the review gate. Stay in the repo; local git only; never push. Make no changes beyond resolving the escalation.'
+
+open_escalation() { [ -f docs/escalations.md ] && grep -qE '^## ' docs/escalations.md; }
+needs_human()     { [ -f docs/escalations.md ] && grep -qE '^## NEEDS-HUMAN' docs/escalations.md; }
+is_done()         { [ "$(awk 'NF{l=$0} END{print l}' verification.md 2>/dev/null)" = "DONE" ]; }
+
+ts="$(date +%Y%m%d-%H%M%S)"; log="logs/supervised-$ts.log"; mkdir -p logs docs
+echo "== Supervised autonomous build — Bunny's Word Quest (low-interruption policy) =="
+echo "Log: $log   (follow: tail -f $log  |  dashboard: bash scripts/watch-progress.sh)"
+bash scripts/smoke-perms.sh || { echo "Smoke test failed — aborting."; exit 1; }
+
+{
+for round in $(seq 1 "$MAX_SUPERVISOR_ROUNDS"); do
+  echo ""; echo "############ supervised round $round / $MAX_SUPERVISOR_ROUNDS ############"
+  bash scripts/ralph.sh
+  rc=$?
+  if is_done; then echo ">> BUILD COMPLETE — verification.md ends with DONE."; exit 0; fi
+  if open_escalation; then
+    if needs_human; then
+      echo ">> NEEDS-HUMAN escalation — stopping for your decision. See docs/escalations.md."; printf '\a'; exit 3
+    fi
+    echo ">> Escalation detected — invoking supervisor to triage..."
+    claude --dangerously-skip-permissions -p "$RESOLVER_PROMPT" || echo "WARN: supervisor invocation exited non-zero."
+    if needs_human; then
+      echo ">> Supervisor escalated to you (NEEDS-HUMAN). Stopping. See docs/escalations.md."; printf '\a'; exit 3
+    elif open_escalation; then
+      echo ">> Supervisor left an unresolved entry — stopping for safety. See docs/escalations.md."; printf '\a'; exit 3
+    else
+      echo ">> Supervisor resolved/deferred it (see docs/decisions.md + docs/backlog.md). Resuming worker..."; continue
+    fi
+  fi
+  echo ">> Worker stopped (rc=$rc) without DONE and without an open escalation — see the log above."; exit "$rc"
+done
+echo ">> Hit MAX_SUPERVISOR_ROUNDS ($MAX_SUPERVISOR_ROUNDS) — stopping so this can't ping-pong forever."; exit 4
+} 2>&1 | tee "$log"

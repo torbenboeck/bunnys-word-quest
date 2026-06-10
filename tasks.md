@@ -1,0 +1,46 @@
+# Tasks — Bunny's Word Quest
+
+Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then move the
+`- [x]` line to `## Done` (idempotency rule: each `T-NNN` appears exactly once across
+`## Tasks` + `## Done`; never reuse IDs).
+
+> **Feature-complete spec:** every design choice is resolved (`[DECISION]` in `spec/`); there
+> are no `[OPEN]` items. Ralph can run the queue end to end without stopping to ask. If a real
+> ambiguity surfaces mid-build, escalate per CLAUDE.md rather than guessing.
+
+## Tasks
+
+- [ ] T-001 Bootstrap the harness: copy `build.mjs`, `scripts/ralph.*`, `.claude/hooks/*`,
+      `scripts/codex-review.sh`, `scripts/gen-image.mjs`, `scripts/validate-assets.mjs`,
+      `package.json` scripts, and `tests/` scaffolding from the template + math game.
+      Confirm `smoke-perms` passes and `npm test` runs (empty-but-green).
+- [ ] T-002 Define the level data shape + JSON Schema in `spec/oracle/` (grid, cells,
+      words-in-order, start cell, walls, optional teleporters, maxMoves, seed, locale).
+- [ ] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
+      continuous 8-dir route exists that spells every word in order within `maxMoves`.
+- [ ] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
+      `{solvable, minMoves, wordPaths}`; unit tests load it so spec & tests can't drift.
+- [ ] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
+      `(d, seed, locale)`): lay the chained route, place word letters, fill decoys + walls,
+      cleanup stranded letters, confirm via `solveLevel`.
+- [ ] T-006 Concept catalog + dict-sync: `concept → {image, da, en, de, difficulty}`. Author
+      the v1 catalog (**80 target, 40 MVP floor**, tiered easy/core/long per `spec/02`) under
+      the binding curation rules (single-token in every locale, closed compounds ok, common
+      spelling, no offensive content, 1 image per concept). Wire the trilingual dict-sync test
+      AND a catalog-validity test (every concept: image + da/en/de single-token + difficulty).
+      Include the i18n **Meta** block with per-locale `appName` (Bunnys Sprogeventyr / Bunny's
+      Word Quest / Bunnys Wortabenteuer) driving title + manifest name; normalise German ß→SS;
+      diacritics as own tiles.
+- [ ] T-007 Presentation: board render, bunny sprite + 8-dir movement (tap/arrows),
+      active-picture cue, per-letter progress feedback, win/lose overlay.
+- [ ] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
+      (`bunnys-word-quest-progress`, migration chain).
+- [ ] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
+- [ ] T-010 Help flow: guided sequence of 5 words.
+- [ ] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
+- [ ] T-012 Art: freeze bunny style; use `art/CONCEPT-IMAGE-PROMPT.md` to generate **one sprite
+      per catalog concept** (1:1 coverage), reconciling its palette with the frozen bunny style;
+      validate with `node scripts/validate-assets.mjs` (fails if any concept image is missing);
+      wire into the build.
+
+## Done
