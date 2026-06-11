@@ -17,8 +17,25 @@ ASCII, never localised). **Localised store/display names** live in `INLINE_DICTS
 
 ## Source of truth
 The specification in `spec/` (start at `spec/00-overview.md`) is **normative**. If code and
-spec disagree, the spec wins. **If the spec is unclear, silent, or marked `[OPEN]`: STOP and
-ASK — do not guess.** Resolved choices are marked `[DECISION]` with rationale.
+spec disagree, the spec wins. Resolved choices are marked `[DECISION]` with rationale; an
+explicit `[OPEN]` marker is a deliberate user call — surface those. (The v1 spec has no `[OPEN]`
+items.)
+
+## Clarification & escalation policy (provisional-decision-first)
+When the spec is silent, or two passages appear to conflict, **do not halt by default** — apply
+this order:
+1. **Decide it yourself when you responsibly can.** If you can state a defensible, spec-consistent
+   default — including a clear recommendation between options — TAKE IT. Record it in
+   `docs/decisions.md` tagged `[PROVISIONAL]` (the choice, the rationale, the rejected
+   alternative, how to reverse it) and **continue**. Most "spec is unclear" moments are this.
+2. **Escalate** (append `## NEEDS-HUMAN: …` to `docs/escalations.md`, which halts the loop) **only
+   when BOTH:** (a) you genuinely cannot choose responsibly — the options diverge in *user-facing
+   product direction or values*, the user's call, not a code detail; **AND** (b) the choice is hard
+   to reverse / high blast-radius, or it blocks all remaining work.
+3. **An upcoming freeze or ordering dependency is NOT, by itself, a reason to halt.** Make the
+   provisional call now, proceed, and tag it `[REVISIT]`; reversing a freshly-frozen artifact early
+   is cheap. Escalate only if un-freezing later would be genuinely expensive.
+When in doubt, prefer a logged provisional decision over a human halt.
 
 ## Working mode (autonomous, local-only)
 State lives in **files and git**, not in context. Each Ralph iteration starts fresh.
@@ -54,7 +71,9 @@ solver scaffolding) into a kit both inline at build time. See `spec/06-shared-ki
 - **Determinism.** Campaign/preset levels are a pure function of difficulty `d` (+ locale). No wall-clock in generation.
 - **Targets readable by a child.** Words come from the curated concept catalog, bounded by board size; no obscure words.
 - **Up to 5 fix+re-review cycles** per task; decide trivia yourself (log to `docs/decisions.md`),
-  defer non-critical to `docs/backlog.md`, escalate only when genuinely stuck AND consequential.
+  defer non-critical to `docs/backlog.md`, and follow the **Clarification & escalation policy**
+  above — prefer a logged provisional decision over halting; escalate only when genuinely a user
+  product/values call AND costly to reverse.
 
 ## Conventions
 - Code, identifiers, comments, filenames, technical docs: **English**. Comment the **why**.

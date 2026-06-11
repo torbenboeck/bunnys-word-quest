@@ -10,8 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
-      continuous 8-dir route exists that spells every word in order within `maxMoves`.
 - [ ] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
       `{solvable, minMoves, wordPaths}`; unit tests load it so spec & tests can't drift.
 - [ ] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
@@ -39,6 +37,16 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
+      continuous 8-dir route exists that spells every word in order within `maxMoves`.
+      *(Done: DOM-free engine region in `src/index.src.html` — `WordGrid` + shared pure
+      transition `applyStep` (8-dir unit steps, floor travel/reset, next-letter gate,
+      Boggle no-reuse within a word, forgiving win) + `solveLevel` layered BFS over the
+      SAME transition (oracle/runtime agreement by construction; route replay test).
+      Cross-word cell reuse resolved by human as Option A (runtime allows; "distinct
+      cells across words" is a generator placement guarantee) — spec amended. 31 engine
+      tests incl. hand-computed spec examples; build green; Codex PASS on cycle 4 after
+      fixing a stale escalate-first instruction in `run-supervised.sh`.)*
 - [x] T-002 Define the level data shape + JSON Schema in `spec/oracle/` (grid, cells,
       words-in-order, start cell, walls, optional teleporters, maxMoves, seed, locale).
       *(Done: `spec/oracle/level.schema.json` (draft 2020-12, per-locale alphabet

@@ -1,4 +1,4 @@
-/* Bunny's Math Quest build:
+/* Bunny's Word Quest build:
    src/index.src.html (readable source)  ->  index.html (obfuscated deploy artifact).
    - minifies the <style> block
    - terser (mangle + compress) then javascript-obfuscator (moderate) on the <script>
@@ -17,17 +17,16 @@ const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'ut
 const VERSION = PKG.version;
 
 // Identifiers that must survive obfuscation so tests + e2e can drive the game.
+// The runtime/e2e window API joins this list when the presentation layer lands (T-007+).
 const RESERVED = [
-  'getLevel', 'loadLevelRef', 'makeRandomRef', 'nextRef', 'setLanguage',
-  'gameState', 'progress', 'isLevelUnlocked', 'showMenu', 'startMode', 'cqTest',
-  'BMQ_VERSION', 'shouldShowContinue', 'explainEquation'
+  'BWQ_VERSION'
 ];
 
 const SEO_META = [
-  '  <meta name="description" content="Bunny\'s Math Quest — a calm grid puzzle: you are a number, reshaped by operator cells on the way to a target. Three languages, mobile-first, no sign-up.">',
+  '  <meta name="description" content="Bunny\'s Word Quest — a calm grid puzzle: walk the bunny across letter tiles to spell the word each picture shows. Three languages, mobile-first, no sign-up.">',
   '  <meta name="color-scheme" content="dark">',
-  '  <meta property="og:title" content="Bunny\'s Math Quest">',
-  '  <meta property="og:description" content="A calm grid-number puzzle for curious minds.">',
+  '  <meta property="og:title" content="Bunny\'s Word Quest">',
+  '  <meta property="og:description" content="A calm letter-grid spelling game for early readers.">',
   '  <meta property="og:type" content="website">'
 ].join('\n');
 
@@ -72,13 +71,15 @@ async function build() {
     reservedNames: RESERVED.map(n => '^' + n + '$')
   }).getObfuscatedCode();
 
-  const versionTag = '\n  <script>window.BMQ_VERSION = "' + VERSION + '";</script>';
+  const versionTag = '\n  <script>window.BWQ_VERSION = "' + VERSION + '";</script>';
   // NB: run the <script> replace BEFORE injecting the version <script> via the title,
   // so the non-greedy match consumes the (single) main script, not the version tag.
   const out = src
     .replace(/<style>[\s\S]*?<\/style>/i, () => '<style>' + minCss + '</style>')
     .replace(/<script>[\s\S]*?<\/script>/i, () => '<script>' + obf + '</script>')
-    .replace(/<title>[\s\S]*?<\/title>/i, () => '<title>Bunny\'s Math Quest</title>\n' + SEO_META + versionTag);
+    // Title placeholder: the per-locale store name (INLINE_DICTS meta.appName) takes
+    // over at runtime once the T-006 dictionaries land (spec/05).
+    .replace(/<title>[\s\S]*?<\/title>/i, () => '<title>Bunny\'s Word Quest</title>\n' + SEO_META + versionTag);
 
   fs.writeFileSync(OUT, out, 'utf8');
   const kb = (Buffer.byteLength(out, 'utf8') / 1024).toFixed(1);

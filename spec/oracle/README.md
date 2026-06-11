@@ -43,8 +43,10 @@ da-DK `A–Z Æ Ø Å`, en-US `A–Z`, de-DE `A–Z Ä Ö Ü`.
 - Word `i+1` begins when the bunny steps onto its (visibly marked) first-letter cell
   after completing word `i` ([DECISION-B]); that cell must be reachable from word
   `i`'s last cell over floor cells.
-- Within a single word, no letter cell is reused (Boggle rule); across words, paths
-  use distinct letter cells in v1.
+- Within a single word, no letter cell is reused (Boggle rule). **Across words there is no
+  runtime reuse restriction** — a cell may be re-entered for a later word; the oracle state
+  tracks the current word only. "Distinct letter cells across words" is a **generator placement
+  guarantee**, not a movement rule (Option A — `docs/decisions.md`).
 
 ## `maxMoves` is a solver bound, not a fail threshold
 
@@ -65,8 +67,8 @@ checks L1–L4 structurally today, and the engine tests (T-003/T-005) own L5–L
   have no teleporters** — field absent or empty, [DECISION-T] — is schema-enforced:
   `schemaVersion: 1` caps `teleporters` at `maxItems: 0`; the pair shape is pinned at
   `#/$defs/teleporterPair` for v2, which bumps `schemaVersion` and lifts the cap.)
-- **L4** The board has at least `Σ word lengths` letter cells (distinct cells per
-  word and across words, spec/01).
+- **L4** The board has at least `Σ word lengths` letter cells (the generator places
+  distinct cells per word and across words — a placement guarantee, not a runtime rule; spec/01).
 - **L5** `solveLevel(level).solvable === true` and `minMoves ≤ maxMoves` — the chained
   route exists.
 - **L6** Every `(concept, word)` pair matches the concept catalog for `locale`

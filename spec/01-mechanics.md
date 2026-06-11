@@ -28,9 +28,14 @@ start(floor) →travel→ w1[0] w1[1] … w1[k1] →travel→ w2[0] … w2[k2] �
   letters are `wi` in order.
 - After finishing `wi`, the bunny **continues from its current cell** across floor cells to
   reach `w(i+1)[0]`. This travel segment is what makes the level feel like one journey.
-- `[DECISION]` **No cell reuse within a single word** (Boggle rule). Across different words,
-  word paths use **distinct letter cells** in v1 (independent placements) — crossing/shared
-  letters are a future extension.
+- `[DECISION]` **No cell reuse within a single word** (Boggle rule). **Across words the runtime
+  imposes no reuse restriction** — a letter cell may be re-entered to spell a later word. The
+  oracle/runtime tracks visited cells **for the current word only** (cf. the state tuple in
+  `spec/03-generation.md`); a tile showing the next needed letter is always enterable. The
+  "**distinct letter cells across words**" property is a **generator placement guarantee** (each
+  word is laid on fresh cells, so intended routes never *need* reuse) — **not** a movement rule.
+  Crossing/shared *placements* remain a future extension. *(Resolved Option A, 2026-06 — see
+  `docs/decisions.md`.)*
 
 ## Which word am I spelling?
 The **active picture** (HUD) names the current target word. Letter-matching is against that

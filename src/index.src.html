@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bunny's Word Quest</title>
+<style>
+  /* Minimal shell — the real presentation layer (board, sprite, HUD) lands in T-007.
+     Palette seeded from Bunny's Math Quest so the sibling look carries over. */
+  :root{
+    --bg:#0f0f1a; --text:#e7e7f0; --muted:#9a9ab0; --accent:#e8c84a;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'Segoe UI', Tahoma, sans-serif;
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  main{ text-align:center; padding:24px; }
+  h1{ letter-spacing:1px; color:var(--accent); }
+  p{ color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bunny's Word Quest</h1>
+  <!-- Language-neutral engine self-check glyph (no localised copy before the T-006
+       dictionaries exist); replaced by the real UI in T-007. -->
+  <p data-status>…</p>
+</main>
+<script>
+"use strict";
+
+/* ===== engine: WordGrid model + step semantics + BFS oracle (DOM-free) ===== */
+// @@ENGINE_START@@
+// The runtime move() (T-007) and the BFS oracle below share the SAME pure transition
+// (applyStep), so the live rules and the oracle cannot drift apart (spec/03: "the
+// success condition must match the runtime move() exactly").
+//
+// Level shape: spec/oracle/level.schema.json (schemaVersion 1 — no teleporters in v1,
+// [DECISION-T]; the state model is teleporter-ready in that a step lands on a cell,
+// which v2 may map to a non-adjacent partner cell).
+//
+// Rules implemented here (spec/01 + spec/oracle/README.md):
+//  - 8-direction steps, one cell per step; walls and out-of-bounds always block.
+//  - Floor is always walkable (travel, [DECISION-A]). A floor step taken with a word
+//    half-spelled abandons that attempt (matched/visited reset): a word only counts
+//    when spelled as a CONTIGUOUS run of adjacent letter cells (spec/01), and the
+//    forgiving model means abandoning costs nothing ([DECISION-C]).
+//  - A letter cell is enterable only when it carries the next needed letter of the
+//    active word ([DECISION-A]: "Letter-matching is against that word only", spec/01)
+//    and was not already used in the current word attempt (Boggle rule, spec/01).
+//    There is deliberately NO memory of cells spent by completed words: spec/03
+//    normatively defines the oracle state as (cell, wordIndex, lettersMatchedInCurrent-
+//    Word, visitedCellsForCurrentWord) — current-word visited only. The spec/01 line
+//    "across different words, word paths use distinct letter cells in v1 (independent
+//    placements)" is the GENERATOR's placement guarantee (T-005 places each word on
+//    fresh cells, so intended routes never need reuse); it is not a movement rule, and
+//    enforcing it here would contradict the spec/03 state tuple.
+//  - Completing word i advances to word i+1; completing the last word wins. There is
+//    no fail state ([DECISION-C]); level.maxMoves only bounds the oracle's search.
+//
+// Determinism: no randomness, no wall-clock, no DOM in this region (a unit test scans
+// the extracted source for the banned globals).
+
+const DIRS8 = [
+  [-1, -1], [-1, 0], [-1, 1],
+  [ 0, -1],          [ 0, 1],
+  [ 1, -1], [ 1, 0], [ 1, 1]
+];
+const ROUTE_CAP = 64; // saturating cap on routeCount (math-game convention)
+
+class WordGrid {
+  constructor(level) {
+    const rows = level.grid.rows, cols = level.grid.cols;
+    // Split by code point: the diacritic tiles (Æ Ø Å Ä Ö Ü) are one cell each.
+    const cells = level.cells.map(row => [...row]);
+    if (cells.length !== rows) {
+      throw new Error('WordGrid: cells has ' + cells.length + ' rows, grid.rows is ' + rows);
+    }
+    cells.forEach((row, r) => {
+      if (row.length !== cols) {
+        throw new Error('WordGrid: row ' + r + ' has ' + row.length + ' cells, grid.cols is ' + cols);
+      }
+    });
+    this.rows = rows;
+    this.cols = cols;
+    this.cells = cells;
+    this.start = { r: level.start.r, c: level.start.c };
+    if (!this.inBounds(this.start.r, this.start.c) || !this.isFloor(this.start.r, this.start.c)) {
+      throw new Error('WordGrid: start must be an in-bounds floor cell (spec/01 mixed-board)');
+    }
+    if (!Array.isArray(level.words) || level.words.length === 0) {
+      throw new Error('WordGrid: level has no words');
+    }
+    this.words = level.words.map(w => ({ concept: w.concept, word: w.word, letters: [...w.word] }));
+    this.maxMoves = level.maxMoves;
+  }
+  inBounds(r, c) { return r >= 0 && r < this.rows && c >= 0 && c < this.cols; }
+  at(r, c) { return this.cells[r][c]; }
+  isFloor(r, c) { return this.at(r, c) === '.'; }
+  isWall(r, c) { return this.at(r, c) === '#'; }
+  isLetter(r, c) { const ch = this.at(r, c); return ch !== '.' && ch !== '#'; }
+}
+
+// The bunny's full game state. `visited` is the ORDERED list of "r,c" keys consumed by
+// the current word attempt: order is the word path so far, membership is the Boggle rule.
+function initialState(grid) {
+  return { r: grid.start.r, c: grid.start.c, wordIndex: 0, matched: 0, visited: [], moves: 0, won: false };
+}
+
+// Pure transition: one 8-dir step by (dr, dc). Returns null when the move is rejected
+// (the runtime shows the soft "illegal move" cue, [DECISION-A]) or { state, event }:
+//   'travel'  floor step with no word in progress
+//   'reset'   floor step that abandoned a half-spelled word (contiguity, spec/01)
+//   'letter'  matched the next needed letter
+//   'word'    completed word i (i+1 becomes active, [DECISION-B] marker moves on)
+//   'win'     completed the last word
+function applyStep(grid, state, dr, dc) {
+  if (state.won) return null;
+  // One cell per step, 8 directions only (spec/01 Movement) — guard the shared
+  // transition itself so no caller can jump cells or "move" in place.
+  if (dr < -1 || dr > 1 || dc < -1 || dc > 1 || (dr === 0 && dc === 0)) return null;
+  const r = state.r + dr, c = state.c + dc;
+  if (!grid.inBounds(r, c) || grid.isWall(r, c)) return null;
+  const moves = state.moves + 1;
+  if (grid.isFloor(r, c)) {
+    const event = state.matched > 0 ? 'reset' : 'travel';
+    return { state: { r, c, wordIndex: state.wordIndex, matched: 0, visited: [], moves, won: false }, event };
+  }
+  const word = grid.words[state.wordIndex];
+  if (grid.at(r, c) !== word.letters[state.matched]) return null;
+  const key = r + ',' + c;
+  if (state.visited.indexOf(key) !== -1) return null; // Boggle: no reuse within one word
+  const matched = state.matched + 1;
+  if (matched === word.letters.length) {
+    const wordIndex = state.wordIndex + 1;
+    const won = wordIndex === grid.words.length;
+    return { state: { r, c, wordIndex, matched: 0, visited: [], moves, won }, event: won ? 'win' : 'word' };
+  }
+  return {
+    state: { r, c, wordIndex: state.wordIndex, matched, visited: state.visited.concat(key), moves, won: false },
+    event: 'letter'
+  };
+}
+
+// BFS oracle (spec/03): exhaustive layered search over applyStep, depth <= level.maxMoves.
+// Returns { solvable, minMoves, wordPaths, routeCount, route }:
+//   minMoves   length of the shortest winning walk (-1 when unsolvable); defines par
+//              for the "neat route" star ([DECISION-C]), never a fail threshold.
+//   wordPaths  for ONE shortest walk: each word's letter cells [{r,c},...] in spelling order.
+//   routeCount distinct shortest winning walks, saturating at ROUTE_CAP (= 64).
+//   route      that walk's full cell sequence incl. start and travel cells — additive
+//              beyond the spec'd four fields; tests replay it through applyStep to pin
+//              oracle/runtime agreement.
+function solveLevel(level) {
+  const grid = new WordGrid(level);
+  const start = initialState(grid);
+  // Canonical state key: future legality depends on visited MEMBERSHIP only, so the
+  // key sorts it — equivalent attempts merge and their walk counts add up.
+  const keyOf = s => s.r + ',' + s.c + '|' + s.wordIndex + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
+  const seen = new Set([keyOf(start)]);
+  let frontier = [{ state: start, count: 1, parent: null }];
+  for (let depth = 1; depth <= grid.maxMoves; depth++) {
+    const layer = new Map();
+    let winCount = 0, winNode = null;
+    for (const node of frontier) {
+      for (const d of DIRS8) {
+        const res = applyStep(grid, node.state, d[0], d[1]);
+        if (!res) continue;
+        if (res.state.won) {
+          winCount = Math.min(ROUTE_CAP, winCount + node.count);
+          if (!winNode) winNode = { state: res.state, count: node.count, parent: node };
+          continue;
+        }
+        const k = keyOf(res.state);
+        const dup = layer.get(k);
+        if (dup) { dup.count = Math.min(ROUTE_CAP, dup.count + node.count); continue; }
+        if (seen.has(k)) continue; // reached in an earlier (shorter) layer already
+        seen.add(k);
+        layer.set(k, { state: res.state, count: node.count, parent: node });
+      }
+    }
+    if (winNode) {
+      const chain = [];
+      for (let n = winNode; n; n = n.parent) chain.push(n.state);
+      chain.reverse();
+      const wordPaths = grid.words.map(() => []);
+      for (let i = 1; i < chain.length; i++) {
+        const prev = chain[i - 1], cur = chain[i];
+        // A step advanced the active word iff matched grew or the word completed.
+        if (cur.wordIndex > prev.wordIndex || cur.matched > prev.matched) {
+          wordPaths[prev.wordIndex].push({ r: cur.r, c: cur.c });
+        }
+      }
+      return {
+        solvable: true,
+        minMoves: depth,
+        wordPaths,
+        routeCount: winCount,
+        route: chain.map(s => ({ r: s.r, c: s.c }))
+      };
+    }
+    frontier = Array.from(layer.values());
+    if (frontier.length === 0) break; // search space exhausted before maxMoves
+  }
+  return { solvable: false, minMoves: -1, wordPaths: [], routeCount: 0, route: [] };
+}
+// @@ENGINE_END@@
+
+/* Boot stub (real UI lands in T-007): solve a tiny fixed level so the BUILT artifact
+   proves the engine survived minify+obfuscation. Output is a language-neutral glyph —
+   localised copy arrives with the T-006 dictionaries. */
+(function () {
+  const demo = {
+    schemaVersion: 1, d: 1, seed: 1, locale: 'da-DK',
+    grid: { rows: 5, cols: 5 },
+    start: { r: 0, c: 0 },
+    cells: ['.....', '.SOL.', '.....', '..K..', '.....'],
+    words: [{ concept: 'sun', word: 'SOL' }],
+    maxMoves: 20
+  };
+  const el = document.querySelector('[data-status]');
+  try {
+    const res = solveLevel(demo);
+    el.textContent = (res.solvable && res.minMoves === 3) ? '✓' : '✗';
+  } catch (e) {
+    el.textContent = '✗';
+  }
+})();
+</script>
+</body>
+</html>
