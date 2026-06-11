@@ -13,6 +13,23 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   call that should have been made [PROVISIONAL] and deferred rather than halting — policy
   updated accordingly in CLAUDE.md + run-supervised.sh.)
 
+- **T-004 [PROVISIONAL]** `levels.json` may contain explicitly marked **non-shippable
+  oracle-behaviour pins** (e.g. an unsolvable walled board freezing the failure contract
+  `solvable:false / minMoves:-1 / wordPaths:[]`, and the Option-A cross-word-reuse case).
+  Rationale: spec/03 types the frozen expectation as `{solvable, minMoves, wordPaths}` —
+  `solvable` would be vacuous if every case had to be solvable — and the generator's
+  verify step needs the rejection contract pinned. Codex cycle 1 read README L5
+  ("solvable === true") as binding for ALL serialized levels; resolved by scoping L5–L8
+  to shippable levels in `spec/oracle/README.md` and adding a machine-readable
+  `oracleBehaviourPin: true` flag that the loader test enforces (every unflagged case
+  MUST satisfy L5). Rejected alternative: dropping negative cases entirely — would leave
+  the solver's failure contract untested and drift-prone. Reverse by deleting the flag +
+  README paragraph. Note: Codex's sub-claim that headroom (`maxMoves > minMoves`)
+  violates L5 was a misreading — L5 says `minMoves ≤ maxMoves` ([DECISION-C]).
+- **T-004** Codex cycle 1 also caught committed-artifact churn: `npm run build` (run as
+  the green gate) rewrites `index.html` nondeterministically (obfuscator) even when
+  `src/index.src.html` is unchanged. Reverted via `git checkout -- index.html`; rule of
+  thumb logged: only commit a rebuilt `index.html` when the source actually changed.
 - **T-001** `pre_tool_write.sh` blocked ALL in-repo absolute-path writes on Windows: the
   harness JSON-escapes backslashes in `file_path` (`D:\\...`), and `tr '\\' '/'` turned
   them into `//`, breaking the prefix match against the project root. Fixed by squeezing

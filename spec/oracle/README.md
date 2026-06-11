@@ -14,6 +14,11 @@ the **level interchange shape** plus, from T-004 on, the frozen oracle cases
    `{ solvable, minMoves, wordPaths, routeCount }` (`spec/03-generation.md`).
 3. **Frozen oracle cases** — `levels.json` (T-004) maps `(d, seed, locale)` to a level
    plus its expected solve result; serialized levels must validate against the schema.
+   Because the frozen expectation pins the **whole** solver contract (`spec/03` types it
+   `{ solvable, minMoves, wordPaths }`), the file may contain explicitly marked
+   **oracle-behaviour pins** that are NOT shippable levels — e.g. an unsolvable board
+   freezing the failure contract (`solvable: false, minMoves: -1, wordPaths: []`),
+   exactly what the generator's verify step rejects-and-rerolls on.
 
 Determinism (`spec/03`): a Campaign/Preset level is a **pure function of `(d, seed,
 locale)`** with `seed = detSeed(d)`; the JSON form is a freeze of that function's
@@ -58,8 +63,12 @@ unrelated to `maxMoves`.
 
 ## Cross-field invariants (normative, beyond JSON Schema)
 
-JSON Schema cannot express these; the loader test (`tests/level-schema.test.mjs`)
-checks L1–L4 structurally today, and the engine tests (T-003/T-005) own L5–L8:
+JSON Schema cannot express these; the loader tests (`tests/level-schema.test.mjs`,
+`tests/oracle-levels.test.mjs`) check L1–L4 structurally via the shared
+`tests/lib/level-invariants.mjs`, and the engine tests (T-003/T-005) own L5–L8.
+L1–L4 hold for **every** serialized level; L5–L8 are invariants of **shippable**
+levels (generator output and any `levels.json` case not marked as an
+oracle-behaviour pin — see "One shape, three uses" above):
 
 - **L1** `cells.length === grid.rows` and every row string has length `grid.cols`.
 - **L2** `start` is in bounds and a floor cell (`.`).
@@ -70,7 +79,9 @@ checks L1–L4 structurally today, and the engine tests (T-003/T-005) own L5–L
 - **L4** The board has at least `Σ word lengths` letter cells (the generator places
   distinct cells per word and across words — a placement guarantee, not a runtime rule; spec/01).
 - **L5** `solveLevel(level).solvable === true` and `minMoves ≤ maxMoves` — the chained
-  route exists.
+  route exists. (`≤`, not `=`: `maxMoves` is a search bound with headroom, see above.
+  Shippable levels only — an oracle-behaviour pin in `levels.json` may freeze the
+  unsolvable contract instead.)
 - **L6** Every `(concept, word)` pair matches the concept catalog for `locale`
   (T-006), and `word` is child-readable (catalog curation rules, spec/02).
 - **L7** No stranded letter cells after `reachableCleanup` (spec/03).

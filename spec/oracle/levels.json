@@ -1,0 +1,325 @@
+{
+  "$comment": "T-004: frozen executable-oracle cases (spec/03 'Executable oracle file'). Each case maps a (d, seed, locale)-keyed level (validating against level.schema.json) to its expected solveLevel result {solvable, minMoves, wordPaths} — HAND-COMPUTED on the printed grids so the oracle is checked against the spec, not against itself. tests/oracle-levels.test.mjs loads this file, so spec and tests cannot drift. source: 'hand-authored' cases pin solveLevel/applyStep semantics; T-005 appends source: 'generator' cases frozen from genLevel output (for those the test additionally asserts genLevel(d, seed, locale) reproduces the level exactly, invariant L8). oracleBehaviourPin: true marks a case as a NON-SHIPPABLE solver-contract pin (spec/oracle/README.md 'One shape, three uses'): exempt from the shippable-level invariants L5-L8 — the test enforces L5 on every case WITHOUT the flag. Every case's wordPaths are FORCED (unique across all shortest routes), so the expectation never depends on BFS tie-breaking. See spec/oracle/README.md.",
+  "cases": [
+    {
+      "name": "d1-da-straight-word",
+      "source": "hand-authored",
+      "notes": "Smallest shape: one 3-letter word, one decoy, no walls. Diagonal opener (0,0)->S(1,1) then O, L: minMoves 3.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 1,
+        "seed": 2,
+        "locale": "da-DK",
+        "grid": { "rows": 5, "cols": 5 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          ".....",
+          ".SOL.",
+          ".....",
+          "...K.",
+          "....."
+        ],
+        "words": [{ "concept": "sun", "word": "SOL" }],
+        "maxMoves": 20
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 3,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }]
+        ]
+      }
+    },
+    {
+      "name": "d1-en-travel-then-word-maxmoves-exact",
+      "source": "hand-authored",
+      "notes": "Start far from the word: 3 forced diagonal travel steps (4,4)->(3,3)->(2,2)->S(1,1), then U, N. minMoves 5 and maxMoves is EXACTLY 5: pins that maxMoves is an inclusive search bound, not headroom (spec/oracle/README.md).",
+      "level": {
+        "schemaVersion": 1,
+        "d": 1,
+        "seed": 3,
+        "locale": "en-US",
+        "grid": { "rows": 5, "cols": 5 },
+        "start": { "r": 4, "c": 4 },
+        "cells": [
+          ".....",
+          ".SUN.",
+          ".....",
+          ".....",
+          "....."
+        ],
+        "words": [{ "concept": "sun", "word": "SUN" }],
+        "maxMoves": 5
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 5,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }]
+        ]
+      }
+    },
+    {
+      "name": "d1-de-diacritic-tile",
+      "source": "hand-authored",
+      "notes": "German Ü is a first-class single tile ([DECISION-D] spec/02): TÜR is three cells. minMoves 3.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 1,
+        "seed": 4,
+        "locale": "de-DE",
+        "grid": { "rows": 5, "cols": 5 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          ".....",
+          ".TÜR.",
+          ".....",
+          "..K..",
+          "....."
+        ],
+        "words": [{ "concept": "door", "word": "TÜR" }],
+        "maxMoves": 20
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 3,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }]
+        ]
+      }
+    },
+    {
+      "name": "d2-en-double-letter",
+      "source": "hand-authored",
+      "notes": "MOON needs TWO distinct O tiles (Boggle rule: no reuse within a word, spec/01). Laid in a straight line so the path is forced: from M(1,1) only O(1,2) is adjacent, then O(1,3), N(1,4). minMoves 4.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 2,
+        "seed": 8,
+        "locale": "en-US",
+        "grid": { "rows": 6, "cols": 6 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          "......",
+          ".MOON.",
+          "......",
+          "..B...",
+          "......",
+          "......"
+        ],
+        "words": [{ "concept": "moon", "word": "MOON" }],
+        "maxMoves": 24
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 4,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }, { "r": 1, "c": 4 }]
+        ]
+      }
+    },
+    {
+      "name": "d2-en-unsolvable-walled-word",
+      "source": "hand-authored",
+      "oracleBehaviourPin": true,
+      "notes": "ORACLE-BEHAVIOUR pin, not a shippable level (the T-005 generator rejects-and-rerolls exactly this): CAT is sealed behind walls, so no chained route exists. Expected contract when unsolvable: solvable false, minMoves -1, wordPaths [].",
+      "level": {
+        "schemaVersion": 1,
+        "d": 2,
+        "seed": 99,
+        "locale": "en-US",
+        "grid": { "rows": 6, "cols": 6 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          "......",
+          "#####.",
+          "#CAT##",
+          "######",
+          "......",
+          "......"
+        ],
+        "words": [{ "concept": "cat", "word": "CAT" }],
+        "maxMoves": 24
+      },
+      "expected": {
+        "solvable": false,
+        "minMoves": -1,
+        "wordPaths": []
+      }
+    },
+    {
+      "name": "d3-en-wall-detour",
+      "source": "hand-authored",
+      "notes": "A wall row with a single gap at (1,5) forces a detour: 5 travel steps to the gap (Chebyshev((0,0),(1,5)) = 5), 4 more to C(3,1) (Chebyshev((1,5),(3,1)) = 4 over floor), then A, T. minMoves 11.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 3,
+        "seed": 9,
+        "locale": "en-US",
+        "grid": { "rows": 6, "cols": 6 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          "......",
+          "#####.",
+          "......",
+          ".CAT..",
+          "......",
+          "....B."
+        ],
+        "words": [{ "concept": "cat", "word": "CAT" }],
+        "maxMoves": 20
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 11,
+        "wordPaths": [
+          [{ "r": 3, "c": 1 }, { "r": 3, "c": 2 }, { "r": 3, "c": 3 }]
+        ]
+      }
+    },
+    {
+      "name": "d4-da-two-words-diacritic",
+      "source": "hand-authored",
+      "notes": "Two-word chain with a Danish Æ tile. ÆBLE: 4 moves from start. Travel E(1,4)->S(4,2): Chebyshev 3 over floor. SOL: +2. minMoves 9. SOL's L is forced to (4,4) — ÆBLE's L(1,3) is not adjacent to O(4,3).",
+      "level": {
+        "schemaVersion": 1,
+        "d": 4,
+        "seed": 21,
+        "locale": "da-DK",
+        "grid": { "rows": 7, "cols": 7 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          ".......",
+          ".ÆBLE..",
+          "......K",
+          ".......",
+          "..SOL..",
+          ".......",
+          "....#.."
+        ],
+        "words": [
+          { "concept": "apple", "word": "ÆBLE" },
+          { "concept": "sun", "word": "SOL" }
+        ],
+        "maxMoves": 24
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 9,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }, { "r": 1, "c": 4 }],
+          [{ "r": 4, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 4 }]
+        ]
+      }
+    },
+    {
+      "name": "d5-de-two-words-ss-normalised",
+      "source": "hand-authored",
+      "notes": "German Fuß is stored as FUSS ([DECISION-D]: ß never appears; the double S takes two distinct tiles). BÄR: 3 moves. Travel R(1,3)->F(4,2): Chebyshev 3 over floor around the (3,3) wall. FUSS: +3. minMoves 9.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 5,
+        "seed": 14,
+        "locale": "de-DE",
+        "grid": { "rows": 7, "cols": 7 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          ".......",
+          ".BÄR...",
+          ".......",
+          "...#...",
+          "..FUSS.",
+          ".......",
+          "......."
+        ],
+        "words": [
+          { "concept": "bear", "word": "BÄR" },
+          { "concept": "foot", "word": "FUSS" }
+        ],
+        "maxMoves": 30
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 9,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }],
+          [{ "r": 4, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 4 }, { "r": 4, "c": 5 }]
+        ]
+      }
+    },
+    {
+      "name": "d6-da-cross-word-reuse-option-a",
+      "source": "hand-authored",
+      "oracleBehaviourPin": true,
+      "notes": "ORACLE-BEHAVIOUR pin for Option A (docs/decisions.md, spec/01): the runtime imposes no cross-word reuse restriction. LAMPE's only usable L is SOL's final L(1,3) (the decoy L(6,6) has no adjacent A), so the route must step off to floor and back onto the just-used cell: SOL 3 + off/on 2 + AMPE 4 = minMoves 9. Generated levels never NEED this (distinct-cells placement guarantee) — the oracle must still allow it.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 6,
+        "seed": 33,
+        "locale": "da-DK",
+        "grid": { "rows": 7, "cols": 7 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          ".......",
+          ".SOL...",
+          "...A...",
+          "...M...",
+          "...P...",
+          "...E...",
+          "......L"
+        ],
+        "words": [
+          { "concept": "sun", "word": "SOL" },
+          { "concept": "lamp", "word": "LAMPE" }
+        ],
+        "maxMoves": 30
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 9,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }],
+          [{ "r": 1, "c": 3 }, { "r": 2, "c": 3 }, { "r": 3, "c": 3 }, { "r": 4, "c": 3 }, { "r": 5, "c": 3 }]
+        ]
+      }
+    },
+    {
+      "name": "d7-en-three-word-chain",
+      "source": "hand-authored",
+      "notes": "Three-word chain, the level shape at full stretch. STAR 4 + travel Chebyshev((1,4),(3,3)) 2 + OON 3 + travel Chebyshev((3,6),(6,2)) 4 over floor past the (5,1) wall + HIP 3 = minMoves 16. Both S tiles are disambiguated by adjacency: only S(1,1) touches T(1,2), only S(6,2) touches H(6,3).",
+      "level": {
+        "schemaVersion": 1,
+        "d": 7,
+        "seed": 40,
+        "locale": "en-US",
+        "grid": { "rows": 8, "cols": 8 },
+        "start": { "r": 0, "c": 0 },
+        "cells": [
+          "........",
+          ".STAR.B.",
+          "........",
+          "...MOON.",
+          "........",
+          ".#......",
+          "..SHIP..",
+          "K......."
+        ],
+        "words": [
+          { "concept": "star", "word": "STAR" },
+          { "concept": "moon", "word": "MOON" },
+          { "concept": "ship", "word": "SHIP" }
+        ],
+        "maxMoves": 40
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 16,
+        "wordPaths": [
+          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }, { "r": 1, "c": 4 }],
+          [{ "r": 3, "c": 3 }, { "r": 3, "c": 4 }, { "r": 3, "c": 5 }, { "r": 3, "c": 6 }],
+          [{ "r": 6, "c": 2 }, { "r": 6, "c": 3 }, { "r": 6, "c": 4 }, { "r": 6, "c": 5 }]
+        ]
+      }
+    }
+  ]
+}

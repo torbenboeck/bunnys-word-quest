@@ -10,8 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
-      `{solvable, minMoves, wordPaths}`; unit tests load it so spec & tests can't drift.
 - [ ] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
       `(d, seed, locale)`): lay the chained route, place word letters, fill decoys + walls,
       cleanup stranded letters, confirm via `solveLevel`.
@@ -37,6 +35,18 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
+      `{solvable, minMoves, wordPaths}`; unit tests load it so spec & tests can't drift.
+      *(Done: 10 hand-computed frozen cases — all 3 locales, multi-word chains, diacritic
+      + ß→SS tiles, wall detour, exact-maxMoves bound, Boggle double-letter, plus two
+      explicitly flagged `oracleBehaviourPin` cases (unsolvable failure contract,
+      Option-A cross-word reuse). `tests/oracle-levels.test.mjs` (52 subtests): schema +
+      L1–L4 via shared `tests/lib/level-invariants.mjs`, exact solveLevel agreement,
+      applyStep route replay regrouping wordPaths from runtime events, determinism, L5
+      enforced on every unflagged case; generator-sourced cases auto-gain an L8
+      genLevel-reproduction test in T-005. README L5–L8 scoped to shippable levels
+      ([PROVISIONAL] in docs/decisions.md). Codex PASS on cycle 2 after reverting
+      nondeterministic `index.html` rebuild churn.)*
 - [x] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
       continuous 8-dir route exists that spells every word in order within `maxMoves`.
       *(Done: DOM-free engine region in `src/index.src.html` — `WordGrid` + shared pure
