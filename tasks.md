@@ -10,7 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-010 Help flow: guided sequence of 5 words.
 - [ ] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
 - [ ] T-012 Art: freeze bunny style; use `art/CONCEPT-IMAGE-PROMPT.md` to generate **one sprite
       per catalog concept** (1:1 coverage), reconciling its palette with the frozen bunny style;
@@ -19,6 +18,23 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-010 Help flow: guided sequence of 5 words.
+      *(Done: pure `genHelp(d, locale)` in the engine region — 5 single-word teaching
+      boards (fixed 5×5, no walls/no decoys, oracle-verified), words = the 5 shortest
+      from the level generator's exact `eligibleConcepts` window at the player's d,
+      [DECISION-H] fixed easy set `hat/bus/arm/ear/car` at d=1; deterministic via
+      `detSeed(d)^HELP_SALT^step` — help draws NO runtime seed [PROVISIONAL]. HUD Help
+      button (guarded no-op while hub/quiz/win overlay is open — Codex cycle-1 catch)
+      runs the walkthrough: oracle route highlighted (`.guide` cells), spelling through
+      the normal `move()`/`applyStep`, badges show "Hjælp · ORD i AF 5" (existing dict
+      keys, no new strings), win overlay NEXT advances / RETRY replays the step, wins
+      never unlock campaign progress, finishing restores the interrupted level from its
+      (d, seed), explicit loads discard the walkthrough like the quiz [PROVISIONAL].
+      `startLevel` refactored into `presentLevel` + mode wrapper. New
+      tests/ui-help.test.mjs (7 tests: genHelp purity/gentleness/shortest-window sweep
+      14d×3loc, fixed-set pin, full 5-step walkthrough + guide highlight + no-unlock +
+      return-to-level, retry-same-step, discard-on-explicit-load, overlay no-op guard,
+      random-mode return). Codex PASS on cycle 2.)*
 - [x] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
       *(Done: pure `genQuiz(d, seed, locale)` in the engine region — same catalog window
       as the level generator (`eligibleConcepts` factored out), masked count

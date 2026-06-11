@@ -4,6 +4,37 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-010 [PROVISIONAL]** **Help walkthrough shape** — spec/05 binds only "5 words,
+  picture → highlighted route → spell along it". Resolved: 5 SEPARATE single-word
+  mini-boards (one per step), each a fixed 5×5 grid with NO walls and NO decoys —
+  the highlighted oracle route is the lesson, temptation is the game's job. Each
+  step is played through the normal `move()`/`applyStep` (the highlight is a cue,
+  never a rule), the win overlay's NEXT advances, RETRY replays the step. Rejected
+  alternative: one 5-word chained level — at low d the generator's own schedule
+  caps word count at 1-2, and a 5-word chain is exactly the complexity help exists
+  to soften. Reverse: `genHelp` constants (`HELP_GRID`, the per-step loop) `[REVISIT]`
+  with T-012's difficulty pass.
+- **T-010 [PROVISIONAL]** **Help word pick + determinism** — [DECISION-H] says "5
+  short words at the player's current d" without binding "short" or a draw rule.
+  Resolved: the 5 SHORTEST words of the level generator's exact eligibility window
+  (`eligibleConcepts`, ties keep catalog order), making `genHelp(d, locale)` a pure
+  function — help draws no runtime seed (boards seeded `detSeed(d) ^ HELP_SALT ^
+  step`), consistent with the Campaign/Preset determinism invariant and the UI
+  purity test (drawSeed stays the only Math.random). The d=1 fixed easy set =
+  `['hat','bus','arm','ear','car']` (difficulty-1 concepts, ≤4 letters in all three
+  locales). Rejected alternative: seeded random sampling of the window — "short"
+  is the spec's operative word and a tutorial gains nothing from variety.
+- **T-010 [PROVISIONAL]** **Help entry/exit semantics** — spec/05 is silent on
+  placement and interruption. Resolved: a Help button in the HUD badge row (next to
+  MENU — reachable exactly when a child is stuck mid-level; overlays block it while
+  they are open); starting help remembers the live `(d, seed)` and finishing the
+  5th step restores that level from scratch (regenerated — deterministic levels make
+  the board identical; mid-level progress is lost, which the forgiving model makes
+  costless). Help wins NEVER unlock campaign progress (`onWin` skipped); an explicit
+  level load mid-walkthrough discards it (same rule as the T-009 quiz); the HUD
+  badges show `ui.help` + "word i of 5" (existing dict keys — no new strings, no
+  reading dependency for the 5-9 target age). Reverse: each is one branch in the
+  overlay/`renderHud`/`startLevel` handlers.
 - **T-009 [PROVISIONAL]** **Quiz word window + masking schedule** — spec/05 says the quiz
   "uses the same concept catalog" and "number of masked letters scales with difficulty"
   but fixes neither. Resolved: eligibility = the level generator's exact window

@@ -94,6 +94,10 @@
     background:var(--tile-lit); box-shadow:inset 0 0 0 2px var(--tile-lit-edge);
   }
   .cell.letter.marker{ animation:pulse 1.2s ease-in-out infinite; }
+  /* Help walkthrough (T-010, [DECISION-H]): the oracle route glows so the child can
+     spell along it — floors get a soft tint, letter tiles an accent edge. */
+  .cell.floor.guide{ background:#2c2c49; }
+  .cell.letter.guide{ box-shadow:inset 0 0 0 2px var(--accent); }
   .shake{ animation:shake 0.3s ease-in-out; }
   @keyframes pulse{
     0%,100%{ box-shadow:inset 0 0 0 2px var(--tile-edge), 0 0 0 0 rgba(232,200,74,0.0); }
@@ -182,6 +186,8 @@
     <h1 data-app-name>Bunnys Sprogeventyr</h1>
     <div class="hud-badges">
       <button type="button" class="menu-btn" data-menu></button>
+      <!-- Help (T-010, spec/05): runs the guided 5-word walkthrough at the current d. -->
+      <button type="button" class="menu-btn" data-help></button>
       <span class="badge" data-level></span>
       <span class="badge" data-word-count></span>
     </div>
@@ -848,6 +854,57 @@ function genQuiz(d, seed, locale) {
   const tiles = masked.map(i => letters[i]).concat(distractors);
   return { concept: concept.id, word, masked, choices: pickDistinct(rng, tiles, tiles.length) };
 }
+
+/* ----- help flow generation (T-010, spec/05 [DECISION-H]) ----- */
+
+const HELP_WORDS = 5;       // "a guided sequence of 5 words"
+const HELP_GRID = 5;        // every walkthrough board is a small fixed grid — gentle by design
+const HELP_SALT = 0x6E1B05; // decorrelates help boards from the campaign/quiz seed streams
+// [DECISION-H] fixed easy set for d = 1: difficulty-1 concepts whose word is at most
+// 4 letters in EVERY locale, so the very first walkthrough is as gentle as possible.
+const HELP_FIXED = ['hat', 'bus', 'arm', 'ear', 'car'];
+
+// genHelp(d, locale) -> HELP_WORDS single-word teaching levels, a pure function of
+// (d, locale) — help draws no runtime seed, so it is deterministic like Campaign/
+// Preset. [DECISION-H]: the words come from the player's CURRENT difficulty window —
+// the HELP_WORDS shortest eligible words (ties keep catalog order; sort is stable) —
+// falling back to the fixed easy set at d = 1. Boards are deliberately bare (no
+// walls, no decoys: every letter cell belongs to the carved route) because the UI
+// highlights the oracle route and the child spells along it; temptation is the
+// game's job, not the tutorial's.
+function genHelp(d, locale) {
+  const params = difficultyParams(d);
+  params.d = d;
+  const picks = d === 1
+    ? HELP_FIXED.map(id => CATALOG.find(c => c.id === id))
+    : eligibleConcepts(params, locale)
+        .slice()
+        .sort((a, b) => [...a.words[locale]].length - [...b.words[locale]].length)
+        .slice(0, HELP_WORDS);
+  return picks.map((concept, i) => {
+    const seed = (detSeed(d) ^ HELP_SALT ^ Math.imul(i + 1, 0x9E3779B9)) >>> 0;
+    const rng = mulberry32(seed);
+    const words = [{ concept: concept.id, word: concept.words[locale] }];
+    for (let attempt = 0; attempt < GEN_ATTEMPTS; attempt++) {
+      const carved = carveRoute(rng, HELP_GRID, words);
+      if (!carved) continue;
+      const level = {
+        schemaVersion: 1,
+        d,
+        seed,
+        locale,
+        grid: { rows: HELP_GRID, cols: HELP_GRID },
+        start: { r: carved.start.r, c: carved.start.c },
+        cells: fillBoard(rng, carved, HELP_GRID, { wallCount: 0, decoyDensity: 0 }, words),
+        words,
+        maxMoves: (carved.route.length - 1) + HELP_GRID
+      };
+      const res = solveLevel(level); // verify like generateCore — never ship unchecked
+      if (res.solvable && res.minMoves <= level.maxMoves) return level;
+    }
+    throw new Error('genHelp: could not construct step ' + i + ' for d=' + d + ' ' + locale);
+  });
+}
 // @@ENGINE_END@@
 
 /* ===== presentation layer (T-007 play screen, T-008 modes + persistence) =====
@@ -859,8 +916,9 @@ function genQuiz(d, seed, locale) {
    the standalone quiz both call it; campaign/preset levels AND the campaign-
    interstitial quiz stay pure functions of (d, locale).
    Scope: the play screen, the mode hub behind MENU (Campaign / Preset 1..36 / Random /
-   Quiz), localStorage persistence + migration chain, the language menu, and the
-   hangman picture quiz (T-009, spec/05 [DECISION-G]). Help flow lands in T-010. */
+   Quiz), localStorage persistence + migration chain, the language menu, the hangman
+   picture quiz (T-009, spec/05 [DECISION-G]), and the guided 5-word help walkthrough
+   (T-010, spec/05 [DECISION-H]). */
 // @@UI_START@@
 
 /* Provisional pictograms (T-007): one emoji per concept id stands in for the pixel-art
@@ -1105,9 +1163,17 @@ function renderHud() {
   const words = game.grid.words;
   const wi = Math.min(game.state.wordIndex, words.length - 1);
   const word = words[wi];
-  $('[data-level]').textContent = t('ui.level') + ' ' + game.d;
-  $('[data-word-count]').textContent =
-    t('ui.word') + ' ' + (wi + 1) + ' ' + t('ui.of') + ' ' + words.length;
+  if (help.steps) {
+    // Walkthrough badges: each step is a single word, so the meaningful counter is
+    // the step itself — "HELP" + "WORD i OF 5" (reuses existing dict keys).
+    $('[data-level]').textContent = t('ui.help');
+    $('[data-word-count]').textContent =
+      t('ui.word') + ' ' + (help.i + 1) + ' ' + t('ui.of') + ' ' + help.steps.length;
+  } else {
+    $('[data-level]').textContent = t('ui.level') + ' ' + game.d;
+    $('[data-word-count]').textContent =
+      t('ui.word') + ' ' + (wi + 1) + ' ' + t('ui.of') + ' ' + words.length;
+  }
   renderPicto($('[data-picto]'), word.concept, word.word);
   const strip = $('[data-strip]');
   strip.textContent = '';
@@ -1172,7 +1238,9 @@ function move(dr, dc) {
   }
   renderHud();
   setMarker();
-  if (res.event === 'win') { onWin(); showOverlay(); }
+  // A help-step win shows the same forgiving overlay but never touches progress —
+  // the walkthrough must not unlock campaign levels (T-010).
+  if (res.event === 'win') { if (!help.steps) onWin(); showOverlay(); }
 }
 
 // Campaign unlock (spec/05: clear d → unlock d+1). Preset and Random wins change
@@ -1184,22 +1252,30 @@ function onWin() {
   }
 }
 
-function startLevel(d, seed) {
-  game.d = d;
-  game.seed = seed;
-  game.level = genLevel(d, seed, LANG);
-  game.grid = new WordGrid(game.level);
+// Put a level on screen (shared by startLevel and the help walkthrough): grid, state,
+// oracle solve (markers [DECISION-B] + par [DECISION-C]), board, HUD.
+function presentLevel(level) {
+  game.level = level;
+  game.grid = new WordGrid(level);
   game.state = initialState(game.grid);
-  game.solved = solveLevel(game.level); // markers ([DECISION-B]) + par ([DECISION-C])
+  game.solved = solveLevel(level);
   $('[data-overlay]').hidden = true;
-  // An explicit level load discards any open quiz (e.g. picking a mode from the hub
-  // mid-quiz) — its pending continuation must not fire later against the new level.
-  quiz.data = null; quiz.after = null;
-  $('[data-quiz]').hidden = true;
   buildBoard();
   renderHud();
   setMarker();
   placeBunny(false);
+}
+
+function startLevel(d, seed) {
+  game.d = d;
+  game.seed = seed;
+  // An explicit level load discards any open quiz (e.g. picking a mode from the hub
+  // mid-quiz) — its pending continuation must not fire later against the new level —
+  // and any running help walkthrough (same rule, T-010).
+  quiz.data = null; quiz.after = null;
+  $('[data-quiz]').hidden = true;
+  help.steps = null; help.ret = null;
+  presentLevel(genLevel(d, seed, LANG));
 }
 
 /* ----- hangman picture quiz (T-009, spec/05 [DECISION-G]): the same concept catalog,
@@ -1285,6 +1361,47 @@ function tapQuizLetter(i, el) {
   quiz.filled[m] = true;
   quiz.used[i] = true;
   renderQuiz();
+}
+
+/* ----- help flow (T-010, spec/05 [DECISION-H]): the Help button runs a guided
+   sequence of 5 single-word teaching boards at the player's current d (fixed easy
+   set at d = 1) — picture, highlighted oracle route, spell along it. Movement stays
+   the normal move()/applyStep; the highlight is a CUE, never a rule. Wins never
+   touch campaign progress; finishing (or any explicit level load) returns to the
+   interrupted level, regenerated from its (d, seed). ----- */
+const help = { steps: null, i: 0, ret: null }; // ret = {d, seed} of the interrupted level
+
+function startHelp() {
+  // Open overlays own the screen (same predicate as the keyboard guard): pointer
+  // users can't reach the HUD button underneath, but keyboard-focus/programmatic
+  // activation could — a walkthrough must never start behind the hub/quiz/win
+  // overlay.
+  if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden || !$('[data-quiz]').hidden) return;
+  help.ret = { d: game.d, seed: game.seed };
+  help.steps = genHelp(game.d, LANG);
+  help.i = 0;
+  loadHelpStep();
+}
+
+// Light the oracle's optimal walk ("highlighted route", spec/05): travel floors get a
+// tint, letter tiles an accent edge. buildBoard recreates the cells, so each step
+// starts with a clean board.
+function paintGuide() {
+  for (const cell of game.solved.route) {
+    game.cellEls[cell.r][cell.c].classList.add('guide');
+  }
+}
+
+function loadHelpStep() {
+  presentLevel(help.steps[help.i]);
+  paintGuide();
+}
+
+// Returns to the level the child interrupted; startLevel clears the help state.
+function endHelp() {
+  const ret = help.ret;
+  help.steps = null; help.ret = null;
+  startLevel(ret.d, ret.seed);
 }
 
 /* ----- the three modes (T-008, spec/05): each loader persists mode + position, so
@@ -1385,6 +1502,7 @@ function localize() {
   if (document.documentElement) document.documentElement.lang = LANG.slice(0, 2);
   $('[data-app-name]').textContent = appName;
   $('[data-menu]').textContent = t('ui.menu');
+  $('[data-help]').textContent = t('ui.help');
   $('[data-retry]').textContent = t('ui.tryAgain');
   $('[data-next]').textContent = t('ui.nextLevel');
 }
@@ -1418,11 +1536,20 @@ function bindInput() {
     move(dr, dc);
   });
   // Retry replays the SAME board in every mode (Random included — game.seed is the
-  // drawn seed). NEXT is mode-aware: campaign advances + persists position, preset
-  // advances within the 1..36 grid, random draws a fresh level at the chosen minimum.
-  $('[data-retry]').addEventListener('click', () => startLevel(game.d, game.seed));
+  // drawn seed) and the SAME step inside the help walkthrough. NEXT is mode-aware:
+  // help advances the walkthrough (then restores the interrupted level), campaign
+  // advances + persists position, preset advances within the 1..36 grid, random
+  // draws a fresh level at the chosen minimum.
+  $('[data-retry]').addEventListener('click', () => {
+    if (help.steps) loadHelpStep();
+    else startLevel(game.d, game.seed);
+  });
   $('[data-next]').addEventListener('click', () => {
-    if (progress.mode === 'random') playRandom();
+    if (help.steps) {
+      help.i++;
+      if (help.i >= help.steps.length) endHelp(); else loadHelpStep();
+    }
+    else if (progress.mode === 'random') playRandom();
     else if (progress.mode === 'preset') playPreset(Math.min(game.d + 1, PRESET_MAX));
     else {
       // [DECISION-G] interstitial: a short quiz after every QUIZ_EVERY-th campaign
@@ -1436,6 +1563,8 @@ function bindInput() {
     }
   });
   $('[data-menu]').addEventListener('click', openHub);
+  // Help (T-010): start (or restart) the guided walkthrough at the live difficulty.
+  $('[data-help]').addEventListener('click', startHelp);
   $('[data-hub-back]').addEventListener('click', () => {
     if (game.hubView === 'main') closeHub(); else hubView('main');
   });
@@ -1528,7 +1657,9 @@ window.BWQ = {
   solved: () => game.solved,
   startQuiz, closeQuiz, quizSeed,
   quiz: () => quiz,
-  genLevel, solveLevel, detSeed, genQuiz
+  startHelp,
+  help: () => help,
+  genLevel, solveLevel, detSeed, genQuiz, genHelp
 };
 // @@UI_END@@
 </script>

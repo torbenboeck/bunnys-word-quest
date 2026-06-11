@@ -91,12 +91,13 @@ export function fakeStorage(init = {}) {
 
 // Mirror the <body> structure of src/index.src.html and boot the page's full <script>
 // under the fake DOM. Returns { window, document, root, board, overlay, retryBtn,
-// nextBtn, hub, menuBtn, storage } with window.BWQ live.
+// nextBtn, hub, menuBtn, helpBtn, storage } with window.BWQ live.
 export function bootPage(scriptSource, storage = fakeStorage()) {
   const root = el('main');
   const header = root.appendChild(el('header'));
   header.appendChild(el('h1', { 'data-app-name': '' }));
   const menuBtn = header.appendChild(el('button', { 'data-menu': '' }));
+  const helpBtn = header.appendChild(el('button', { 'data-help': '' }));
   header.appendChild(el('span', { 'data-level': '' }));
   header.appendChild(el('span', { 'data-word-count': '' }));
   header.appendChild(el('div', { 'data-picto': '' }));
@@ -158,5 +159,5 @@ export function bootPage(scriptSource, storage = fakeStorage()) {
   // the fake (in the real browser they hit the global).
   new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
     window, document, (fn) => fn(), storage);
-  return { window, document, root, board, overlay, retryBtn, nextBtn, hub, menuBtn, storage };
+  return { window, document, root, board, overlay, retryBtn, nextBtn, hub, menuBtn, helpBtn, storage };
 }
