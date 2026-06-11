@@ -10,7 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
 - [ ] T-010 Help flow: guided sequence of 5 words.
 - [ ] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
 - [ ] T-012 Art: freeze bunny style; use `art/CONCEPT-IMAGE-PROMPT.md` to generate **one sprite
@@ -20,6 +19,22 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
+      *(Done: pure `genQuiz(d, seed, locale)` in the engine region — same catalog window
+      as the level generator (`eligibleConcepts` factored out), masked count
+      `min(len-1, 1+floor((d-1)/3))` (≥1 letter always visible), choices = masked-letter
+      multiset + 3 distractors from other eligible words that equal NO needed letter
+      [PROVISIONAL]. Quiz overlay: shared `renderPicto` (picture, never the word),
+      given/masked slot strip, tap-letter tiles; forgiving fill — a tap drops into the
+      first empty masked slot needing it, wrong taps shake, no fail [PROVISIONAL].
+      Both [DECISION-G] placements: standalone hub Quiz tile (live d, fresh `drawSeed()`
+      — still the only Math.random; NEXT chains quizzes, BACK returns to the untouched
+      board) and a campaign interstitial after every 3rd level, deterministic per
+      (d, locale) via `detSeed(d)^QUIZ_SALT`; skipping continues, explicit level loads
+      discard a pending quiz. Keyboard guarded while open. New tests/ui-quiz.test.mjs
+      (6 tests: genQuiz purity/schema sweep 12d×3loc×30seeds, mask scaling, standalone
+      flow, key guard, interstitial determinism+solve+skip, campaign-only cadence,
+      mid-quiz discard); fake-dom grew the quiz markup. Codex PASS on cycle 1.)*
 - [x] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
       (`bunnys-word-quest-progress`, migration chain).
       *(Done: mode hub behind MENU (spec/05) — Campaign continues at `campaignCurrent`

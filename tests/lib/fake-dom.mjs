@@ -123,6 +123,7 @@ export function bootPage(scriptSource, storage = fakeStorage()) {
   hubMain.appendChild(el('button', { 'data-mode-campaign': '' }));
   hubMain.appendChild(el('button', { 'data-mode-preset': '' }));
   hubMain.appendChild(el('button', { 'data-mode-random': '' }));
+  hubMain.appendChild(el('button', { 'data-mode-quiz': '' }));
   const hubPreset = hub.appendChild(el('div', { 'data-hub-preset': '' }));
   hubPreset.hidden = true;
   hubPreset.appendChild(el('div', { 'data-preset-grid': '' }));
@@ -134,6 +135,16 @@ export function bootPage(scriptSource, storage = fakeStorage()) {
   hubRandom.appendChild(el('button', { 'data-min-inc': '' }));
   hubRandom.appendChild(el('button', { 'data-random-play': '' }));
   hub.appendChild(el('button', { 'data-hub-back': '' }));
+  // Hangman picture quiz (T-009): picture + masked-slot strip + tap-letter set.
+  const quiz = root.appendChild(el('div', { 'data-quiz': '' }));
+  quiz.hidden = true;
+  quiz.appendChild(el('h2', { 'data-quiz-title': '' }));
+  quiz.appendChild(el('div', { 'data-quiz-picto': '' }));
+  quiz.appendChild(el('div', { 'data-quiz-strip': '' }));
+  quiz.appendChild(el('div', { 'data-quiz-letters': '' }));
+  quiz.appendChild(el('p', { 'data-quiz-text': '' }));
+  quiz.appendChild(el('button', { 'data-quiz-back': '' }));
+  quiz.appendChild(el('button', { 'data-quiz-next': '' })).hidden = true;
 
   const document = {
     title: '',

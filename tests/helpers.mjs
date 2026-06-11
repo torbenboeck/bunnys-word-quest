@@ -30,7 +30,8 @@ export function extractEngine() {
   return new Function(engineSource() +
     '\nreturn { DIRS8, ROUTE_CAP, WordGrid, initialState, applyStep, solveLevel,' +
     ' mulberry32, detSeed, difficultyParams, CATALOG, carveRoute, fillBoard,' +
-    ' enterableLetterCells, reachableCleanup, generateCore, genLevel };')();
+    ' enterableLetterCells, reachableCleanup, generateCore, genLevel,' +
+    ' eligibleConcepts, genQuiz, QUIZ_DISTRACTORS };')();
 }
 
 // The embedded-dictionary region (T-006) — outside the engine anchors, UI-side data.

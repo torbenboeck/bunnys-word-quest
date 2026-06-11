@@ -94,7 +94,7 @@
     background:var(--tile-lit); box-shadow:inset 0 0 0 2px var(--tile-lit-edge);
   }
   .cell.letter.marker{ animation:pulse 1.2s ease-in-out infinite; }
-  .cell.shake{ animation:shake 0.3s ease-in-out; }
+  .shake{ animation:shake 0.3s ease-in-out; }
   @keyframes pulse{
     0%,100%{ box-shadow:inset 0 0 0 2px var(--tile-edge), 0 0 0 0 rgba(232,200,74,0.0); }
     50%{ box-shadow:inset 0 0 0 2px var(--accent), 0 0 0 6px rgba(232,200,74,0.35); }
@@ -133,7 +133,21 @@
     background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
     border-radius:10px; cursor:pointer; font-family:inherit;
   }
-  .overlay-actions button[data-next]{ background:var(--accent); color:#1a1a2b; border-color:var(--accent); }
+  .overlay-actions button[data-next],
+  .overlay-actions button[data-quiz-next]{ background:var(--accent); color:#1a1a2b; border-color:var(--accent); }
+
+  /* --- hangman picture quiz (T-009, spec/05 [DECISION-G]) --- */
+  .quiz-panel{ width:min(92vw, 340px); }
+  .quiz-panel .picto{ margin:0 auto 10px; }
+  .quiz-strip{ justify-content:center; flex-wrap:wrap; margin-bottom:14px; }
+  .slot.given{ border-bottom-color:var(--tile-edge); color:var(--muted); }
+  .quiz-letters{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:10px; }
+  .quiz-letters button{
+    width:48px; height:48px; font-size:22px; font-weight:bold;
+    background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
+    border-radius:10px; cursor:pointer; font-family:inherit;
+  }
+  .quiz-letters button.used{ opacity:0.35; cursor:default; }
 
   /* --- mode hub (T-008): behind the MENU button, mirroring the math game's hub --- */
   .menu-btn{
@@ -206,6 +220,7 @@
         <button type="button" data-mode-campaign></button>
         <button type="button" data-mode-preset></button>
         <button type="button" data-mode-random></button>
+        <button type="button" data-mode-quiz></button>
       </div>
       <div data-hub-preset hidden>
         <div class="picker-grid" data-preset-grid></div>
@@ -220,6 +235,23 @@
         <button type="button" class="hub-wide" data-random-play></button>
       </div>
       <button type="button" class="hub-wide" data-hub-back></button>
+    </div>
+  </div>
+  <!-- Hangman picture quiz (T-009, spec/05 [DECISION-G]): a standalone Quiz tile in the
+       hub AND a short interstitial after every few Campaign levels. Letters are tapped
+       from the on-screen set below the masked word — never from the board. role=img +
+       aria-label mirror the play screen's active-picture markup. -->
+  <div class="overlay" data-quiz hidden>
+    <div class="panel quiz-panel">
+      <h2 class="hub-title" data-quiz-title></h2>
+      <div class="picto" data-quiz-picto role="img"></div>
+      <div class="strip quiz-strip" data-quiz-strip></div>
+      <div class="quiz-letters" data-quiz-letters></div>
+      <p class="overlay-text" data-quiz-text></p>
+      <div class="overlay-actions">
+        <button type="button" data-quiz-back></button>
+        <button type="button" data-quiz-next hidden></button>
+      </div>
     </div>
   </div>
 </main>
@@ -716,6 +748,17 @@ function reachableCleanup(level) {
   return level;
 }
 
+// The shared catalog window for a difficulty: concepts that exist in the locale, have
+// unlocked (difficulty <= d) and whose word length fits the d's schedule. Used by the
+// level generator AND the hangman quiz (T-009) so "what a child at d can read" is
+// defined exactly once.
+function eligibleConcepts(params, locale) {
+  return CATALOG.filter(c => c.words[locale] !== undefined &&
+    c.difficulty <= params.d &&
+    [...c.words[locale]].length >= params.minWordLen &&
+    [...c.words[locale]].length <= params.maxWordLen);
+}
+
 const GEN_ATTEMPTS = 60; // carve rerolls per word count before reducing the word count
 
 // generateCore (spec/03): construct-and-verify. params is difficultyParams(d) plus d
@@ -727,10 +770,7 @@ const GEN_ATTEMPTS = 60; // carve rerolls per word count before reducing the wor
 // never grows.
 function generateCore(params, seed, locale) {
   const rng = mulberry32(seed);
-  const pool = CATALOG.filter(c => c.words[locale] !== undefined &&
-    c.difficulty <= params.d &&
-    [...c.words[locale]].length >= params.minWordLen &&
-    [...c.words[locale]].length <= params.maxWordLen);
+  const pool = eligibleConcepts(params, locale);
   if (pool.length === 0) {
     throw new Error('generateCore: no catalog words for d=' + params.d + ' ' + locale);
   }
@@ -767,17 +807,60 @@ function genLevel(d, seed, locale) {
   params.d = d;
   return generateCore(params, seed, locale).level;
 }
+
+/* ----- hangman picture quiz generation (T-009, spec/05 [DECISION-G]) ----- */
+
+const QUIZ_DISTRACTORS = 3; // "the missing letters plus a few distractors"
+
+// genQuiz(d, seed, locale) -> { concept, word, masked, choices }, a pure function of
+// its arguments (same determinism contract as genLevel; the UI draws the seed).
+// Uses the SAME catalog window as the level generator, so quiz words are exactly the
+// words a child at d meets on the board. Per [DECISION-G]:
+//   masked   ascending distinct letter indices to hide; the count scales with d and
+//            always leaves >= 1 letter visible ("SOME letters masked").
+//   choices  the on-screen letter set, shuffled: every masked letter (as a multiset —
+//            a double letter yields two tiles) plus QUIZ_DISTRACTORS letters drawn
+//            from OTHER eligible words (the board-decoy temptation source) that equal
+//            NO masked letter — so every tile is either needed or never accepted.
+function genQuiz(d, seed, locale) {
+  const params = difficultyParams(d);
+  params.d = d;
+  const pool = eligibleConcepts(params, locale);
+  if (pool.length === 0) {
+    throw new Error('genQuiz: no catalog words for d=' + d + ' ' + locale);
+  }
+  const rng = mulberry32(seed);
+  const concept = pool[randInt(rng, pool.length)];
+  const word = concept.words[locale];
+  const letters = [...word]; // by code point: diacritic tiles are one letter each
+  const maskCount = Math.min(letters.length - 1, 1 + Math.floor((d - 1) / 3));
+  const masked = pickDistinct(rng, letters.map((_, i) => i), maskCount).sort((a, b) => a - b);
+  const needed = new Set(masked.map(i => letters[i]));
+  const distractorPool = [];
+  const seen = new Set(needed);
+  for (const c of pool) {
+    for (const ch of c.words[locale]) {
+      if (!seen.has(ch)) { seen.add(ch); distractorPool.push(ch); }
+    }
+  }
+  const distractors = pickDistinct(rng, distractorPool,
+    Math.min(QUIZ_DISTRACTORS, distractorPool.length));
+  const tiles = masked.map(i => letters[i]).concat(distractors);
+  return { concept: concept.id, word, masked, choices: pickDistinct(rng, tiles, tiles.length) };
+}
 // @@ENGINE_END@@
 
 /* ===== presentation layer (T-007 play screen, T-008 modes + persistence) =====
    The runtime IS the engine: move() below is a thin wrapper over the shared applyStep,
    so the live rules and the BFS oracle cannot drift apart (CLAUDE.md invariant). This
    region renders and reacts — it never decides legality, never mutates the level, and
-   stays deterministic except for ONE sanctioned draw: Random mode's seed (drawSeed —
-   spec/03 draws it outside the engine region; tests pin it as the only Math.random).
-   Scope: the play screen, the mode hub behind MENU (Campaign / Preset 1..36 / Random),
-   localStorage persistence + migration chain, and the language menu.
-   Hangman quiz lands in T-009; help flow in T-010. */
+   stays deterministic except for ONE sanctioned draw: drawSeed (spec/03 draws it
+   outside the engine region; tests pin it as the only Math.random). Random mode and
+   the standalone quiz both call it; campaign/preset levels AND the campaign-
+   interstitial quiz stay pure functions of (d, locale).
+   Scope: the play screen, the mode hub behind MENU (Campaign / Preset 1..36 / Random /
+   Quiz), localStorage persistence + migration chain, the language menu, and the
+   hangman picture quiz (T-009, spec/05 [DECISION-G]). Help flow lands in T-010. */
 // @@UI_START@@
 
 /* Provisional pictograms (T-007): one emoji per concept id stands in for the pixel-art
@@ -995,6 +1078,27 @@ function placeBunny(hop) {
   }
 }
 
+// Active-picture renderer shared by the HUD and the quiz (T-009): emoji pictogram or
+// hand-drawn pixel map, with the word as the aria-label. The visible picture must
+// NEVER fall back to the word itself — that would hand the child the answer
+// (spec/05 mandates a picture); tests enforce total pictogram coverage, so the '❓'
+// branch is unreachable.
+function renderPicto(el, concept, word) {
+  const emoji = PICTO[concept];
+  if (emoji) {
+    el.textContent = emoji;
+  } else if (PIXEL_PICTO[concept]) {
+    el.textContent = '';
+    const canvas = document.createElement('canvas');
+    canvas.width = 16; canvas.height = 16;
+    drawPixmap(canvas, PIXEL_PICTO[concept].rows, PIXEL_PICTO[concept].palette);
+    el.appendChild(canvas);
+  } else {
+    el.textContent = '❓';
+  }
+  el.setAttribute('aria-label', word);
+}
+
 // HUD: active picture + word i/N + per-letter progress strip (spec/05 "Main play
 // screen"). The strip starts as empty slots and FILLS as the bunny walks the word.
 function renderHud() {
@@ -1004,22 +1108,7 @@ function renderHud() {
   $('[data-level]').textContent = t('ui.level') + ' ' + game.d;
   $('[data-word-count]').textContent =
     t('ui.word') + ' ' + (wi + 1) + ' ' + t('ui.of') + ' ' + words.length;
-  const picto = $('[data-picto]');
-  const emoji = PICTO[word.concept];
-  if (emoji) {
-    picto.textContent = emoji;
-  } else if (PIXEL_PICTO[word.concept]) {
-    picto.textContent = '';
-    const canvas = document.createElement('canvas');
-    canvas.width = 16; canvas.height = 16;
-    drawPixmap(canvas, PIXEL_PICTO[word.concept].rows, PIXEL_PICTO[word.concept].palette);
-    picto.appendChild(canvas);
-  } else {
-    // Unreachable: tests enforce total pictogram coverage. NEVER show the word itself —
-    // the picture→spelling exercise is the game.
-    picto.textContent = '❓';
-  }
-  picto.setAttribute('aria-label', word.word);
+  renderPicto($('[data-picto]'), word.concept, word.word);
   const strip = $('[data-strip]');
   strip.textContent = '';
   const matched = game.state.won ? word.letters.length : game.state.matched;
@@ -1103,10 +1192,99 @@ function startLevel(d, seed) {
   game.state = initialState(game.grid);
   game.solved = solveLevel(game.level); // markers ([DECISION-B]) + par ([DECISION-C])
   $('[data-overlay]').hidden = true;
+  // An explicit level load discards any open quiz (e.g. picking a mode from the hub
+  // mid-quiz) — its pending continuation must not fire later against the new level.
+  quiz.data = null; quiz.after = null;
+  $('[data-quiz]').hidden = true;
   buildBoard();
   renderHud();
   setMarker();
   placeBunny(false);
+}
+
+/* ----- hangman picture quiz (T-009, spec/05 [DECISION-G]): the same concept catalog,
+   letters tapped from an on-screen set (never the board), forgiving — wrong taps shake
+   gently, nothing fails. Two entry points: the hub's Quiz tile (fresh drawSeed at the
+   live difficulty) and a campaign interstitial after every QUIZ_EVERY-th level
+   (deterministic per (d, locale), like the campaign itself). ----- */
+const QUIZ_EVERY = 3;         // "appears ... after every few Campaign levels (e.g. every 3rd)"
+const QUIZ_SALT = 0x5EEDFACE; // decorrelates the interstitial quiz from the level's own seed
+const quizSeed = (d) => (detSeed(d) ^ QUIZ_SALT) >>> 0;
+
+// quiz.filled[m] mirrors quiz.data.masked[m]; quiz.used[i] mirrors quiz.data.choices[i];
+// quiz.after is the interstitial continuation (null for the standalone quiz).
+const quiz = { data: null, filled: null, used: null, after: null };
+
+const quizSolved = () => quiz.data !== null && quiz.filled.every(f => f);
+
+function startQuiz(d, seed, after) {
+  quiz.data = genQuiz(d, seed, LANG);
+  quiz.filled = quiz.data.masked.map(() => false);
+  quiz.used = quiz.data.choices.map(() => false);
+  quiz.after = after || null;
+  $('[data-overlay]').hidden = true; // the quiz replaces the win overlay when interstitial
+  renderQuiz();
+  $('[data-quiz]').hidden = false;
+}
+
+// Closing always succeeds (forgiving — the quiz never blocks): the interstitial's
+// continuation runs whether the child solved or skipped.
+function closeQuiz() {
+  $('[data-quiz]').hidden = true;
+  const after = quiz.after;
+  quiz.data = null; quiz.after = null;
+  if (after) after();
+}
+
+function renderQuiz() {
+  const letters = [...quiz.data.word];
+  $('[data-quiz-title]').textContent = t('ui.quiz');
+  renderPicto($('[data-quiz-picto]'), quiz.data.concept, quiz.data.word);
+  const strip = $('[data-quiz-strip]');
+  strip.textContent = '';
+  letters.forEach((letter, i) => {
+    const m = quiz.data.masked.indexOf(i);
+    const filled = m >= 0 && quiz.filled[m];
+    const slot = document.createElement('span');
+    slot.className = 'slot' + (m < 0 ? ' given' : filled ? ' filled' : '');
+    if (m < 0 || filled) slot.textContent = letter;
+    strip.appendChild(slot);
+  });
+  const row = $('[data-quiz-letters]');
+  row.textContent = '';
+  quiz.data.choices.forEach((letter, i) => {
+    const b = document.createElement('button');
+    b.setAttribute('type', 'button');
+    b.textContent = letter;
+    if (quiz.used[i]) { b.className = 'used'; b.disabled = true; }
+    b.addEventListener('click', () => tapQuizLetter(i, b));
+    row.appendChild(b);
+  });
+  const solved = quizSolved();
+  $('[data-quiz-text]').textContent = solved ? t('ui.wellDone') : '';
+  $('[data-quiz-back]').textContent = t('ui.back');
+  const next = $('[data-quiz-next]');
+  next.textContent = t('ui.nextLevel');
+  next.hidden = !solved;
+}
+
+// Forgiving hangman fill: a tapped letter drops into the FIRST empty masked slot that
+// needs it (hangman semantics — the child finds letters, not positions, so fill order
+// never matters); a letter no empty slot needs shakes gently and costs nothing.
+function tapQuizLetter(i, el) {
+  if (!quiz.data || quiz.used[i] || quizSolved()) return;
+  const letters = [...quiz.data.word];
+  const letter = quiz.data.choices[i];
+  const m = quiz.data.masked.findIndex((pos, j) => !quiz.filled[j] && letters[pos] === letter);
+  if (m < 0) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    return;
+  }
+  quiz.filled[m] = true;
+  quiz.used[i] = true;
+  renderQuiz();
 }
 
 /* ----- the three modes (T-008, spec/05): each loader persists mode + position, so
@@ -1155,6 +1333,7 @@ function renderHub() {
     t('ui.campaign') + ' · ' + t('ui.level') + ' ' + progress.campaignCurrent;
   $('[data-mode-preset]').textContent = t('ui.preset');
   $('[data-mode-random]').textContent = t('ui.random');
+  $('[data-mode-quiz]').textContent = t('ui.quiz');
   $('[data-random-label]').textContent = t('ui.minLevel');
   $('[data-min-val]').textContent = String(progress.randomMin);
   $('[data-random-play]').textContent = t('ui.play');
@@ -1218,8 +1397,8 @@ function bindInput() {
     q: [-1, -1], e: [-1, 1], z: [1, -1], c: [1, 1]
   };
   window.addEventListener('keydown', (ev) => {
-    // the win overlay's / the hub's buttons own the keyboard while either is open
-    if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden) return;
+    // the win overlay's / the hub's / the quiz's buttons own the keyboard while open
+    if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden || !$('[data-quiz]').hidden) return;
     const dir = KEYMAP[ev.key.toLowerCase()];
     if (!dir) return;
     ev.preventDefault();
@@ -1245,7 +1424,16 @@ function bindInput() {
   $('[data-next]').addEventListener('click', () => {
     if (progress.mode === 'random') playRandom();
     else if (progress.mode === 'preset') playPreset(Math.min(game.d + 1, PRESET_MAX));
-    else playCampaign(game.d + 1);
+    else {
+      // [DECISION-G] interstitial: a short quiz after every QUIZ_EVERY-th campaign
+      // level, between the win and the next level. Skipping (BACK) continues too.
+      const cleared = game.d;
+      if (cleared % QUIZ_EVERY === 0) {
+        startQuiz(cleared, quizSeed(cleared), () => playCampaign(cleared + 1));
+      } else {
+        playCampaign(cleared + 1);
+      }
+    }
   });
   $('[data-menu]').addEventListener('click', openHub);
   $('[data-hub-back]').addEventListener('click', () => {
@@ -1257,6 +1445,17 @@ function bindInput() {
   });
   $('[data-mode-preset]').addEventListener('click', () => hubView('preset'));
   $('[data-mode-random]').addEventListener('click', () => hubView('random'));
+  // Standalone Quiz tile ([DECISION-G]): a fresh quiz at the live difficulty; the
+  // board underneath is untouched, BACK returns straight to it.
+  $('[data-mode-quiz]').addEventListener('click', () => {
+    closeHub();
+    startQuiz(game.d, drawSeed(), null);
+  });
+  $('[data-quiz-back]').addEventListener('click', closeQuiz);
+  $('[data-quiz-next]').addEventListener('click', () => {
+    if (quiz.after) closeQuiz();                    // interstitial: continue the campaign
+    else startQuiz(game.d, drawSeed(), null);       // standalone: another quiz
+  });
   $('[data-min-dec]').addEventListener('click', () => {
     progress.randomMin = Math.max(1, progress.randomMin - 1);
     saveProgress();
@@ -1327,7 +1526,9 @@ window.BWQ = {
   level: () => game.level,
   state: () => game.state,
   solved: () => game.solved,
-  genLevel, solveLevel, detSeed
+  startQuiz, closeQuiz, quizSeed,
+  quiz: () => quiz,
+  genLevel, solveLevel, detSeed, genQuiz
 };
 // @@UI_END@@
 </script>

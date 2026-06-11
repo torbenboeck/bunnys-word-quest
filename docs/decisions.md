@@ -4,6 +4,33 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-009 [PROVISIONAL]** **Quiz word window + masking schedule** — spec/05 says the quiz
+  "uses the same concept catalog" and "number of masked letters scales with difficulty"
+  but fixes neither. Resolved: eligibility = the level generator's exact window
+  (`eligibleConcepts`: unlocked at `d`, length within the d-schedule) so quiz words are
+  precisely what the child meets on the board; masked count = `min(len-1,
+  1 + floor((d-1)/3))` — one letter at d=1, growing gently, always ≥ 1 letter visible
+  ("SOME letters masked"). Distractors = 3 ("a few"), drawn from other eligible words'
+  letters (the board-decoy temptation source) and never equal to a needed letter, so
+  every tile is either needed or never accepted. Reverse: each is one constant/formula
+  in `genQuiz` `[REVISIT]` with T-012's difficulty pass.
+- **T-009 [PROVISIONAL]** **Forgiving fill model** — [DECISION-G] doesn't bind tap
+  semantics. Resolved: a tapped letter drops into the FIRST empty masked slot that needs
+  it (hangman semantics — the child finds letters, not positions, so fill order never
+  matters); a letter no empty slot needs shakes the tile gently and costs nothing.
+  Rejected alternative: strict left-to-right slot order — punishes a correct letter
+  found "too early", against the forgiving model. Reverse: swap the slot-pick in
+  `tapQuizLetter`.
+- **T-009 [PROVISIONAL]** **Entry points & seeds** — interstitial cadence = every 3rd
+  campaign level (spec/05's own example), shown between the win and the next level, with
+  seed `detSeed(d) ^ QUIZ_SALT` so it stays a pure function of (d, locale) like the
+  campaign itself (the salt decorrelates it from the level's seed). The standalone hub
+  tile quizzes at the LIVE difficulty `game.d` with a fresh `drawSeed()` (the one
+  sanctioned Math.random — same draw Random mode uses; NEXT after solving draws another
+  quiz, BACK returns to the untouched board). Skipping (BACK) an interstitial continues
+  the campaign — forgiving, the quiz never blocks; and an explicit level load mid-quiz
+  discards the quiz and its continuation. Reverse: `QUIZ_EVERY`/`QUIZ_SALT` constants +
+  two button handlers.
 - **T-008 [PROVISIONAL]** **Random mode's `d` window** — spec/05 gives only a lower bound
   ("a random `d ≥ a chosen minimum`"). Drawing unbounded could hand a 5-year-old a 12×12
   six-word board off a min of 1, so `d = randomMin + (seed % 5)` (window of 5, one shared

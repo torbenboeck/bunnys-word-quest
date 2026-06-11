@@ -57,8 +57,8 @@ test('a rejected move leaves the state untouched and never throws ([DECISION-A])
   assert.fail('expected at least one rejected direction from the start cell');
 });
 
-test('retry stays on d and resets; next advances d (in-memory until T-008)', () => {
-  const { window, overlay, retryBtn, nextBtn } = fresh();
+test('retry stays on d and resets; next advances d (via the T-009 interstitial at d=3)', () => {
+  const { window, root, overlay, retryBtn, nextBtn } = fresh();
   const BWQ = window.BWQ;
   BWQ.loadLevel(3);
   const route = BWQ.solved().route;
@@ -70,7 +70,13 @@ test('retry stays on d and resets; next advances d (in-memory until T-008)', () 
   assert.strictEqual(BWQ.level().d, 3, 'retry stays on d');
   assert.strictEqual(BWQ.state().moves, 0, 'retry resets the state');
   assert.strictEqual(overlay.hidden, true, 'overlay hides on retry');
+  // Campaign NEXT at d=3 hits the hangman interstitial first (T-009, [DECISION-G]
+  // every 3rd level); skipping it continues to d+1 (the quiz never blocks).
   nextBtn.fire('click');
+  assert.strictEqual(root.querySelector('[data-quiz]').hidden, false,
+    'the quiz interstitial appears after the 3rd campaign level');
+  assert.strictEqual(BWQ.level().d, 3, 'd+1 has not loaded while the quiz is open');
+  root.querySelector('[data-quiz-back]').fire('click');
   assert.strictEqual(BWQ.level().d, 4, 'next advances to d+1');
 });
 
