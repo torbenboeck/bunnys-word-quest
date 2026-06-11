@@ -13,6 +13,37 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   call that should have been made [PROVISIONAL] and deferred rather than halting — policy
   updated accordingly in CLAUDE.md + run-supervised.sh.)
 
+- **T-005 [PROVISIONAL]** The engine ships a ~33-concept **provisional catalog** (tier-clean
+  in all three locales, spec/02 curation rules applied) so generation is real and testable
+  before T-006 authors the binding 80-concept catalog. Reverse/extend by replacing `CATALOG`
+  in the engine region; the frozen `gen-*` oracle cases must then be deliberately refrozen
+  (the levels.json `$comment` documents this). Rejected alternative: blocking T-005 on T-006
+  ordering — the queue order is the user's, and the freeze makes reversal cheap. `[REVISIT]`
+  in T-006: keep ids/words of the provisional concepts stable where possible so refreezing
+  is a no-op.
+- **T-005 [PROVISIONAL]** `genLevel` arity: spec/03 + spec/oracle/README wrote
+  `genLevel(d, locale)` while tasks.md and the T-004-frozen test pin
+  `genLevel(d, seed, locale)` — an intra-spec conflict. Resolved to the 3-arg form (the
+  executable spec wins; Random mode needs the seed parameter anyway); both prose passages
+  amended. Reverse by re-wrapping detSeed inside genLevel and refreezing.
+- **T-005 [PROVISIONAL]** `d=1` generates with **zero decoys**: spec/04's table says decoys
+  "low" but its prose says "`d=1` is trivially easy (one short word, no walls, no decoys)" —
+  the table is explicitly informative, the prose intent (soft start) wins. Reverse by raising
+  `decoyDensity` for d=1 in `difficultyParams` and refreezing `gen-d1-da-campaign`.
+- **T-005 [PROVISIONAL]** "Stranded letter" (spec/03 `reachableCleanup`) is defined as a
+  letter cell **no legal walk within `maxMoves` can enter** — computed exactly by a full BFS
+  over the SAME `applyStep` transition the runtime/oracle use (`enterableLetterCells`), then
+  demoted to floor. One simultaneous pass is sound because letter→floor only adds
+  reachability. Rejected alternative: cheap geometric flood-fill — it would keep decoys that
+  are adjacent-but-never-enterable (a tile that always shakes), which is exactly the
+  confusion the cleanup exists to remove.
+- **T-005** Generator shape choices (logged, low-stakes): carved route is fully
+  self-avoiding (this IS the placement guarantee); ≥1 travel floor cell between words
+  ([DECISION-B] travel framing), 0–1 before the first word; walls/decoys fill OFF-route
+  cells only (fill can never break the carved walk); decoy letters are sampled from the
+  level's own words ("tempting", spec/03); `maxMoves = carvedRouteLength + gridSize`
+  (headroom for detours, keeps the BFS bounded); on persistent carve failure the word
+  COUNT is reduced before anything else (spec/04: never grow the grid).
 - **T-004 [PROVISIONAL]** `levels.json` may contain explicitly marked **non-shippable
   oracle-behaviour pins** (e.g. an unsolvable walled board freezing the failure contract
   `solvable:false / minMoves:-1 / wordPaths:[]`, and the Option-A cross-word-reuse case).

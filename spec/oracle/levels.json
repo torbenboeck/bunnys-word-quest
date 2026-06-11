@@ -1,5 +1,5 @@
 {
-  "$comment": "T-004: frozen executable-oracle cases (spec/03 'Executable oracle file'). Each case maps a (d, seed, locale)-keyed level (validating against level.schema.json) to its expected solveLevel result {solvable, minMoves, wordPaths} — HAND-COMPUTED on the printed grids so the oracle is checked against the spec, not against itself. tests/oracle-levels.test.mjs loads this file, so spec and tests cannot drift. source: 'hand-authored' cases pin solveLevel/applyStep semantics; T-005 appends source: 'generator' cases frozen from genLevel output (for those the test additionally asserts genLevel(d, seed, locale) reproduces the level exactly, invariant L8). oracleBehaviourPin: true marks a case as a NON-SHIPPABLE solver-contract pin (spec/oracle/README.md 'One shape, three uses'): exempt from the shippable-level invariants L5-L8 — the test enforces L5 on every case WITHOUT the flag. Every case's wordPaths are FORCED (unique across all shortest routes), so the expectation never depends on BFS tie-breaking. See spec/oracle/README.md.",
+  "$comment": "T-004: frozen executable-oracle cases (spec/03 'Executable oracle file'). Each case maps a (d, seed, locale)-keyed level (validating against level.schema.json) to its expected solveLevel result {solvable, minMoves, wordPaths} — HAND-COMPUTED on the printed grids so the oracle is checked against the spec, not against itself. tests/oracle-levels.test.mjs loads this file, so spec and tests cannot drift. source: 'hand-authored' cases pin solveLevel/applyStep semantics; T-005 appends source: 'generator' cases frozen from genLevel output (for those the test additionally asserts genLevel(d, seed, locale) reproduces the level exactly, invariant L8). oracleBehaviourPin: true marks a case as a NON-SHIPPABLE solver-contract pin (spec/oracle/README.md 'One shape, three uses'): exempt from the shippable-level invariants L5-L8 — the test enforces L5 on every case WITHOUT the flag. Every hand-authored case's wordPaths are FORCED (unique across all shortest routes), so those expectations never depend on BFS tie-breaking. Generator cases instead freeze genLevel's output AND solveLevel's deterministic result verbatim — campaign levels are a pure function of (d, seed=detSeed(d), locale), so any engine change that alters generation or BFS tie-breaking fails the freeze loudly (the drift alarm working as intended: refreeze deliberately or fix the regression). See spec/oracle/README.md.",
   "cases": [
     {
       "name": "d1-da-straight-word",
@@ -318,6 +318,111 @@
           [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }, { "r": 1, "c": 4 }],
           [{ "r": 3, "c": 3 }, { "r": 3, "c": 4 }, { "r": 3, "c": 5 }, { "r": 3, "c": 6 }],
           [{ "r": 6, "c": 2 }, { "r": 6, "c": 3 }, { "r": 6, "c": 4 }, { "r": 6, "c": 5 }]
+        ]
+      }
+    },
+    {
+      "name": "gen-d1-da-campaign",
+      "source": "generator",
+      "notes": "T-005 freeze of the FIRST campaign level: genLevel(1, detSeed(1), 'da-DK'). Pins the gentlest board the schedule allows (5x5, one 3-letter word, no walls, no decoys) and the d=1 soft start (spec/04).",
+      "level": {
+        "schemaVersion": 1,
+        "d": 1,
+        "seed": 1580013426,
+        "locale": "da-DK",
+        "grid": { "rows": 5, "cols": 5 },
+        "start": { "r": 4, "c": 0 },
+        "cells": [
+          ".....",
+          ".....",
+          ".....",
+          "..S..",
+          ".BU.."
+        ],
+        "words": [{ "concept": "bus", "word": "BUS" }],
+        "maxMoves": 8
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 3,
+        "wordPaths": [
+          [{ "r": 4, "c": 1 }, { "r": 4, "c": 2 }, { "r": 3, "c": 2 }]
+        ]
+      }
+    },
+    {
+      "name": "gen-d4-en-campaign",
+      "source": "generator",
+      "notes": "T-005 freeze of genLevel(4, detSeed(4), 'en-US'): a 7x7 two-word chain (RING then HORSE) with walls and decoys from the level's own letters. The oracle's shortest route (11 moves) beats the carved construction walk — verify-by-oracle, not by construction.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 4,
+        "seed": 2093552227,
+        "locale": "en-US",
+        "grid": { "rows": 7, "cols": 7 },
+        "start": { "r": 2, "c": 0 },
+        "cells": [
+          ".......",
+          "..#.#ES",
+          "..R#N.R",
+          "...IG.O",
+          "..#...H",
+          ".......",
+          "......."
+        ],
+        "words": [
+          { "concept": "ring", "word": "RING" },
+          { "concept": "horse", "word": "HORSE" }
+        ],
+        "maxMoves": 19
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 11,
+        "wordPaths": [
+          [{ "r": 2, "c": 2 }, { "r": 3, "c": 3 }, { "r": 2, "c": 4 }, { "r": 3, "c": 4 }],
+          [{ "r": 4, "c": 6 }, { "r": 3, "c": 6 }, { "r": 2, "c": 6 }, { "r": 1, "c": 6 }, { "r": 1, "c": 5 }]
+        ]
+      }
+    },
+    {
+      "name": "gen-d9-de-campaign",
+      "source": "generator",
+      "notes": "T-005 freeze of genLevel(9, detSeed(9), 'de-DE'): a 9x9 four-word chain (SAND, MOND, SCHULE, EULE). The shortest route exploits Option-A cross-word reuse (MOND re-enters SAND's N and D cells) — placement guarantees fresh cells, the runtime does not forbid reuse.",
+      "level": {
+        "schemaVersion": 1,
+        "d": 9,
+        "seed": 2457862010,
+        "locale": "de-DE",
+        "grid": { "rows": 9, "cols": 9 },
+        "start": { "r": 1, "c": 4 },
+        "cells": [
+          "...S.#E..",
+          "DNA......",
+          ".NS..#...",
+          "OMDC.#...",
+          ".#H.....S",
+          "EU......#",
+          "L....#E..",
+          "EL.......",
+          "UE......#"
+        ],
+        "words": [
+          { "concept": "sand", "word": "SAND" },
+          { "concept": "moon", "word": "MOND" },
+          { "concept": "school", "word": "SCHULE" },
+          { "concept": "owl", "word": "EULE" }
+        ],
+        "maxMoves": 31
+      },
+      "expected": {
+        "solvable": true,
+        "minMoves": 18,
+        "wordPaths": [
+          [{ "r": 0, "c": 3 }, { "r": 1, "c": 2 }, { "r": 2, "c": 1 }, { "r": 3, "c": 2 }],
+          [{ "r": 3, "c": 1 }, { "r": 3, "c": 0 }, { "r": 2, "c": 1 }, { "r": 3, "c": 2 }],
+          [{ "r": 2, "c": 2 }, { "r": 3, "c": 3 }, { "r": 4, "c": 2 }, { "r": 5, "c": 1 }, { "r": 6, "c": 0 }, { "r": 7, "c": 0 }],
+          [{ "r": 8, "c": 1 }, { "r": 8, "c": 0 }, { "r": 7, "c": 1 }, { "r": 7, "c": 0 }]
         ]
       }
     }

@@ -210,24 +210,293 @@ function solveLevel(level) {
   }
   return { solvable: false, minMoves: -1, wordPaths: [], routeCount: 0, route: [] };
 }
+
+/* ----- generation (T-005): construct-and-verify, deterministic per (d, seed, locale) ----- */
+
+// mulberry32 PRNG: tiny, uint32-seeded, and the ONLY randomness source in this region
+// (the purity test bans the host RNG and the wall clock). Same seed -> same stream on
+// every platform (Math.imul is 32-bit exact, the division is exact IEEE-754).
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// detSeed(d): the Campaign/Preset seed — an avalanche hash of d alone, so those modes
+// stay a pure function of (d, locale) (spec/03 Determinism). Random mode draws its
+// seed OUTSIDE the engine (T-008) and passes it in.
+function detSeed(d) {
+  let x = ((d >>> 0) + 0x9E3779B9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x21F0AAAD);
+  x = Math.imul(x ^ (x >>> 15), 0x735A2D97);
+  return (x ^ (x >>> 15)) >>> 0;
+}
+
+function randInt(rng, n) { return Math.floor(rng() * n); }
+
+// k distinct picks from arr (partial Fisher-Yates), order decided by rng.
+function pickDistinct(rng, arr, k) {
+  const a = arr.slice();
+  for (let i = 0; i < k; i++) {
+    const j = i + randInt(rng, a.length - i);
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a.slice(0, k);
+}
+
+// difficultyParams(d): the spec/04 schedule as a pure, monotonic step function
+// (informative starting point — tuning lands with T-012). d=1 is trivially easy:
+// one 3-letter word, no walls and NO decoys (the spec/04 prose "no walls, no decoys"
+// over the table's "low" — gentler for a 5-year-old, and the table is informative).
+function difficultyParams(d) {
+  const at = (table) => { for (const row of table) if (d <= row[0]) return row[1]; };
+  const INF = Infinity;
+  return {
+    gridSize:     at([[1, 5], [3, 6], [6, 7], [8, 8], [10, 9], [13, 10], [16, 11], [INF, 12]]),
+    wordCount:    at([[1, 1], [4, 2], [7, 3], [11, 4], [15, 5], [INF, 6]]),
+    minWordLen:   at([[6, 3], [INF, 4]]),
+    maxWordLen:   at([[1, 3], [3, 4], [6, 5], [10, 6], [INF, 7]]),
+    wallCount:    at([[1, 0], [3, 2], [6, 4], [10, 7], [INF, 10]]),
+    decoyDensity: at([[1, 0], [3, 0.08], [10, 0.15], [INF, 0.22]]),
+    teleporters: false // v1 never emits teleporters ([DECISION-T])
+  };
+}
+
+// PROVISIONAL concept catalog — T-005 scaffolding only. T-006 authors the BINDING
+// catalog (80 concepts target / 40 MVP floor, images, dict-sync + validity tests);
+// this stub already follows the spec/02 curation rules (single token in all three
+// locales, common child spelling, uppercase, no ß, tier length fits in ALL locales)
+// so generated levels are spec-shaped from day one. difficulty = the tier's entry
+// difficulty ("drives when it can appear", spec/02): 1 easy (3-4), 4 core (4-5),
+// 9 long (5-7); a concept is eligible at d >= its difficulty.
+const CATALOG = [
+  { id: 'hat',    difficulty: 1, words: { 'da-DK': 'HAT',    'en-US': 'HAT',    'de-DE': 'HUT' } },
+  { id: 'bus',    difficulty: 1, words: { 'da-DK': 'BUS',    'en-US': 'BUS',    'de-DE': 'BUS' } },
+  { id: 'arm',    difficulty: 1, words: { 'da-DK': 'ARM',    'en-US': 'ARM',    'de-DE': 'ARM' } },
+  { id: 'owl',    difficulty: 1, words: { 'da-DK': 'UGLE',   'en-US': 'OWL',    'de-DE': 'EULE' } },
+  { id: 'ball',   difficulty: 1, words: { 'da-DK': 'BOLD',   'en-US': 'BALL',   'de-DE': 'BALL' } },
+  { id: 'bed',    difficulty: 1, words: { 'da-DK': 'SENG',   'en-US': 'BED',    'de-DE': 'BETT' } },
+  { id: 'boat',   difficulty: 1, words: { 'da-DK': 'BÅD',    'en-US': 'BOAT',   'de-DE': 'BOOT' } },
+  { id: 'moon',   difficulty: 1, words: { 'da-DK': 'MÅNE',   'en-US': 'MOON',   'de-DE': 'MOND' } },
+  { id: 'nose',   difficulty: 1, words: { 'da-DK': 'NÆSE',   'en-US': 'NOSE',   'de-DE': 'NASE' } },
+  { id: 'gold',   difficulty: 1, words: { 'da-DK': 'GULD',   'en-US': 'GOLD',   'de-DE': 'GOLD' } },
+  { id: 'door',   difficulty: 1, words: { 'da-DK': 'DØR',    'en-US': 'DOOR',   'de-DE': 'TÜR' } },
+  { id: 'ring',   difficulty: 1, words: { 'da-DK': 'RING',   'en-US': 'RING',   'de-DE': 'RING' } },
+  { id: 'sand',   difficulty: 1, words: { 'da-DK': 'SAND',   'en-US': 'SAND',   'de-DE': 'SAND' } },
+  { id: 'wolf',   difficulty: 1, words: { 'da-DK': 'ULV',    'en-US': 'WOLF',   'de-DE': 'WOLF' } },
+  { id: 'salt',   difficulty: 1, words: { 'da-DK': 'SALT',   'en-US': 'SALT',   'de-DE': 'SALZ' } },
+  { id: 'rose',   difficulty: 1, words: { 'da-DK': 'ROSE',   'en-US': 'ROSE',   'de-DE': 'ROSE' } },
+  { id: 'apple',  difficulty: 4, words: { 'da-DK': 'ÆBLE',   'en-US': 'APPLE',  'de-DE': 'APFEL' } },
+  { id: 'bread',  difficulty: 4, words: { 'da-DK': 'BRØD',   'en-US': 'BREAD',  'de-DE': 'BROT' } },
+  { id: 'fish',   difficulty: 4, words: { 'da-DK': 'FISK',   'en-US': 'FISH',   'de-DE': 'FISCH' } },
+  { id: 'milk',   difficulty: 4, words: { 'da-DK': 'MÆLK',   'en-US': 'MILK',   'de-DE': 'MILCH' } },
+  { id: 'lamp',   difficulty: 4, words: { 'da-DK': 'LAMPE',  'en-US': 'LAMP',   'de-DE': 'LAMPE' } },
+  { id: 'tiger',  difficulty: 4, words: { 'da-DK': 'TIGER',  'en-US': 'TIGER',  'de-DE': 'TIGER' } },
+  { id: 'horse',  difficulty: 4, words: { 'da-DK': 'HEST',   'en-US': 'HORSE',  'de-DE': 'PFERD' } },
+  { id: 'lion',   difficulty: 4, words: { 'da-DK': 'LØVE',   'en-US': 'LION',   'de-DE': 'LÖWE' } },
+  { id: 'radio',  difficulty: 4, words: { 'da-DK': 'RADIO',  'en-US': 'RADIO',  'de-DE': 'RADIO' } },
+  { id: 'sofa',   difficulty: 4, words: { 'da-DK': 'SOFA',   'en-US': 'SOFA',   'de-DE': 'SOFA' } },
+  { id: 'banana', difficulty: 9, words: { 'da-DK': 'BANAN',  'en-US': 'BANANA', 'de-DE': 'BANANE' } },
+  { id: 'tomato', difficulty: 9, words: { 'da-DK': 'TOMAT',  'en-US': 'TOMATO', 'de-DE': 'TOMATE' } },
+  { id: 'guitar', difficulty: 9, words: { 'da-DK': 'GUITAR', 'en-US': 'GUITAR', 'de-DE': 'GITARRE' } },
+  { id: 'winter', difficulty: 9, words: { 'da-DK': 'VINTER', 'en-US': 'WINTER', 'de-DE': 'WINTER' } },
+  { id: 'summer', difficulty: 9, words: { 'da-DK': 'SOMMER', 'en-US': 'SUMMER', 'de-DE': 'SOMMER' } },
+  { id: 'school', difficulty: 9, words: { 'da-DK': 'SKOLE',  'en-US': 'SCHOOL', 'de-DE': 'SCHULE' } },
+  { id: 'flower', difficulty: 9, words: { 'da-DK': 'BLOMST', 'en-US': 'FLOWER', 'de-DE': 'BLUME' } }
+];
+
+// Carve ONE self-avoiding chained route (spec/03 step 2): start floor cell, optional
+// travel floors, then each word as a contiguous 8-dir run of FRESH cells, with >= 1
+// travel floor between words ([DECISION-B]: the bunny travels over floor to the next
+// word's marked start). Self-avoidance IS the "distinct letter cells per/across words"
+// placement guarantee (spec/01). Greedy random walk with a one-step lookahead (a
+// non-final cell must keep an exit); returns null on dead-end — the caller rerolls
+// (construct-and-verify, spec/03 step 5).
+function carveRoute(rng, n, words) {
+  const key = (r, c) => r + ',' + c;
+  const taken = new Set();
+  const letterAt = new Map();
+  const start = { r: randInt(rng, n), c: randInt(rng, n) };
+  taken.add(key(start.r, start.c));
+  const route = [{ r: start.r, c: start.c }];
+  let cur = start;
+  const extend = (needMore) => {
+    const cands = [];
+    for (const d of DIRS8) {
+      const r = cur.r + d[0], c = cur.c + d[1];
+      if (r < 0 || r >= n || c < 0 || c >= n || taken.has(key(r, c))) continue;
+      if (needMore) {
+        let exit = false;
+        for (const e of DIRS8) {
+          const rr = r + e[0], cc = c + e[1];
+          if (rr >= 0 && rr < n && cc >= 0 && cc < n && !taken.has(key(rr, cc))) { exit = true; break; }
+        }
+        if (!exit) continue;
+      }
+      cands.push({ r, c });
+    }
+    if (cands.length === 0) return null;
+    const next = cands[randInt(rng, cands.length)];
+    taken.add(key(next.r, next.c));
+    route.push(next);
+    cur = next;
+    return next;
+  };
+  const segments = [];
+  words.forEach((w, i) => {
+    // 0-1 extra floors before word 1 (the start cell is already floor), 1-2 between words.
+    segments.push({ floor: true, len: i === 0 ? randInt(rng, 2) : 1 + randInt(rng, 2) });
+    segments.push({ floor: false, letters: [...w.word] });
+  });
+  let remaining = segments.reduce((s, g) => s + (g.floor ? g.len : g.letters.length), 0);
+  for (const g of segments) {
+    const len = g.floor ? g.len : g.letters.length;
+    for (let j = 0; j < len; j++) {
+      remaining--;
+      const cell = extend(remaining > 0);
+      if (!cell) return null;
+      if (!g.floor) letterAt.set(key(cell.r, cell.c), g.letters[j]);
+    }
+  }
+  return { start, route, letterAt, taken };
+}
+
+// Stamp the carved route onto a full board, then fill the OFF-ROUTE cells only:
+// walls first, then decoy letters drawn from the level's own word letters (tempting
+// but off-route, spec/03), rest floor. Because fill never touches a route cell it can
+// never break the carved walk — it only adds temptation and detours.
+function fillBoard(rng, carved, n, params, words) {
+  const key = (r, c) => r + ',' + c;
+  const cells = [];
+  for (let r = 0; r < n; r++) {
+    const row = [];
+    for (let c = 0; c < n; c++) {
+      row.push(carved.letterAt.get(key(r, c)) || (carved.taken.has(key(r, c)) ? '.' : null));
+    }
+    cells.push(row);
+  }
+  const free = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (cells[r][c] === null) free.push({ r, c });
+  for (const w of pickDistinct(rng, free, Math.min(params.wallCount, free.length))) cells[w.r][w.c] = '#';
+  const letterPool = [];
+  for (const w of words) letterPool.push(...w.word);
+  for (const f of free) {
+    if (cells[f.r][f.c] !== null) continue; // became a wall
+    cells[f.r][f.c] = (letterPool.length > 0 && rng() < params.decoyDensity)
+      ? letterPool[randInt(rng, letterPool.length)]
+      : '.';
+  }
+  return cells.map(row => row.join(''));
+}
+
+// Every letter cell the bunny can EVER enter: a full BFS over applyStep states (the
+// SAME transition as the runtime and the oracle), depth <= maxMoves — the exact
+// reading of spec/03's "can't participate in a valid route": a letter cell
+// participates iff some legal walk enters it within the level's search bound.
+function enterableLetterCells(level) {
+  const grid = new WordGrid(level);
+  const keyOf = s => s.r + ',' + s.c + '|' + s.wordIndex + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
+  let frontier = [initialState(grid)];
+  const seen = new Set([keyOf(frontier[0])]);
+  const entered = new Set();
+  for (let depth = 1; depth <= grid.maxMoves && frontier.length > 0; depth++) {
+    const next = [];
+    for (const s of frontier) {
+      for (const d of DIRS8) {
+        const res = applyStep(grid, s, d[0], d[1]);
+        if (!res) continue;
+        if (grid.isLetter(res.state.r, res.state.c)) entered.add(res.state.r + ',' + res.state.c);
+        if (res.state.won) continue; // terminal — no steps after the win
+        const k = keyOf(res.state);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        next.push(res.state);
+      }
+    }
+    frontier = next;
+  }
+  return entered;
+}
+
+// reachableCleanup (spec/03 step 4): demote every never-enterable letter cell to
+// floor — no stranded letters (L7), exactly like the math game removes stranded
+// operators. Letter -> floor only ADDS reachability (floor is unconditionally
+// walkable, a letter cell is conditionally enterable), so one simultaneous pass is
+// sound: every kept letter cell stays enterable on the cleaned board.
+function reachableCleanup(level) {
+  const entered = enterableLetterCells(level);
+  level.cells = level.cells.map((row, r) => [...row].map((ch, c) =>
+    (ch !== '.' && ch !== '#' && !entered.has(r + ',' + c)) ? '.' : ch).join(''));
+  return level;
+}
+
+const GEN_ATTEMPTS = 60; // carve rerolls per word count before reducing the word count
+
+// generateCore (spec/03): construct-and-verify. params is difficultyParams(d) plus d
+// itself. Returns { level, route }: route is the carved construction witness (tests
+// replay it through applyStep to pin the placement guarantee); genLevel ships the
+// level only. Deterministic: every draw comes from mulberry32(seed) in a fixed order,
+// and reject-and-reroll just consumes more of the same stream. Per spec/04, a word
+// set that will not fit is retried and then the word COUNT is reduced — the grid
+// never grows.
+function generateCore(params, seed, locale) {
+  const rng = mulberry32(seed);
+  const pool = CATALOG.filter(c => c.words[locale] !== undefined &&
+    c.difficulty <= params.d &&
+    [...c.words[locale]].length >= params.minWordLen &&
+    [...c.words[locale]].length <= params.maxWordLen);
+  if (pool.length === 0) {
+    throw new Error('generateCore: no catalog words for d=' + params.d + ' ' + locale);
+  }
+  const n = params.gridSize;
+  for (let wordCount = Math.min(params.wordCount, pool.length); wordCount >= 1; wordCount--) {
+    for (let attempt = 0; attempt < GEN_ATTEMPTS; attempt++) {
+      const words = pickDistinct(rng, pool, wordCount).map(c => ({ concept: c.id, word: c.words[locale] }));
+      const carved = carveRoute(rng, n, words);
+      if (!carved) continue;
+      const level = {
+        schemaVersion: 1,
+        d: params.d,
+        seed: seed >>> 0,
+        locale,
+        grid: { rows: n, cols: n },
+        start: { r: carved.start.r, c: carved.start.c },
+        cells: fillBoard(rng, carved, n, params, words),
+        words,
+        maxMoves: (carved.route.length - 1) + n // carved walk + headroom for detours
+      };
+      reachableCleanup(level);
+      const res = solveLevel(level); // spec/03 step 5: verify with the independent oracle
+      if (res.solvable && res.minMoves <= level.maxMoves) return { level, route: carved.route };
+    }
+  }
+  throw new Error('generateCore: could not construct a level for d=' + params.d + ' ' + locale + ' seed=' + seed);
+}
+
+// genLevel(d, seed, locale) -> the level shape of spec/oracle/level.schema.json, a
+// pure function of its arguments (L8). Campaign/Preset call genLevel(d, detSeed(d),
+// locale); Random mode passes a runtime-drawn seed (drawn outside this region).
+function genLevel(d, seed, locale) {
+  const params = difficultyParams(d);
+  params.d = d;
+  return generateCore(params, seed, locale).level;
+}
 // @@ENGINE_END@@
 
-/* Boot stub (real UI lands in T-007): solve a tiny fixed level so the BUILT artifact
-   proves the engine survived minify+obfuscation. Output is a language-neutral glyph —
-   localised copy arrives with the T-006 dictionaries. */
+/* Boot stub (real UI lands in T-007): generate and solve the first campaign level so
+   the BUILT artifact proves engine + generator survived minify+obfuscation. Output is
+   a language-neutral glyph — localised copy arrives with the T-006 dictionaries. */
 (function () {
-  const demo = {
-    schemaVersion: 1, d: 1, seed: 1, locale: 'da-DK',
-    grid: { rows: 5, cols: 5 },
-    start: { r: 0, c: 0 },
-    cells: ['.....', '.SOL.', '.....', '..K..', '.....'],
-    words: [{ concept: 'sun', word: 'SOL' }],
-    maxMoves: 20
-  };
   const el = document.querySelector('[data-status]');
   try {
-    const res = solveLevel(demo);
-    el.textContent = (res.solvable && res.minMoves === 3) ? '✓' : '✗';
+    const lvl = genLevel(1, detSeed(1), 'da-DK');
+    const res = solveLevel(lvl);
+    el.textContent = (res.solvable && res.minMoves <= lvl.maxMoves) ? '✓' : '✗';
   } catch (e) {
     el.textContent = '✗';
   }

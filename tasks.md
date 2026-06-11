@@ -10,9 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
-      `(d, seed, locale)`): lay the chained route, place word letters, fill decoys + walls,
-      cleanup stranded letters, confirm via `solveLevel`.
 - [ ] T-006 Concept catalog + dict-sync: `concept → {image, da, en, de, difficulty}`. Author
       the v1 catalog (**80 target, 40 MVP floor**, tiered easy/core/long per `spec/02`) under
       the binding curation rules (single-token in every locale, closed compounds ok, common
@@ -35,6 +32,20 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
+      `(d, seed, locale)`): lay the chained route, place word letters, fill decoys + walls,
+      cleanup stranded letters, confirm via `solveLevel`.
+      *(Done: seeded mulberry32 + `detSeed`, `difficultyParams` per the spec/04 schedule
+      (d=1 trivially easy), provisional 33-concept catalog ([PROVISIONAL] — binding catalog
+      lands in T-006), self-avoiding chained-route carve with ≥1 travel floor between words,
+      off-route-only walls/decoys, exact `reachableCleanup` via full BFS over the shared
+      `applyStep` (stranded = never-enterable within maxMoves), verify via `solveLevel`.
+      `tests/generator.test.mjs`: schema + L1–L8 sweep over 8 difficulties × 3 locales,
+      witness-route replay through applyStep, cleanup pins; 3 generator-sourced cases frozen
+      into `levels.json` (auto-L8 reproduction); built artifact self-checks `genLevel`.
+      Robustness probes: 2160 + 6600 seeds, all solvable. `genLevel(d, seed, locale)` arity
+      conflict in spec prose resolved [PROVISIONAL]; spec/03 + oracle README amended.
+      Codex PASS on cycle 2 after moving this entry into the reviewed change set.)*
 - [x] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
       `{solvable, minMoves, wordPaths}`; unit tests load it so spec & tests can't drift.
       *(Done: 10 hand-computed frozen cases — all 3 locales, multi-word chains, diacritic

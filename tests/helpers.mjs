@@ -22,7 +22,9 @@ export function engineSource() {
 // Evaluate the engine region (node-side, DOM-free by construction) and hand back its API.
 export function extractEngine() {
   return new Function(engineSource() +
-    '\nreturn { DIRS8, ROUTE_CAP, WordGrid, initialState, applyStep, solveLevel };')();
+    '\nreturn { DIRS8, ROUTE_CAP, WordGrid, initialState, applyStep, solveLevel,' +
+    ' mulberry32, detSeed, difficultyParams, CATALOG, carveRoute, fillBoard,' +
+    ' enterableLetterCells, reachableCleanup, generateCore, genLevel };')();
 }
 
 export function loadExampleLevels() {

@@ -39,8 +39,9 @@ the source).
    on failure. Deterministic: same inputs → same level.
 
 ## Determinism
-`detSeed(d)` → `genLevel(d, locale)` for Campaign/Preset (pure function of `d` + locale).
-Random mode seeds from `Math.random` at runtime. No wall-clock in generation.
+`genLevel(d, seed, locale)` with `seed = detSeed(d)` for Campaign/Preset — a pure function
+of `d` + locale. Random mode seeds from `Math.random` at runtime (drawn OUTSIDE the engine
+region, then passed in as `seed`). No wall-clock in generation.
 
 ## Invariants (tested)
 - Every generated level is solvable as one chained route; the route respects walls.

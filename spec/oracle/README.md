@@ -8,8 +8,9 @@ the **level interchange shape** plus, from T-004 on, the frozen oracle cases
 
 `level.schema.json` defines the **single** level shape used everywhere:
 
-1. **Generator output** — `genLevel(d, locale)` (T-005) returns exactly this object
-   (in memory; the runtime never loads level JSON).
+1. **Generator output** — `genLevel(d, seed, locale)` (T-005) returns exactly this
+   object (in memory; the runtime never loads level JSON). Campaign/Preset pass
+   `seed = detSeed(d)`; Random mode passes a runtime-drawn seed.
 2. **Oracle input** — `solveLevel(level)` (T-003) consumes it and returns
    `{ solvable, minMoves, wordPaths, routeCount }` (`spec/03-generation.md`).
 3. **Frozen oracle cases** — `levels.json` (T-004) maps `(d, seed, locale)` to a level
