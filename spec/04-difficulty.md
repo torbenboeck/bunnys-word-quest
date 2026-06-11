@@ -1,6 +1,7 @@
 # 04 — Difficulty (normative)
 
-One difficulty number `d = 1..∞` drives everything, as in the math game. Difficulty scales on
+One difficulty number `d = 1..∞` (unbounded — the upper bound is the infinity glyph
+U+221E, not a digit) drives everything, as in the math game. Difficulty scales on
 **two axes the user specified**: **word count** and **board size** — plus supporting knobs.
 
 ## Schedule (informative starting point — tune in T-012)

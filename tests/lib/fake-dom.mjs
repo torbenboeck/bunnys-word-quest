@@ -75,13 +75,28 @@ export function el(tag, attrs = {}) {
   return e;
 }
 
+// Minimal localStorage double for persistence tests (T-008). The page wraps every
+// access in try/catch, so a missing method would also be survivable — but a faithful
+// fake lets tests assert what got persisted and seed pre-boot state.
+export function fakeStorage(init = {}) {
+  const m = new Map(Object.entries(init));
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(k, String(v)); },
+    removeItem: (k) => { m.delete(k); },
+    clear: () => { m.clear(); },
+    snapshot: () => Object.fromEntries(m)
+  };
+}
+
 // Mirror the <body> structure of src/index.src.html and boot the page's full <script>
 // under the fake DOM. Returns { window, document, root, board, overlay, retryBtn,
-// nextBtn } with window.BWQ live.
-export function bootPage(scriptSource) {
+// nextBtn, hub, menuBtn, storage } with window.BWQ live.
+export function bootPage(scriptSource, storage = fakeStorage()) {
   const root = el('main');
   const header = root.appendChild(el('header'));
   header.appendChild(el('h1', { 'data-app-name': '' }));
+  const menuBtn = header.appendChild(el('button', { 'data-menu': '' }));
   header.appendChild(el('span', { 'data-level': '' }));
   header.appendChild(el('span', { 'data-word-count': '' }));
   header.appendChild(el('div', { 'data-picto': '' }));
@@ -98,14 +113,39 @@ export function bootPage(scriptSource) {
   overlay.appendChild(el('p', { 'data-overlay-text': '' }));
   const retryBtn = overlay.appendChild(el('button', { 'data-retry': '' }));
   const nextBtn = overlay.appendChild(el('button', { 'data-next': '' }));
+  // Mode hub (T-008): main tiles / preset 1..36 picker / random minimum panel.
+  const hub = root.appendChild(el('div', { 'data-hub': '' }));
+  hub.hidden = true;
+  hub.appendChild(el('h2', { 'data-hub-title': '' }));
+  hub.appendChild(el('p', { 'data-lang-label': '' }));
+  hub.appendChild(el('div', { 'data-lang-row': '' }));
+  const hubMain = hub.appendChild(el('div', { 'data-hub-main': '' }));
+  hubMain.appendChild(el('button', { 'data-mode-campaign': '' }));
+  hubMain.appendChild(el('button', { 'data-mode-preset': '' }));
+  hubMain.appendChild(el('button', { 'data-mode-random': '' }));
+  const hubPreset = hub.appendChild(el('div', { 'data-hub-preset': '' }));
+  hubPreset.hidden = true;
+  hubPreset.appendChild(el('div', { 'data-preset-grid': '' }));
+  const hubRandom = hub.appendChild(el('div', { 'data-hub-random': '' }));
+  hubRandom.hidden = true;
+  hubRandom.appendChild(el('p', { 'data-random-label': '' }));
+  hubRandom.appendChild(el('button', { 'data-min-dec': '' }));
+  hubRandom.appendChild(el('span', { 'data-min-val': '' }));
+  hubRandom.appendChild(el('button', { 'data-min-inc': '' }));
+  hubRandom.appendChild(el('button', { 'data-random-play': '' }));
+  hub.appendChild(el('button', { 'data-hub-back': '' }));
 
   const document = {
     title: '',
+    documentElement: { lang: 'da' },
     querySelector: (sel) => root.matches(sel) ? root : root.querySelector(sel),
     createElement: (tag) => new FakeEl(tag.toUpperCase())
   };
   const window = { _l: {}, addEventListener(type, fn) { this._l[type] = fn; } };
   // setTimeout runs synchronously: the tests assert end states, not animation timing.
-  new Function('window', 'document', 'setTimeout', scriptSource)(window, document, (fn) => fn());
-  return { window, document, root, board, overlay, retryBtn, nextBtn };
+  // localStorage is passed as a parameter so the page script's bare references hit
+  // the fake (in the real browser they hit the global).
+  new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
+    window, document, (fn) => fn(), storage);
+  return { window, document, root, board, overlay, retryBtn, nextBtn, hub, menuBtn, storage };
 }

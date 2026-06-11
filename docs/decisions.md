@@ -4,6 +4,35 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-008 [PROVISIONAL]** **Random mode's `d` window** — spec/05 gives only a lower bound
+  ("a random `d ≥ a chosen minimum`"). Drawing unbounded could hand a 5-year-old a 12×12
+  six-word board off a min of 1, so `d = randomMin + (seed % 5)` (window of 5, one shared
+  seed for the d-draw and the level). Reverse: change `RANDOM_SPREAD` in the UI region.
+  Rejected alternative: a second "maximum" stepper in the hub — more chrome than a child
+  needs; revisit with T-012's difficulty pass `[REVISIT]`.
+- **T-008 [PROVISIONAL]** **`randomRef` semantics** — spec/05 stores `randomRef:{d,seed,locale}`
+  in progress but doesn't say when it's read back. Resolved: reload AND retry replay the SAME
+  drawn board (a child interrupted mid-level gets their level back; retry means "this board
+  again" in every mode), NEXT draws fresh at the current minimum. Reverse: draw fresh on boot
+  instead (one branch in boot()).
+- **T-008** Trivia (logged): Preset NEXT advances within the picker range and caps at 36
+  (the grid IS the mode's domain, spec/05); the campaign hub tile is a single "continue at
+  `campaignCurrent`" button — no second picker, since Preset already gives free replay access
+  to every `d ≤ 36` and spec/05 asks campaign only to "remember position"; boot resumes the
+  persisted mode directly (the hub sits BEHIND the MENU button); `migrateLocalStorage()` ships
+  as the versioned chain hook with an empty chain (the v1 progress shape is the first shipped
+  schema — each future step reads `bunnys-word-quest-version` and rewrites); `window.BWQ.loadLevel`
+  stays as a back-compat alias for `playCampaign` (T-007 tests/e2e drive it); language switching
+  mid-level restarts the board in the new locale — the puzzle is generated per locale (spec/00),
+  so the old board has no equivalent to resume.
+- **T-008** Codex cycle 1's only blocker REFUTED by a byte-level probe: the review read
+  spec/05 Campaign as "`d = 1..8`" and demanded a campaign cap, but the file on disk says
+  `d = 1..∞` (od: `342 210 236` = U+221E INFINITY) — the reviewer's tooling mangles the
+  glyph into a digit `8`. Campaign stays UNBOUNDED (consistent with spec/04 "d = 1..∞" and
+  plan.md "Campaign (d=1..∞)"); behavior was NOT changed to match the misread. Hardened
+  instead: non-normative "(unbounded — U+221E, not a digit)" clarifications in spec/04+05
+  so ASCII-lossy tooling can't misread again, plus a regression test pinning that campaign
+  progress above d=8 persists and resumes (tests/ui-modes.test.mjs).
 - **T-007 [PROVISIONAL]** **Active picture = emoji pictogram placeholder** until T-012's
   pixel-art sprites: a `PICTO` map (concept id → emoji) in the UI region; a concept with no
   unambiguous emoji (table, glass) gets a hand-drawn 16×16 `PIXEL_PICTO` pixel map rendered

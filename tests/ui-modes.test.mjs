@@ -1,0 +1,225 @@
+// T-008: mode hub (Campaign / Preset / Random), persistence + migration chain, and
+// the language menu — played through the REAL page script under the fake DOM with a
+// fake localStorage. Pins the spec/05 contracts: the bunnys-word-quest-progress shape,
+// campaign unlock + position memory, the 1..36 preset picker, Random's d >= chosen
+// minimum with a replayable randomRef, and the per-locale regeneration on lang switch.
+import { test } from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { SRC_PATH } from './helpers.mjs';
+import { bootPage, fakeStorage } from './lib/fake-dom.mjs';
+
+const html = fs.readFileSync(SRC_PATH, 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+
+const PROGRESS_KEY = 'bunnys-word-quest-progress';
+const LANG_KEY = 'bunnys-word-quest-lang';
+const VERSION_KEY = 'bunnys-word-quest-version';
+
+const readProgress = (storage) => JSON.parse(storage.getItem(PROGRESS_KEY));
+
+function winLevel(BWQ) {
+  const route = BWQ.solved().route;
+  for (let i = 1; i < route.length; i++) {
+    const s = BWQ.state();
+    BWQ.move(route[i].r - s.r, route[i].c - s.c);
+  }
+  assert.strictEqual(BWQ.state().won, true, 'oracle route wins through the runtime');
+}
+
+// Deterministic stand-in for the one sanctioned Math.random (the Random-mode seed
+// draw): node --test runs each file in its own process and these tests run serially,
+// so swapping the global around a single click is safe.
+function withRandom(value, fn) {
+  const orig = Math.random;
+  Math.random = () => value;
+  try { return fn(); } finally { Math.random = orig; }
+}
+
+test('first boot: campaign d=1, spec/05 progress shape persisted, version stamped', () => {
+  const storage = fakeStorage();
+  const { window } = bootPage(script, storage);
+  assert.strictEqual(window.BWQ.level().d, 1, 'boots into campaign d=1');
+  const p = readProgress(storage);
+  assert.deepStrictEqual(Object.keys(p).sort(),
+    ['campaignCurrent', 'campaignReached', 'mode', 'presetCurrent', 'randomMin', 'randomRef'].sort(),
+    'persisted progress carries exactly the spec/05 fields');
+  assert.strictEqual(p.mode, 'campaign');
+  assert.strictEqual(p.campaignReached, 1);
+  assert.ok(storage.getItem(VERSION_KEY) !== null, 'migrateLocalStorage stamps the version key');
+});
+
+test('campaign: win unlocks d+1, NEXT advances + persists, reboot resumes the position', () => {
+  const storage = fakeStorage();
+  const page = bootPage(script, storage);
+  winLevel(page.window.BWQ);
+  assert.strictEqual(readProgress(storage).campaignReached, 2, 'clearing d unlocks d+1 (spec/05)');
+  page.nextBtn.fire('click');
+  assert.strictEqual(page.window.BWQ.level().d, 2, 'NEXT advances to d+1');
+  assert.strictEqual(readProgress(storage).campaignCurrent, 2, 'position is remembered');
+  // A fresh boot on the same storage resumes campaign d=2 — the same deterministic level.
+  const page2 = bootPage(script, storage);
+  const BWQ2 = page2.window.BWQ;
+  assert.strictEqual(BWQ2.level().d, 2, 'reboot resumes the campaign position');
+  assert.deepStrictEqual(BWQ2.level(), BWQ2.genLevel(2, BWQ2.detSeed(2), 'da-DK'),
+    'campaign level is the pure function of (d, locale)');
+});
+
+test('preset: MENU opens the hub, the 1..36 grid gives free access, reboot resumes', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn, hub } = bootPage(script, storage);
+  menuBtn.fire('click');
+  assert.strictEqual(hub.hidden, false, 'MENU opens the mode hub');
+  root.querySelector('[data-mode-preset]').fire('click');
+  assert.strictEqual(root.querySelector('[data-hub-preset]').hidden, false, 'preset view shows');
+  const tiles = root.querySelector('[data-preset-grid]').children;
+  assert.strictEqual(tiles.length, 36, 'the preset picker is a 1..36 grid (spec/05)');
+  assert.strictEqual(tiles[0].textContent, '1');
+  assert.strictEqual(tiles[35].textContent, '36');
+  tiles[4].fire('click'); // free access straight to d=5
+  assert.strictEqual(hub.hidden, true, 'picking a level closes the hub');
+  const BWQ = window.BWQ;
+  assert.strictEqual(BWQ.level().d, 5);
+  assert.deepStrictEqual(BWQ.level(), BWQ.genLevel(5, BWQ.detSeed(5), 'da-DK'),
+    'preset d is the SAME deterministic level as campaign d (spec/05)');
+  const p = readProgress(storage);
+  assert.strictEqual(p.mode, 'preset');
+  assert.strictEqual(p.presetCurrent, 5);
+  const page2 = bootPage(script, storage);
+  assert.strictEqual(page2.window.BWQ.level().d, 5, 'reboot resumes the preset level');
+});
+
+test('random: d >= chosen minimum, randomRef replays the same board on reboot/retry, NEXT redraws', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn } = bootPage(script, storage);
+  menuBtn.fire('click');
+  root.querySelector('[data-mode-random]').fire('click');
+  const inc = root.querySelector('[data-min-inc]');
+  inc.fire('click');
+  inc.fire('click');
+  assert.strictEqual(root.querySelector('[data-min-val]').textContent, '3', 'minimum stepper raises');
+  assert.strictEqual(readProgress(storage).randomMin, 3, 'minimum persists');
+  withRandom(0.5, () => root.querySelector('[data-random-play]').fire('click'));
+  const ref = readProgress(storage).randomRef;
+  assert.ok(ref, 'randomRef persisted');
+  assert.ok(ref.d >= 3, 'random d >= the chosen minimum (spec/05)');
+  const BWQ = window.BWQ;
+  assert.strictEqual(BWQ.level().d, ref.d);
+  assert.deepStrictEqual(BWQ.level(), BWQ.genLevel(ref.d, ref.seed, 'da-DK'),
+    'the drawn level is genLevel(d, seed, locale) — seed drawn outside the engine');
+  // Reboot replays the SAME drawn board (randomRef is the resume point)...
+  const page2 = bootPage(script, storage);
+  assert.deepStrictEqual(page2.window.BWQ.level(), BWQ.level(), 'reboot replays the drawn level');
+  // ...retry stays on it...
+  page2.retryBtn.fire('click');
+  assert.deepStrictEqual(page2.window.BWQ.level(), BWQ.level(), 'retry replays the drawn level');
+  assert.strictEqual(page2.window.BWQ.state().moves, 0, 'retry resets the run');
+  // ...and NEXT draws a fresh level.
+  withRandom(0.25, () => page2.nextBtn.fire('click'));
+  const ref2 = readProgress(storage).randomRef;
+  assert.notStrictEqual(ref2.seed, ref.seed, 'NEXT draws a fresh seed');
+  assert.ok(ref2.d >= 3, 'the fresh draw still honors the minimum');
+});
+
+test('language menu: switch regenerates the level per locale and persists across reboots', () => {
+  const storage = fakeStorage();
+  const { window, document, root, menuBtn } = bootPage(script, storage);
+  menuBtn.fire('click');
+  const langBtns = root.querySelector('[data-lang-row]').children;
+  assert.strictEqual(langBtns.length, 3, 'one language button per locale');
+  const de = langBtns.find(b => b.textContent === 'Deutsch');
+  assert.ok(de, 'German button shows its nativeName');
+  de.fire('click');
+  assert.strictEqual(document.title, 'Bunnys Wortabenteuer', 'appName follows the locale (spec/05)');
+  assert.strictEqual(storage.getItem(LANG_KEY), 'de-DE', 'language persists');
+  const BWQ = window.BWQ;
+  assert.strictEqual(BWQ.level().locale, 'de-DE');
+  assert.deepStrictEqual(BWQ.level(), BWQ.genLevel(1, BWQ.detSeed(1), 'de-DE'),
+    'same (d, seed) regenerates as the new locale\'s puzzle (spec/00)');
+  const page2 = bootPage(script, storage);
+  assert.strictEqual(page2.document.title, 'Bunnys Wortabenteuer', 'reboot keeps the language');
+  assert.strictEqual(page2.window.BWQ.level().locale, 'de-DE');
+});
+
+test('corrupt storage falls back to defaults — boot never throws', () => {
+  const storage = fakeStorage({
+    [PROGRESS_KEY]: '{definitely not json',
+    [LANG_KEY]: 'xx-XX'
+  });
+  const { window, root } = bootPage(script, storage);
+  assert.strictEqual(root.querySelector('[data-status]').hidden, true, 'no boot error surfaced');
+  assert.strictEqual(window.BWQ.level().d, 1, 'campaign d=1 default');
+  assert.strictEqual(window.BWQ.level().locale, 'da-DK', 'default locale');
+});
+
+test('hostile progress values are clamped: campaignCurrent never exceeds campaignReached', () => {
+  const storage = fakeStorage({
+    [PROGRESS_KEY]: JSON.stringify({
+      mode: 'campaign', campaignReached: 3, campaignCurrent: 99,
+      presetCurrent: 999, randomMin: -5, randomRef: { d: 'NaN', seed: 'x', locale: 'xx' }
+    })
+  });
+  const { window } = bootPage(script, storage);
+  const p = window.BWQ.progress();
+  assert.strictEqual(p.campaignCurrent, 3, 'current clamps to reached');
+  assert.strictEqual(window.BWQ.level().d, 3, 'boots at the clamped position');
+  assert.strictEqual(p.presetCurrent, 36, 'preset clamps into 1..36');
+  assert.strictEqual(p.randomMin, 1, 'randomMin clamps to >= 1');
+  assert.strictEqual(p.randomRef, null, 'an invalid randomRef is dropped');
+});
+
+test('hub navigation + input guards: stepper clamps at 1, back returns, keys ignored while open', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn, hub } = bootPage(script, storage);
+  menuBtn.fire('click');
+  root.querySelector('[data-mode-random]').fire('click');
+  root.querySelector('[data-min-dec]').fire('click');
+  assert.strictEqual(root.querySelector('[data-min-val]').textContent, '1', 'minimum clamps at 1');
+  // back: random view -> main view -> hub closed
+  const back = root.querySelector('[data-hub-back]');
+  back.fire('click');
+  assert.strictEqual(root.querySelector('[data-hub-main]').hidden, false, 'back returns to the tiles');
+  // keyboard is ignored while the hub is open (its buttons own the keys)
+  const keydown = window._l.keydown;
+  const fireAllDirs = () => {
+    for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'q', 'e', 'z', 'c']) {
+      keydown({ key, preventDefault: () => {} });
+    }
+  };
+  fireAllDirs();
+  assert.strictEqual(window.BWQ.state().moves, 0, 'no movement while the hub is open');
+  back.fire('click');
+  assert.strictEqual(hub.hidden, true, 'back from the tiles closes the hub');
+  // with the hub closed the same keys do move (the oracle route's first step is legal)
+  fireAllDirs();
+  assert.ok(window.BWQ.state().moves > 0, 'keys move the bunny once the hub is closed');
+});
+
+test('campaign is UNBOUNDED (spec/05 d = 1..∞): progress above the preset range resumes fine', () => {
+  // Regression pin for a review misread: spec/05's upper bound is the infinity glyph
+  // (U+221E), not a digit — there is no last campaign level, so campaignReached/Current
+  // must persist and resume past any picker-range value (the 36 cap is Preset-only).
+  const storage = fakeStorage({
+    'bunnys-word-quest-progress': JSON.stringify({
+      mode: 'campaign', campaignReached: 9, campaignCurrent: 9,
+      presetCurrent: 1, randomMin: 1, randomRef: null
+    })
+  });
+  const { window } = bootPage(script, storage);
+  assert.strictEqual(window.BWQ.level().d, 9, 'campaign resumes above d=8 (no campaign cap)');
+  assert.strictEqual(readProgress(storage).campaignCurrent, 9, 'position persists uncapped');
+});
+
+test('campaign tile continues at the remembered position', () => {
+  const storage = fakeStorage();
+  const page = bootPage(script, storage);
+  winLevel(page.window.BWQ);
+  page.nextBtn.fire('click'); // campaign position -> 2
+  // jump elsewhere via preset, then the campaign tile must come back to d=2
+  page.window.BWQ.playPreset(7);
+  assert.strictEqual(page.window.BWQ.level().d, 7);
+  page.menuBtn.fire('click');
+  page.root.querySelector('[data-mode-campaign]').fire('click');
+  assert.strictEqual(page.window.BWQ.level().d, 2, 'campaign continues where it left off');
+  assert.strictEqual(readProgress(storage).mode, 'campaign');
+});

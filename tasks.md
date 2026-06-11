@@ -10,8 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
-      (`bunnys-word-quest-progress`, migration chain).
 - [ ] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
 - [ ] T-010 Help flow: guided sequence of 5 words.
 - [ ] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
@@ -22,6 +20,24 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
+      (`bunnys-word-quest-progress`, migration chain).
+      *(Done: mode hub behind MENU (spec/05) — Campaign continues at `campaignCurrent`
+      (win unlocks d+1, position remembered, UNBOUNDED d), Preset = free-access 1..36
+      picker grid, Random = min-d stepper + fresh draw with `d = min + (seed % 5)`
+      [PROVISIONAL]; `drawSeed()` is the single sanctioned Math.random (spec/03 —
+      pinned by tests/ui.test.mjs), Campaign/Preset stay pure in (d, locale). Progress
+      persists as the spec/05 `bunnys-word-quest-progress` shape with fail-soft clamped
+      loading; `randomRef` replays the drawn board on reload/retry, NEXT redraws
+      [PROVISIONAL]; `migrateLocalStorage()` ships as the versioned chain hook (empty
+      v1 chain + version stamp). Language menu (da/en/de nativeName buttons) persists
+      `bunnys-word-quest-lang` and regenerates the level per locale; 5 new ui.* keys in
+      all three dicts. fake-dom grew a fakeStorage + hub mirror; new
+      tests/ui-modes.test.mjs (10 tests: persistence shape, unlock/resume, 1..36 grid,
+      random min + replay, lang switch, corrupt/hostile storage, hub nav + key guards,
+      unbounded campaign). Codex cycle-1 "cap campaign at d=8" blocker REFUTED by byte
+      probe — spec says d = 1..∞, reviewer tooling mangled U+221E into "8"; spec/04+05
+      gained non-normative "(unbounded)" clarifications instead. PASS on cycle 2.)*
 - [x] T-007 Presentation: board render, bunny sprite + 8-dir movement (tap/arrows),
       active-picture cue, per-letter progress feedback, win/lose overlay.
       *(Done: play-screen presentation layer in the `@@UI_START@@` region — CSS-grid board,

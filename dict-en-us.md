@@ -25,3 +25,8 @@
 | ui.wellDone | Well done |
 | ui.help | Help |
 | ui.quiz | Quiz |
+| ui.campaign | CAMPAIGN |
+| ui.preset | CHOOSE LEVEL |
+| ui.random | RANDOM |
+| ui.minLevel | MIN. LEVEL |
+| ui.back | BACK |

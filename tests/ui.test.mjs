@@ -3,8 +3,8 @@
 // the @@UI_START@@..@@UI_END@@ region of the readable source:
 //   1. the runtime move() delegates to the shared applyStep (oracle/runtime agreement);
 //   2. the UI never reimplements rules or mutates the level/grid;
-//   3. the region is deterministic (no Math.random / wall clock — Random mode's seed
-//      draw lands in T-008 and may then relax this for exactly that draw);
+//   3. the region is deterministic except Random mode's single sanctioned seed draw
+//      (drawSeed, T-008) — no other Math.random, never a wall clock;
 //   4. the provisional PICTO map keys are real catalog ids (typo guard);
 //   5. every t('ui.*') key the source uses exists in all three locales.
 import { test } from 'node:test';
@@ -36,8 +36,15 @@ test('UI layer never reimplements rules or mutates engine state', () => {
   }
 });
 
-test('UI region stays deterministic: no Math.random, no wall clock', () => {
-  assert.doesNotMatch(ui, /Math\.random/, 'no host RNG in the presentation layer');
+test('UI region: Random mode\'s seed draw is the ONLY nondeterminism (spec/03)', () => {
+  // T-008 relaxed the blanket Math.random ban for exactly one site: drawSeed(), the
+  // Random-mode seed drawn OUTSIDE the engine region and passed into the pure
+  // genLevel (spec/03 Determinism). Campaign/Preset stay pure functions of (d, locale).
+  const draws = ui.match(/Math\.random/g) || [];
+  assert.strictEqual(draws.length, 1,
+    'exactly one Math.random in the presentation layer — the Random-mode seed draw');
+  assert.match(ui, /function drawSeed\(\)\s*\{[^{}]*Math\.random[^{}]*\}/,
+    'the single Math.random must live inside drawSeed()');
   assert.doesNotMatch(ui, /new Date\(|Date\.now\(/, 'no wall clock in the presentation layer');
 });
 

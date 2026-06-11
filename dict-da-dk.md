@@ -25,3 +25,8 @@
 | ui.wellDone | Flot klaret |
 | ui.help | Hjælp |
 | ui.quiz | Quiz |
+| ui.campaign | KAMPAGNE |
+| ui.preset | VÆLG BANE |
+| ui.random | TILFÆLDIG |
+| ui.minLevel | MIN. BANE |
+| ui.back | TILBAGE |

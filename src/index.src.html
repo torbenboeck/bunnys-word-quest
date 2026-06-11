@@ -134,6 +134,32 @@
     border-radius:10px; cursor:pointer; font-family:inherit;
   }
   .overlay-actions button[data-next]{ background:var(--accent); color:#1a1a2b; border-color:var(--accent); }
+
+  /* --- mode hub (T-008): behind the MENU button, mirroring the math game's hub --- */
+  .menu-btn{
+    background:var(--panel); color:var(--accent); border:1px solid var(--tile-edge);
+    border-radius:8px; padding:4px 12px; font-size:13px; letter-spacing:1px;
+    cursor:pointer; font-family:inherit; font-weight:bold;
+  }
+  .hub-panel{ width:min(92vw, 340px); max-height:84dvh; overflow:auto; }
+  .hub-title{ color:var(--accent); font-size:16px; letter-spacing:1px; margin:0 0 10px; }
+  .hub-section-label{ color:var(--muted); font-size:12px; letter-spacing:1px; margin:10px 0 6px; }
+  .hub-panel button{
+    background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
+    border-radius:10px; cursor:pointer; font-family:inherit; font-weight:bold;
+    letter-spacing:1px; font-size:14px;
+  }
+  .hub-panel button.sel{ background:var(--tile-lit); border-color:var(--tile-lit-edge); }
+  .lang-row{ display:flex; gap:8px; justify-content:center; }
+  .lang-row button{ flex:1; min-height:44px; }
+  .mode-list{ display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+  .mode-list button{ min-height:48px; }
+  .picker-grid{ display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-top:10px; }
+  .picker-grid button{ min-height:44px; font-size:16px; }
+  .stepper{ display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0; }
+  .stepper button{ width:48px; height:48px; font-size:22px; }
+  .stepper span{ font-size:22px; font-weight:bold; min-width:48px; }
+  .hub-wide{ margin-top:14px; min-height:48px; width:100%; }
 </style>
 </head>
 <body>
@@ -141,6 +167,7 @@
   <header>
     <h1 data-app-name>Bunnys Sprogeventyr</h1>
     <div class="hud-badges">
+      <button type="button" class="menu-btn" data-menu></button>
       <span class="badge" data-level></span>
       <span class="badge" data-word-count></span>
     </div>
@@ -168,6 +195,33 @@
       </div>
     </div>
   </div>
+  <!-- Mode hub (T-008): Campaign / Preset (1..36 picker) / Random + language menu
+       (spec/05 Modes). It sits BEHIND the MENU button — boot resumes play directly. -->
+  <div class="overlay" data-hub hidden>
+    <div class="panel hub-panel">
+      <h2 class="hub-title" data-hub-title></h2>
+      <p class="hub-section-label" data-lang-label></p>
+      <div class="lang-row" data-lang-row></div>
+      <div class="mode-list" data-hub-main>
+        <button type="button" data-mode-campaign></button>
+        <button type="button" data-mode-preset></button>
+        <button type="button" data-mode-random></button>
+      </div>
+      <div data-hub-preset hidden>
+        <div class="picker-grid" data-preset-grid></div>
+      </div>
+      <div data-hub-random hidden>
+        <p class="hub-section-label" data-random-label></p>
+        <div class="stepper">
+          <button type="button" data-min-dec>−</button>
+          <span data-min-val></span>
+          <button type="button" data-min-inc>+</button>
+        </div>
+        <button type="button" class="hub-wide" data-random-play></button>
+      </div>
+      <button type="button" class="hub-wide" data-hub-back></button>
+    </div>
+  </div>
 </main>
 <script>
 "use strict";
@@ -187,7 +241,8 @@ const INLINE_DICTS = {
       'ui.menu': 'MENU', 'ui.play': 'SPIL', 'ui.level': 'BANE', 'ui.word': 'ORD',
       'ui.of': 'AF', 'ui.tryAgain': 'PRØV IGEN', 'ui.nextLevel': 'NÆSTE',
       'ui.language': 'SPROG', 'ui.wellDone': 'Flot klaret', 'ui.help': 'Hjælp',
-      'ui.quiz': 'Quiz'
+      'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'VÆLG BANE',
+      'ui.random': 'TILFÆLDIG', 'ui.minLevel': 'MIN. BANE', 'ui.back': 'TILBAGE'
     }
   },
   'en-US': {
@@ -196,7 +251,8 @@ const INLINE_DICTS = {
       'ui.menu': 'MENU', 'ui.play': 'PLAY', 'ui.level': 'LEVEL', 'ui.word': 'WORD',
       'ui.of': 'OF', 'ui.tryAgain': 'TRY AGAIN', 'ui.nextLevel': 'NEXT',
       'ui.language': 'LANGUAGE', 'ui.wellDone': 'Well done', 'ui.help': 'Help',
-      'ui.quiz': 'Quiz'
+      'ui.quiz': 'Quiz', 'ui.campaign': 'CAMPAIGN', 'ui.preset': 'CHOOSE LEVEL',
+      'ui.random': 'RANDOM', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'BACK'
     }
   },
   'de-DE': {
@@ -205,7 +261,8 @@ const INLINE_DICTS = {
       'ui.menu': 'MENÜ', 'ui.play': 'SPIELEN', 'ui.level': 'LEVEL', 'ui.word': 'WORT',
       'ui.of': 'VON', 'ui.tryAgain': 'NOCHMAL', 'ui.nextLevel': 'WEITER',
       'ui.language': 'SPRACHE', 'ui.wellDone': 'Gut gemacht', 'ui.help': 'Hilfe',
-      'ui.quiz': 'Quiz'
+      'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'LEVEL WÄHLEN',
+      'ui.random': 'ZUFALL', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'ZURÜCK'
     }
   }
 };
@@ -712,15 +769,15 @@ function genLevel(d, seed, locale) {
 }
 // @@ENGINE_END@@
 
-/* ===== presentation layer (T-007) =====
+/* ===== presentation layer (T-007 play screen, T-008 modes + persistence) =====
    The runtime IS the engine: move() below is a thin wrapper over the shared applyStep,
    so the live rules and the BFS oracle cannot drift apart (CLAUDE.md invariant). This
    region renders and reacts — it never decides legality, never mutates the level, and
-   stays deterministic (no Math.random / wall clock; Random mode's seed draw lands in
-   T-008 outside this constraint).
-   Scope: the play screen, booting straight into Campaign d=1 with in-memory next/retry.
-   Mode hub, persistence and the language menu land in T-008 (locale stays DEFAULT_LANG
-   here); hangman quiz T-009; help flow T-010. */
+   stays deterministic except for ONE sanctioned draw: Random mode's seed (drawSeed —
+   spec/03 draws it outside the engine region; tests pin it as the only Math.random).
+   Scope: the play screen, the mode hub behind MENU (Campaign / Preset 1..36 / Random),
+   localStorage persistence + migration chain, and the language menu.
+   Hangman quiz lands in T-009; help flow in T-010. */
 // @@UI_START@@
 
 /* Provisional pictograms (T-007): one emoji per concept id stands in for the pixel-art
@@ -816,9 +873,77 @@ const BUNNY_PIXELS = [
 ];
 const BUNNY_PALETTE = { D: '#3a3148', W: '#f2ead8', P: '#e8a0b4', B: '#241f2e' };
 
-const LANG = DEFAULT_LANG; // language menu lands in T-008
+let LANG = DEFAULT_LANG; // overridden from bunnys-word-quest-lang in boot (T-008)
 const t = (key) => INLINE_DICTS[LANG].ui[key];
 const $ = (sel) => document.querySelector(sel);
+
+/* ----- persistence (T-008, spec/05): localStorage under the locale-neutral project
+   id `bunnys-word-quest-*` (never localised). Every access is try/wrapped so a
+   browser with storage disabled still plays — progress just doesn't survive. ----- */
+const STORE = 'bunnys-word-quest-';
+const PROGRESS_KEY = STORE + 'progress';
+const LANG_KEY = STORE + 'lang';
+const VERSION_KEY = STORE + 'version';
+const PRESET_MAX = 36;   // the Preset picker is a 1..36 grid (spec/05)
+const RANDOM_SPREAD = 5; // Random d lands in [min, min+4] ([PROVISIONAL], docs/decisions.md)
+
+// migrateLocalStorage (spec/05): a versioned chain that rewrites old keys when the
+// schema evolves. The v1 progress shape is the FIRST shipped schema, so the chain is
+// empty today — each future step reads the stored version, rewrites what changed and
+// re-stamps. The version stamp itself is the migration hook.
+function migrateLocalStorage() {
+  try {
+    localStorage.setItem(VERSION_KEY, window.BWQ_VERSION || 'dev');
+  } catch (e) { /* storage unavailable */ }
+}
+
+// The spec/05 progress shape: { mode, campaignReached, campaignCurrent, presetCurrent,
+// randomMin, randomRef:{d,seed,locale} }. randomRef remembers Random mode's last drawn
+// level so reload (and retry) replays the SAME board; NEXT draws a fresh one.
+function defaultProgress() {
+  return { mode: 'campaign', campaignReached: 1, campaignCurrent: 1,
+           presetCurrent: 1, randomMin: 1, randomRef: null };
+}
+const progress = defaultProgress();
+
+function clampInt(v, lo, hi, fallback) {
+  const n = (typeof v === 'number' && isFinite(v)) ? Math.floor(v) : fallback;
+  return Math.min(hi, Math.max(lo, n));
+}
+
+// Fail-soft loader: a corrupt or foreign value never breaks boot — each field falls
+// back to its default, and campaignCurrent can never exceed campaignReached.
+function loadProgress() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(PROGRESS_KEY)); } catch (e) { p = null; }
+  if (!p || typeof p !== 'object') return;
+  if (p.mode === 'campaign' || p.mode === 'preset' || p.mode === 'random') progress.mode = p.mode;
+  progress.campaignReached = clampInt(p.campaignReached, 1, Infinity, 1);
+  progress.campaignCurrent = clampInt(p.campaignCurrent, 1, progress.campaignReached, 1);
+  progress.presetCurrent = clampInt(p.presetCurrent, 1, PRESET_MAX, 1);
+  progress.randomMin = clampInt(p.randomMin, 1, PRESET_MAX, 1);
+  const ref = p.randomRef;
+  progress.randomRef = (ref && typeof ref === 'object' &&
+    typeof ref.d === 'number' && isFinite(ref.d) && ref.d >= 1 &&
+    typeof ref.seed === 'number' && INLINE_DICTS[ref.locale] !== undefined)
+    ? { d: Math.floor(ref.d), seed: ref.seed >>> 0, locale: ref.locale } : null;
+}
+
+function saveProgress() {
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e) {}
+}
+
+function loadLang() {
+  try {
+    const l = localStorage.getItem(LANG_KEY);
+    if (INLINE_DICTS[l] !== undefined) LANG = l;
+  } catch (e) {}
+}
+
+// The ONLY nondeterminism in the game (spec/03 Determinism): Random mode's seed is
+// drawn here, OUTSIDE the engine region, then passed into the pure genLevel.
+// Campaign/Preset stay a pure function of (d, locale) via detSeed.
+function drawSeed() { return Math.floor(Math.random() * 4294967296) >>> 0; }
 
 // PAR_SLACK: the "neat route" star is forgiving too — par = oracle minMoves plus a
 // small slack ([DECISION-C] "minMoves + a small slack"; exact value is provisional
@@ -826,9 +951,10 @@ const $ = (sel) => document.querySelector(sel);
 const parFor = (minMoves) => minMoves + Math.max(2, Math.ceil(minMoves * 0.2));
 
 const game = {
-  d: 1,
+  d: 1, seed: 0,       // seed of the LIVE level (detSeed(d) or Random's drawn seed)
   level: null, grid: null, state: null, solved: null,
-  cellEls: []          // [r][c] -> board cell element
+  cellEls: [],         // [r][c] -> board cell element
+  hubView: 'main'      // which hub panel is showing: 'main' | 'preset' | 'random'
 };
 
 function buildBoard() {
@@ -957,14 +1083,22 @@ function move(dr, dc) {
   }
   renderHud();
   setMarker();
-  if (res.event === 'win') showOverlay();
+  if (res.event === 'win') { onWin(); showOverlay(); }
 }
 
-function loadLevel(d) {
+// Campaign unlock (spec/05: clear d → unlock d+1). Preset and Random wins change
+// nothing — Preset is free access, Random has no position.
+function onWin() {
+  if (progress.mode === 'campaign') {
+    progress.campaignReached = Math.max(progress.campaignReached, game.d + 1);
+    saveProgress();
+  }
+}
+
+function startLevel(d, seed) {
   game.d = d;
-  // Campaign/Preset determinism: the level is a pure function of (d, locale) via
-  // detSeed (spec/03); Random mode (T-008) will pass its own runtime-drawn seed.
-  game.level = genLevel(d, detSeed(d), LANG);
+  game.seed = seed;
+  game.level = genLevel(d, seed, LANG);
   game.grid = new WordGrid(game.level);
   game.state = initialState(game.grid);
   game.solved = solveLevel(game.level); // markers ([DECISION-B]) + par ([DECISION-C])
@@ -975,6 +1109,107 @@ function loadLevel(d) {
   placeBunny(false);
 }
 
+/* ----- the three modes (T-008, spec/05): each loader persists mode + position, so
+   boot can resume exactly where the child left off. Campaign/Preset levels are a
+   pure function of (d, locale) via detSeed (spec/03). ----- */
+function playCampaign(d) {
+  progress.mode = 'campaign';
+  progress.campaignCurrent = clampInt(d, 1, Infinity, 1);
+  saveProgress();
+  startLevel(progress.campaignCurrent, detSeed(progress.campaignCurrent));
+}
+
+function playPreset(d) {
+  progress.mode = 'preset';
+  progress.presetCurrent = clampInt(d, 1, PRESET_MAX, 1);
+  saveProgress();
+  startLevel(progress.presetCurrent, detSeed(progress.presetCurrent));
+}
+
+function playRandom() {
+  const seed = drawSeed();
+  const d = progress.randomMin + (seed % RANDOM_SPREAD); // d >= the chosen minimum (spec/05)
+  progress.mode = 'random';
+  progress.randomRef = { d, seed, locale: LANG };
+  saveProgress();
+  startLevel(d, seed);
+}
+
+/* ----- mode hub (T-008, spec/05): behind the MENU button. 'main' lists the three
+   mode tiles; 'preset' is the 1..36 picker grid; 'random' sets the minimum d. ----- */
+function hubView(view) {
+  game.hubView = view;
+  $('[data-hub-main]').hidden = view !== 'main';
+  $('[data-hub-preset]').hidden = view !== 'preset';
+  $('[data-hub-random]').hidden = view !== 'random';
+  renderHub();
+}
+
+function openHub() { hubView('main'); $('[data-hub]').hidden = false; }
+function closeHub() { $('[data-hub]').hidden = true; }
+
+function renderHub() {
+  $('[data-hub-title]').textContent = INLINE_DICTS[LANG].meta.appName;
+  $('[data-lang-label]').textContent = t('ui.language');
+  $('[data-mode-campaign]').textContent =
+    t('ui.campaign') + ' · ' + t('ui.level') + ' ' + progress.campaignCurrent;
+  $('[data-mode-preset]').textContent = t('ui.preset');
+  $('[data-mode-random]').textContent = t('ui.random');
+  $('[data-random-label]').textContent = t('ui.minLevel');
+  $('[data-min-val]').textContent = String(progress.randomMin);
+  $('[data-random-play]').textContent = t('ui.play');
+  $('[data-hub-back]').textContent = t('ui.back');
+  const row = $('[data-lang-row]');
+  row.textContent = ''; // textContent assignment clears the children
+  for (const loc of Object.keys(INLINE_DICTS)) {
+    const b = document.createElement('button');
+    b.setAttribute('type', 'button');
+    b.className = loc === LANG ? 'sel' : '';
+    b.setAttribute('lang', loc.slice(0, 2)); // the button shows its own language's name
+    b.textContent = INLINE_DICTS[loc].meta.nativeName;
+    b.addEventListener('click', () => setLang(loc));
+    row.appendChild(b);
+  }
+  const grid = $('[data-preset-grid]');
+  grid.textContent = '';
+  for (let d = 1; d <= PRESET_MAX; d++) {
+    const b = document.createElement('button');
+    b.setAttribute('type', 'button');
+    // Preset is FREE access (spec/05) — every tile is enabled; highlight the last pick.
+    b.className = (progress.mode === 'preset' && d === progress.presetCurrent) ? 'sel' : '';
+    b.textContent = String(d);
+    const pick = d;
+    b.addEventListener('click', () => { closeHub(); playPreset(pick); });
+    grid.appendChild(b);
+  }
+}
+
+// Language switch (spec/00: the picture is shared, the PUZZLE is per locale) — the
+// same (d, seed) regenerates as that locale's level, so switching restarts the board.
+function setLang(loc) {
+  if (INLINE_DICTS[loc] === undefined || loc === LANG) return;
+  LANG = loc;
+  try { localStorage.setItem(LANG_KEY, loc); } catch (e) {}
+  localize();
+  if (progress.mode === 'random' && progress.randomRef) {
+    progress.randomRef.locale = LANG;
+    saveProgress();
+  }
+  startLevel(game.d, game.seed);
+  renderHub();
+}
+
+// All static (level-independent) labels, re-applied on every language switch.
+function localize() {
+  const appName = INLINE_DICTS[LANG].meta.appName;
+  document.title = appName; // spec/05: meta.appName drives the title
+  if (document.documentElement) document.documentElement.lang = LANG.slice(0, 2);
+  $('[data-app-name]').textContent = appName;
+  $('[data-menu]').textContent = t('ui.menu');
+  $('[data-retry]').textContent = t('ui.tryAgain');
+  $('[data-next]').textContent = t('ui.nextLevel');
+}
+
 function bindInput() {
   // Desktop: arrows/WASD orthogonal + QEZC diagonals (spec/01 "arrows/WASD/diagonal keys").
   const KEYMAP = {
@@ -983,7 +1218,8 @@ function bindInput() {
     q: [-1, -1], e: [-1, 1], z: [1, -1], c: [1, 1]
   };
   window.addEventListener('keydown', (ev) => {
-    if (!$('[data-overlay]').hidden) return; // overlay buttons own the keyboard
+    // the win overlay's / the hub's buttons own the keyboard while either is open
+    if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden) return;
     const dir = KEYMAP[ev.key.toLowerCase()];
     if (!dir) return;
     ev.preventDefault();
@@ -1002,8 +1238,36 @@ function bindInput() {
     if (dr < -1 || dr > 1 || dc < -1 || dc > 1) return;
     move(dr, dc);
   });
-  $('[data-retry]').addEventListener('click', () => loadLevel(game.d));
-  $('[data-next]').addEventListener('click', () => loadLevel(game.d + 1));
+  // Retry replays the SAME board in every mode (Random included — game.seed is the
+  // drawn seed). NEXT is mode-aware: campaign advances + persists position, preset
+  // advances within the 1..36 grid, random draws a fresh level at the chosen minimum.
+  $('[data-retry]').addEventListener('click', () => startLevel(game.d, game.seed));
+  $('[data-next]').addEventListener('click', () => {
+    if (progress.mode === 'random') playRandom();
+    else if (progress.mode === 'preset') playPreset(Math.min(game.d + 1, PRESET_MAX));
+    else playCampaign(game.d + 1);
+  });
+  $('[data-menu]').addEventListener('click', openHub);
+  $('[data-hub-back]').addEventListener('click', () => {
+    if (game.hubView === 'main') closeHub(); else hubView('main');
+  });
+  $('[data-mode-campaign]').addEventListener('click', () => {
+    closeHub();
+    playCampaign(progress.campaignCurrent); // continue where the campaign left off
+  });
+  $('[data-mode-preset]').addEventListener('click', () => hubView('preset'));
+  $('[data-mode-random]').addEventListener('click', () => hubView('random'));
+  $('[data-min-dec]').addEventListener('click', () => {
+    progress.randomMin = Math.max(1, progress.randomMin - 1);
+    saveProgress();
+    renderHub();
+  });
+  $('[data-min-inc]').addEventListener('click', () => {
+    progress.randomMin = Math.min(PRESET_MAX, progress.randomMin + 1);
+    saveProgress();
+    renderHub();
+  });
+  $('[data-random-play]').addEventListener('click', () => { closeHub(); playRandom(); });
 }
 
 // Shared pixel-map renderer (bunny sprite + the PIXEL_PICTO pictograms).
@@ -1024,15 +1288,26 @@ function drawBunny() {
 }
 
 (function boot() {
-  const appName = INLINE_DICTS[LANG].meta.appName;
-  document.title = appName; // spec/05: meta.appName drives the title
-  $('[data-app-name]').textContent = appName;
-  $('[data-retry]').textContent = t('ui.tryAgain');
-  $('[data-next]').textContent = t('ui.nextLevel');
+  migrateLocalStorage();
+  loadLang();
+  loadProgress();
+  localize();
   try {
     drawBunny();
     bindInput();
-    loadLevel(1);
+    // Resume the persisted mode at its remembered position — the hub sits BEHIND the
+    // MENU button (spec/05), so boot goes straight back into play.
+    if (progress.mode === 'random' && progress.randomRef) {
+      const ref = progress.randomRef;
+      if (ref.locale !== LANG) { ref.locale = LANG; saveProgress(); } // lang changed since the draw
+      startLevel(ref.d, ref.seed);
+    } else if (progress.mode === 'random') {
+      playRandom();
+    } else if (progress.mode === 'preset') {
+      playPreset(progress.presetCurrent);
+    } else {
+      playCampaign(progress.campaignCurrent);
+    }
   } catch (e) {
     const status = $('[data-status]');
     status.hidden = false;
@@ -1041,9 +1316,13 @@ function drawBunny() {
 })();
 
 // e2e/test window API (T-011 drives the BUILT artifact through this; names survive
-// obfuscation via RESERVED in build.mjs).
+// obfuscation via RESERVED in build.mjs — object-literal properties are kept as-is).
 window.BWQ = {
-  loadLevel,
+  loadLevel: playCampaign, // back-compat alias: "load campaign level d"
+  playCampaign, playPreset, playRandom,
+  setLang, openHub, closeHub,
+  progress: () => progress,
+  lang: () => LANG,
   move,
   level: () => game.level,
   state: () => game.state,

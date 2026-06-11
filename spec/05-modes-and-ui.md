@@ -19,7 +19,9 @@ the locale-neutral project id `bunnys-word-quest` (used for repo, build artifact
 
 
 ## Modes (mode-hub behind MENU, mirroring the math game)
-- **Campaign** — `d = 1..∞`; clear `d` → unlock `d+1`; remembers position. Deterministic per `d`.
+- **Campaign** — `d = 1..∞` (UNBOUNDED — the upper bound is the infinity glyph U+221E,
+  not a digit; there is no last campaign level); clear `d` → unlock `d+1`; remembers
+  position. Deterministic per `d`.
 - **Preset** — a 1..36 grid; free access to a specific difficulty (same deterministic level).
 - **Random** — a fresh level at a random `d ≥ a chosen minimum` (minimum set in the hub).
 
