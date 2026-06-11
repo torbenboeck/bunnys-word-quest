@@ -83,8 +83,15 @@ oracle-behaviour pin — see "One shape, three uses" above):
   route exists. (`≤`, not `=`: `maxMoves` is a search bound with headroom, see above.
   Shippable levels only — an oracle-behaviour pin in `levels.json` may freeze the
   unsolvable contract instead.)
-- **L6** Every `(concept, word)` pair matches the concept catalog for `locale`
-  (T-006), and `word` is child-readable (catalog curation rules, spec/02).
+- **L6** Every `(concept, word)` pair of a **generator-emitted** level matches the
+  binding concept catalog for `locale` (T-006), and `word` is child-readable (catalog
+  curation rules, spec/02). Scope note (T-006): only generator output ever ships to
+  the child, so catalog membership binds generator-emitted levels (including the
+  `source: "generator"` freezes in `levels.json`). Hand-authored oracle cases pin
+  *solver semantics* and may use plausible non-catalog words (e.g. `sun`, `cat`,
+  `bear` — concepts the binding tier table excludes because their word lengths do not
+  fit one tier in all three locales); their words still respect the locale alphabet
+  and the 3–7 length bounds.
 - **L7** No stranded letter cells after `reachableCleanup` (spec/03).
 - **L8** Regenerating with the same `(d, seed, locale)` reproduces the level exactly.
 

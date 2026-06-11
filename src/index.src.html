@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Bunny's Word Quest</title>
+<!-- Static title = the da-DK (default-locale) store name; the boot script re-asserts it
+     from INLINE_DICTS[locale].meta.appName, which also drives the per-locale PWA manifest
+     name when the manifest lands (spec/05 Branding). -->
+<title>Bunnys Sprogeventyr</title>
 <style>
   /* Minimal shell — the real presentation layer (board, sprite, HUD) lands in T-007.
      Palette seeded from Bunny's Math Quest so the sibling look carries over. */
@@ -27,13 +30,51 @@
 </head>
 <body>
 <main>
-  <h1>Bunny's Word Quest</h1>
-  <!-- Language-neutral engine self-check glyph (no localised copy before the T-006
-       dictionaries exist); replaced by the real UI in T-007. -->
+  <h1 data-app-name>Bunnys Sprogeventyr</h1>
+  <!-- Engine self-check glyph; replaced by the real UI in T-007. -->
   <p data-status>…</p>
 </main>
 <script>
 "use strict";
+
+/* ===== embedded dictionaries (T-006) =====
+   Content-identical with dict-da-dk.md / dict-en-us.md / dict-de-de.md — the dict-sync
+   unit test (tests/i18n.test.mjs) enforces it, and key parity across the three locales.
+   meta.appName is the per-locale store/display name (spec/05 Branding): it drives the
+   in-game title, document.title, and the per-locale manifest name once the PWA manifest
+   lands. The project id stays `bunnys-word-quest` everywhere (repo, localStorage). */
+// @@DICTS_START@@
+const DEFAULT_LANG = 'da-DK';
+const INLINE_DICTS = {
+  'da-DK': {
+    meta: { locale: 'da-DK', nativeName: 'Dansk', appName: 'Bunnys Sprogeventyr' },
+    ui: {
+      'ui.menu': 'MENU', 'ui.play': 'SPIL', 'ui.level': 'BANE', 'ui.word': 'ORD',
+      'ui.of': 'AF', 'ui.tryAgain': 'PRØV IGEN', 'ui.nextLevel': 'NÆSTE',
+      'ui.language': 'SPROG', 'ui.wellDone': 'Flot klaret', 'ui.help': 'Hjælp',
+      'ui.quiz': 'Quiz'
+    }
+  },
+  'en-US': {
+    meta: { locale: 'en-US', nativeName: 'English', appName: "Bunny's Word Quest" },
+    ui: {
+      'ui.menu': 'MENU', 'ui.play': 'PLAY', 'ui.level': 'LEVEL', 'ui.word': 'WORD',
+      'ui.of': 'OF', 'ui.tryAgain': 'TRY AGAIN', 'ui.nextLevel': 'NEXT',
+      'ui.language': 'LANGUAGE', 'ui.wellDone': 'Well done', 'ui.help': 'Help',
+      'ui.quiz': 'Quiz'
+    }
+  },
+  'de-DE': {
+    meta: { locale: 'de-DE', nativeName: 'Deutsch', appName: 'Bunnys Wortabenteuer' },
+    ui: {
+      'ui.menu': 'MENÜ', 'ui.play': 'SPIELEN', 'ui.level': 'LEVEL', 'ui.word': 'WORT',
+      'ui.of': 'VON', 'ui.tryAgain': 'NOCHMAL', 'ui.nextLevel': 'WEITER',
+      'ui.language': 'SPRACHE', 'ui.wellDone': 'Gut gemacht', 'ui.help': 'Hilfe',
+      'ui.quiz': 'Quiz'
+    }
+  }
+};
+// @@DICTS_END@@
 
 /* ===== engine: WordGrid model + step semantics + BFS oracle (DOM-free) ===== */
 // @@ENGINE_START@@
@@ -267,47 +308,95 @@ function difficultyParams(d) {
   };
 }
 
-// PROVISIONAL concept catalog — T-005 scaffolding only. T-006 authors the BINDING
-// catalog (80 concepts target / 40 MVP floor, images, dict-sync + validity tests);
-// this stub already follows the spec/02 curation rules (single token in all three
-// locales, common child spelling, uppercase, no ß, tier length fits in ALL locales)
-// so generated levels are spec-shaped from day one. difficulty = the tier's entry
-// difficulty ("drives when it can appear", spec/02): 1 easy (3-4), 4 core (4-5),
-// 9 long (5-7); a concept is eligible at d >= its difficulty.
+// The BINDING concept catalog (T-006, spec/02): 80 picturable concrete nouns, tiered
+// 24 easy (3-4 letters, difficulty 1) / 40 core (4-5, difficulty 4) / 16 long (5-7,
+// difficulty 9). Tier length holds in ALL three locales; every word is a single token
+// in the locale's uppercase alphabet (no ß — ß-words are stored with SS, [DECISION-D]);
+// difficulty is the tier's entry point ("drives when it can appear", spec/02): a concept
+// is eligible at d >= its difficulty. Content-identical with catalog.json (the checked-in
+// data file) — tests/catalog.test.mjs enforces the sync, the curation rules and the tier
+// counts. `image` sprites land in T-012 (1:1 per concept, validate-assets.mjs).
 const CATALOG = [
-  { id: 'hat',    difficulty: 1, words: { 'da-DK': 'HAT',    'en-US': 'HAT',    'de-DE': 'HUT' } },
-  { id: 'bus',    difficulty: 1, words: { 'da-DK': 'BUS',    'en-US': 'BUS',    'de-DE': 'BUS' } },
-  { id: 'arm',    difficulty: 1, words: { 'da-DK': 'ARM',    'en-US': 'ARM',    'de-DE': 'ARM' } },
-  { id: 'owl',    difficulty: 1, words: { 'da-DK': 'UGLE',   'en-US': 'OWL',    'de-DE': 'EULE' } },
-  { id: 'ball',   difficulty: 1, words: { 'da-DK': 'BOLD',   'en-US': 'BALL',   'de-DE': 'BALL' } },
-  { id: 'bed',    difficulty: 1, words: { 'da-DK': 'SENG',   'en-US': 'BED',    'de-DE': 'BETT' } },
-  { id: 'boat',   difficulty: 1, words: { 'da-DK': 'BÅD',    'en-US': 'BOAT',   'de-DE': 'BOOT' } },
-  { id: 'moon',   difficulty: 1, words: { 'da-DK': 'MÅNE',   'en-US': 'MOON',   'de-DE': 'MOND' } },
-  { id: 'nose',   difficulty: 1, words: { 'da-DK': 'NÆSE',   'en-US': 'NOSE',   'de-DE': 'NASE' } },
-  { id: 'gold',   difficulty: 1, words: { 'da-DK': 'GULD',   'en-US': 'GOLD',   'de-DE': 'GOLD' } },
-  { id: 'door',   difficulty: 1, words: { 'da-DK': 'DØR',    'en-US': 'DOOR',   'de-DE': 'TÜR' } },
-  { id: 'ring',   difficulty: 1, words: { 'da-DK': 'RING',   'en-US': 'RING',   'de-DE': 'RING' } },
-  { id: 'sand',   difficulty: 1, words: { 'da-DK': 'SAND',   'en-US': 'SAND',   'de-DE': 'SAND' } },
-  { id: 'wolf',   difficulty: 1, words: { 'da-DK': 'ULV',    'en-US': 'WOLF',   'de-DE': 'WOLF' } },
-  { id: 'salt',   difficulty: 1, words: { 'da-DK': 'SALT',   'en-US': 'SALT',   'de-DE': 'SALZ' } },
-  { id: 'rose',   difficulty: 1, words: { 'da-DK': 'ROSE',   'en-US': 'ROSE',   'de-DE': 'ROSE' } },
-  { id: 'apple',  difficulty: 4, words: { 'da-DK': 'ÆBLE',   'en-US': 'APPLE',  'de-DE': 'APFEL' } },
-  { id: 'bread',  difficulty: 4, words: { 'da-DK': 'BRØD',   'en-US': 'BREAD',  'de-DE': 'BROT' } },
-  { id: 'fish',   difficulty: 4, words: { 'da-DK': 'FISK',   'en-US': 'FISH',   'de-DE': 'FISCH' } },
-  { id: 'milk',   difficulty: 4, words: { 'da-DK': 'MÆLK',   'en-US': 'MILK',   'de-DE': 'MILCH' } },
-  { id: 'lamp',   difficulty: 4, words: { 'da-DK': 'LAMPE',  'en-US': 'LAMP',   'de-DE': 'LAMPE' } },
-  { id: 'tiger',  difficulty: 4, words: { 'da-DK': 'TIGER',  'en-US': 'TIGER',  'de-DE': 'TIGER' } },
-  { id: 'horse',  difficulty: 4, words: { 'da-DK': 'HEST',   'en-US': 'HORSE',  'de-DE': 'PFERD' } },
-  { id: 'lion',   difficulty: 4, words: { 'da-DK': 'LØVE',   'en-US': 'LION',   'de-DE': 'LÖWE' } },
-  { id: 'radio',  difficulty: 4, words: { 'da-DK': 'RADIO',  'en-US': 'RADIO',  'de-DE': 'RADIO' } },
-  { id: 'sofa',   difficulty: 4, words: { 'da-DK': 'SOFA',   'en-US': 'SOFA',   'de-DE': 'SOFA' } },
-  { id: 'banana', difficulty: 9, words: { 'da-DK': 'BANAN',  'en-US': 'BANANA', 'de-DE': 'BANANE' } },
-  { id: 'tomato', difficulty: 9, words: { 'da-DK': 'TOMAT',  'en-US': 'TOMATO', 'de-DE': 'TOMATE' } },
-  { id: 'guitar', difficulty: 9, words: { 'da-DK': 'GUITAR', 'en-US': 'GUITAR', 'de-DE': 'GITARRE' } },
-  { id: 'winter', difficulty: 9, words: { 'da-DK': 'VINTER', 'en-US': 'WINTER', 'de-DE': 'WINTER' } },
-  { id: 'summer', difficulty: 9, words: { 'da-DK': 'SOMMER', 'en-US': 'SUMMER', 'de-DE': 'SOMMER' } },
-  { id: 'school', difficulty: 9, words: { 'da-DK': 'SKOLE',  'en-US': 'SCHOOL', 'de-DE': 'SCHULE' } },
-  { id: 'flower', difficulty: 9, words: { 'da-DK': 'BLOMST', 'en-US': 'FLOWER', 'de-DE': 'BLUME' } }
+  { id: 'hat',     image: 'art/concepts/hat.png',     difficulty: 1, tags: ['clothing'], words: { 'da-DK': 'HAT',    'en-US': 'HAT',    'de-DE': 'HUT' } },
+  { id: 'bus',     image: 'art/concepts/bus.png',     difficulty: 1, tags: ['vehicle'], words: { 'da-DK': 'BUS',    'en-US': 'BUS',    'de-DE': 'BUS' } },
+  { id: 'arm',     image: 'art/concepts/arm.png',     difficulty: 1, tags: ['body'], words: { 'da-DK': 'ARM',    'en-US': 'ARM',    'de-DE': 'ARM' } },
+  { id: 'owl',     image: 'art/concepts/owl.png',     difficulty: 1, tags: ['animal'], words: { 'da-DK': 'UGLE',   'en-US': 'OWL',    'de-DE': 'EULE' } },
+  { id: 'ball',    image: 'art/concepts/ball.png',    difficulty: 1, tags: ['toy'], words: { 'da-DK': 'BOLD',   'en-US': 'BALL',   'de-DE': 'BALL' } },
+  { id: 'bed',     image: 'art/concepts/bed.png',     difficulty: 1, tags: ['household'], words: { 'da-DK': 'SENG',   'en-US': 'BED',    'de-DE': 'BETT' } },
+  { id: 'boat',    image: 'art/concepts/boat.png',    difficulty: 1, tags: ['vehicle'], words: { 'da-DK': 'BÅD',    'en-US': 'BOAT',   'de-DE': 'BOOT' } },
+  { id: 'moon',    image: 'art/concepts/moon.png',    difficulty: 1, tags: ['nature'], words: { 'da-DK': 'MÅNE',   'en-US': 'MOON',   'de-DE': 'MOND' } },
+  { id: 'nose',    image: 'art/concepts/nose.png',    difficulty: 1, tags: ['body'], words: { 'da-DK': 'NÆSE',   'en-US': 'NOSE',   'de-DE': 'NASE' } },
+  { id: 'gold',    image: 'art/concepts/gold.png',    difficulty: 1, tags: ['object'], words: { 'da-DK': 'GULD',   'en-US': 'GOLD',   'de-DE': 'GOLD' } },
+  { id: 'door',    image: 'art/concepts/door.png',    difficulty: 1, tags: ['household'], words: { 'da-DK': 'DØR',    'en-US': 'DOOR',   'de-DE': 'TÜR' } },
+  { id: 'ring',    image: 'art/concepts/ring.png',    difficulty: 1, tags: ['object'], words: { 'da-DK': 'RING',   'en-US': 'RING',   'de-DE': 'RING' } },
+  { id: 'sand',    image: 'art/concepts/sand.png',    difficulty: 1, tags: ['nature'], words: { 'da-DK': 'SAND',   'en-US': 'SAND',   'de-DE': 'SAND' } },
+  { id: 'wolf',    image: 'art/concepts/wolf.png',    difficulty: 1, tags: ['animal'], words: { 'da-DK': 'ULV',    'en-US': 'WOLF',   'de-DE': 'WOLF' } },
+  { id: 'salt',    image: 'art/concepts/salt.png',    difficulty: 1, tags: ['food'], words: { 'da-DK': 'SALT',   'en-US': 'SALT',   'de-DE': 'SALZ' } },
+  { id: 'rose',    image: 'art/concepts/rose.png',    difficulty: 1, tags: ['nature'], words: { 'da-DK': 'ROSE',   'en-US': 'ROSE',   'de-DE': 'ROSE' } },
+  { id: 'dog',     image: 'art/concepts/dog.png',     difficulty: 1, tags: ['animal'], words: { 'da-DK': 'HUND',   'en-US': 'DOG',    'de-DE': 'HUND' } },
+  { id: 'tree',    image: 'art/concepts/tree.png',    difficulty: 1, tags: ['nature'], words: { 'da-DK': 'TRÆ',    'en-US': 'TREE',   'de-DE': 'BAUM' } },
+  { id: 'hand',    image: 'art/concepts/hand.png',    difficulty: 1, tags: ['body'], words: { 'da-DK': 'HÅND',   'en-US': 'HAND',   'de-DE': 'HAND' } },
+  { id: 'foot',    image: 'art/concepts/foot.png',    difficulty: 1, tags: ['body'], words: { 'da-DK': 'FOD',    'en-US': 'FOOT',   'de-DE': 'FUSS' } },
+  { id: 'car',     image: 'art/concepts/car.png',     difficulty: 1, tags: ['vehicle'], words: { 'da-DK': 'BIL',    'en-US': 'CAR',    'de-DE': 'AUTO' } },
+  { id: 'book',    image: 'art/concepts/book.png',    difficulty: 1, tags: ['object'], words: { 'da-DK': 'BOG',    'en-US': 'BOOK',   'de-DE': 'BUCH' } },
+  { id: 'ear',     image: 'art/concepts/ear.png',     difficulty: 1, tags: ['body'], words: { 'da-DK': 'ØRE',    'en-US': 'EAR',    'de-DE': 'OHR' } },
+  { id: 'duck',    image: 'art/concepts/duck.png',    difficulty: 1, tags: ['animal'], words: { 'da-DK': 'AND',    'en-US': 'DUCK',   'de-DE': 'ENTE' } },
+  { id: 'apple',   image: 'art/concepts/apple.png',   difficulty: 4, tags: ['food'], words: { 'da-DK': 'ÆBLE',   'en-US': 'APPLE',  'de-DE': 'APFEL' } },
+  { id: 'bread',   image: 'art/concepts/bread.png',   difficulty: 4, tags: ['food'], words: { 'da-DK': 'BRØD',   'en-US': 'BREAD',  'de-DE': 'BROT' } },
+  { id: 'fish',    image: 'art/concepts/fish.png',    difficulty: 4, tags: ['animal'], words: { 'da-DK': 'FISK',   'en-US': 'FISH',   'de-DE': 'FISCH' } },
+  { id: 'milk',    image: 'art/concepts/milk.png',    difficulty: 4, tags: ['food'], words: { 'da-DK': 'MÆLK',   'en-US': 'MILK',   'de-DE': 'MILCH' } },
+  { id: 'lamp',    image: 'art/concepts/lamp.png',    difficulty: 4, tags: ['household'], words: { 'da-DK': 'LAMPE',  'en-US': 'LAMP',   'de-DE': 'LAMPE' } },
+  { id: 'tiger',   image: 'art/concepts/tiger.png',   difficulty: 4, tags: ['animal'], words: { 'da-DK': 'TIGER',  'en-US': 'TIGER',  'de-DE': 'TIGER' } },
+  { id: 'horse',   image: 'art/concepts/horse.png',   difficulty: 4, tags: ['animal'], words: { 'da-DK': 'HEST',   'en-US': 'HORSE',  'de-DE': 'PFERD' } },
+  { id: 'lion',    image: 'art/concepts/lion.png',    difficulty: 4, tags: ['animal'], words: { 'da-DK': 'LØVE',   'en-US': 'LION',   'de-DE': 'LÖWE' } },
+  { id: 'radio',   image: 'art/concepts/radio.png',   difficulty: 4, tags: ['household'], words: { 'da-DK': 'RADIO',  'en-US': 'RADIO',  'de-DE': 'RADIO' } },
+  { id: 'sofa',    image: 'art/concepts/sofa.png',    difficulty: 4, tags: ['household'], words: { 'da-DK': 'SOFA',   'en-US': 'SOFA',   'de-DE': 'SOFA' } },
+  { id: 'bird',    image: 'art/concepts/bird.png',    difficulty: 4, tags: ['animal'], words: { 'da-DK': 'FUGL',   'en-US': 'BIRD',   'de-DE': 'VOGEL' } },
+  { id: 'zebra',   image: 'art/concepts/zebra.png',   difficulty: 4, tags: ['animal'], words: { 'da-DK': 'ZEBRA',  'en-US': 'ZEBRA',  'de-DE': 'ZEBRA' } },
+  { id: 'koala',   image: 'art/concepts/koala.png',   difficulty: 4, tags: ['animal'], words: { 'da-DK': 'KOALA',  'en-US': 'KOALA',  'de-DE': 'KOALA' } },
+  { id: 'panda',   image: 'art/concepts/panda.png',   difficulty: 4, tags: ['animal'], words: { 'da-DK': 'PANDA',  'en-US': 'PANDA',  'de-DE': 'PANDA' } },
+  { id: 'camel',   image: 'art/concepts/camel.png',   difficulty: 4, tags: ['animal'], words: { 'da-DK': 'KAMEL',  'en-US': 'CAMEL',  'de-DE': 'KAMEL' } },
+  { id: 'pizza',   image: 'art/concepts/pizza.png',   difficulty: 4, tags: ['food'], words: { 'da-DK': 'PIZZA',  'en-US': 'PIZZA',  'de-DE': 'PIZZA' } },
+  { id: 'taxi',    image: 'art/concepts/taxi.png',    difficulty: 4, tags: ['vehicle'], words: { 'da-DK': 'TAXI',   'en-US': 'TAXI',   'de-DE': 'TAXI' } },
+  { id: 'chair',   image: 'art/concepts/chair.png',   difficulty: 4, tags: ['household'], words: { 'da-DK': 'STOL',   'en-US': 'CHAIR',  'de-DE': 'STUHL' } },
+  { id: 'table',   image: 'art/concepts/table.png',   difficulty: 4, tags: ['household'], words: { 'da-DK': 'BORD',   'en-US': 'TABLE',  'de-DE': 'TISCH' } },
+  { id: 'glass',   image: 'art/concepts/glass.png',   difficulty: 4, tags: ['household'], words: { 'da-DK': 'GLAS',   'en-US': 'GLASS',  'de-DE': 'GLAS' } },
+  { id: 'crown',   image: 'art/concepts/crown.png',   difficulty: 4, tags: ['object'], words: { 'da-DK': 'KRONE',  'en-US': 'CROWN',  'de-DE': 'KRONE' } },
+  { id: 'king',    image: 'art/concepts/king.png',    difficulty: 4, tags: ['person'], words: { 'da-DK': 'KONGE',  'en-US': 'KING',   'de-DE': 'KÖNIG' } },
+  { id: 'dress',   image: 'art/concepts/dress.png',   difficulty: 4, tags: ['clothing'], words: { 'da-DK': 'KJOLE',  'en-US': 'DRESS',  'de-DE': 'KLEID' } },
+  { id: 'leaf',    image: 'art/concepts/leaf.png',    difficulty: 4, tags: ['nature'], words: { 'da-DK': 'BLAD',   'en-US': 'LEAF',   'de-DE': 'BLATT' } },
+  { id: 'grass',   image: 'art/concepts/grass.png',   difficulty: 4, tags: ['nature'], words: { 'da-DK': 'GRÆS',   'en-US': 'GRASS',  'de-DE': 'GRAS' } },
+  { id: 'stone',   image: 'art/concepts/stone.png',   difficulty: 4, tags: ['nature'], words: { 'da-DK': 'STEN',   'en-US': 'STONE',  'de-DE': 'STEIN' } },
+  { id: 'river',   image: 'art/concepts/river.png',   difficulty: 4, tags: ['nature'], words: { 'da-DK': 'FLOD',   'en-US': 'RIVER',  'de-DE': 'FLUSS' } },
+  { id: 'mango',   image: 'art/concepts/mango.png',   difficulty: 4, tags: ['food'], words: { 'da-DK': 'MANGO',  'en-US': 'MANGO',  'de-DE': 'MANGO' } },
+  { id: 'kiwi',    image: 'art/concepts/kiwi.png',    difficulty: 4, tags: ['food'], words: { 'da-DK': 'KIWI',   'en-US': 'KIWI',   'de-DE': 'KIWI' } },
+  { id: 'pear',    image: 'art/concepts/pear.png',    difficulty: 4, tags: ['food'], words: { 'da-DK': 'PÆRE',   'en-US': 'PEAR',   'de-DE': 'BIRNE' } },
+  { id: 'corn',    image: 'art/concepts/corn.png',    difficulty: 4, tags: ['food'], words: { 'da-DK': 'MAJS',   'en-US': 'CORN',   'de-DE': 'MAIS' } },
+  { id: 'soup',    image: 'art/concepts/soup.png',    difficulty: 4, tags: ['food'], words: { 'da-DK': 'SUPPE',  'en-US': 'SOUP',   'de-DE': 'SUPPE' } },
+  { id: 'doll',    image: 'art/concepts/doll.png',    difficulty: 4, tags: ['toy'], words: { 'da-DK': 'DUKKE',  'en-US': 'DOLL',   'de-DE': 'PUPPE' } },
+  { id: 'teddy',   image: 'art/concepts/teddy.png',   difficulty: 4, tags: ['toy'], words: { 'da-DK': 'BAMSE',  'en-US': 'TEDDY',  'de-DE': 'TEDDY' } },
+  { id: 'tower',   image: 'art/concepts/tower.png',   difficulty: 4, tags: ['place'], words: { 'da-DK': 'TÅRN',   'en-US': 'TOWER',  'de-DE': 'TURM' } },
+  { id: 'tent',    image: 'art/concepts/tent.png',    difficulty: 4, tags: ['object'], words: { 'da-DK': 'TELT',   'en-US': 'TENT',   'de-DE': 'ZELT' } },
+  { id: 'flag',    image: 'art/concepts/flag.png',    difficulty: 4, tags: ['object'], words: { 'da-DK': 'FLAG',   'en-US': 'FLAG',   'de-DE': 'FAHNE' } },
+  { id: 'coin',    image: 'art/concepts/coin.png',    difficulty: 4, tags: ['object'], words: { 'da-DK': 'MØNT',   'en-US': 'COIN',   'de-DE': 'MÜNZE' } },
+  { id: 'baby',    image: 'art/concepts/baby.png',    difficulty: 4, tags: ['person'], words: { 'da-DK': 'BABY',   'en-US': 'BABY',   'de-DE': 'BABY' } },
+  { id: 'vase',    image: 'art/concepts/vase.png',    difficulty: 4, tags: ['household'], words: { 'da-DK': 'VASE',   'en-US': 'VASE',   'de-DE': 'VASE' } },
+  { id: 'banana',  image: 'art/concepts/banana.png',  difficulty: 9, tags: ['food'], words: { 'da-DK': 'BANAN',  'en-US': 'BANANA', 'de-DE': 'BANANE' } },
+  { id: 'tomato',  image: 'art/concepts/tomato.png',  difficulty: 9, tags: ['food'], words: { 'da-DK': 'TOMAT',  'en-US': 'TOMATO', 'de-DE': 'TOMATE' } },
+  { id: 'guitar',  image: 'art/concepts/guitar.png',  difficulty: 9, tags: ['music'], words: { 'da-DK': 'GUITAR', 'en-US': 'GUITAR', 'de-DE': 'GITARRE' } },
+  { id: 'lemon',   image: 'art/concepts/lemon.png',   difficulty: 9, tags: ['food'], words: { 'da-DK': 'CITRON', 'en-US': 'LEMON',  'de-DE': 'ZITRONE' } },
+  { id: 'violin',  image: 'art/concepts/violin.png',  difficulty: 9, tags: ['music'], words: { 'da-DK': 'VIOLIN', 'en-US': 'VIOLIN', 'de-DE': 'GEIGE' } },
+  { id: 'school',  image: 'art/concepts/school.png',  difficulty: 9, tags: ['place'], words: { 'da-DK': 'SKOLE',  'en-US': 'SCHOOL', 'de-DE': 'SCHULE' } },
+  { id: 'flower',  image: 'art/concepts/flower.png',  difficulty: 9, tags: ['nature'], words: { 'da-DK': 'BLOMST', 'en-US': 'FLOWER', 'de-DE': 'BLUME' } },
+  { id: 'melon',   image: 'art/concepts/melon.png',   difficulty: 9, tags: ['food'], words: { 'da-DK': 'MELON',  'en-US': 'MELON',  'de-DE': 'MELONE' } },
+  { id: 'robot',   image: 'art/concepts/robot.png',   difficulty: 9, tags: ['toy'], words: { 'da-DK': 'ROBOT',  'en-US': 'ROBOT',  'de-DE': 'ROBOTER' } },
+  { id: 'dolphin', image: 'art/concepts/dolphin.png', difficulty: 9, tags: ['animal'], words: { 'da-DK': 'DELFIN', 'en-US': 'DOLPHIN','de-DE': 'DELFIN' } },
+  { id: 'penguin', image: 'art/concepts/penguin.png', difficulty: 9, tags: ['animal'], words: { 'da-DK': 'PINGVIN','en-US': 'PENGUIN','de-DE': 'PINGUIN' } },
+  { id: 'giraffe', image: 'art/concepts/giraffe.png', difficulty: 9, tags: ['animal'], words: { 'da-DK': 'GIRAF',  'en-US': 'GIRAFFE','de-DE': 'GIRAFFE' } },
+  { id: 'balloon', image: 'art/concepts/balloon.png', difficulty: 9, tags: ['toy'], words: { 'da-DK': 'BALLON', 'en-US': 'BALLOON','de-DE': 'BALLON' } },
+  { id: 'rocket',  image: 'art/concepts/rocket.png',  difficulty: 9, tags: ['vehicle'], words: { 'da-DK': 'RAKET',  'en-US': 'ROCKET', 'de-DE': 'RAKETE' } },
+  { id: 'planet',  image: 'art/concepts/planet.png',  difficulty: 9, tags: ['space'], words: { 'da-DK': 'PLANET', 'en-US': 'PLANET', 'de-DE': 'PLANET' } },
+  { id: 'hammer',  image: 'art/concepts/hammer.png',  difficulty: 9, tags: ['tool'], words: { 'da-DK': 'HAMMER', 'en-US': 'HAMMER', 'de-DE': 'HAMMER' } },
 ];
 
 // Carve ONE self-avoiding chained route (spec/03 step 2): start floor cell, optional
@@ -488,13 +577,17 @@ function genLevel(d, seed, locale) {
 }
 // @@ENGINE_END@@
 
-/* Boot stub (real UI lands in T-007): generate and solve the first campaign level so
-   the BUILT artifact proves engine + generator survived minify+obfuscation. Output is
-   a language-neutral glyph — localised copy arrives with the T-006 dictionaries. */
+/* Boot stub (real UI lands in T-007): apply the default-locale branding from the
+   T-006 dictionaries (meta.appName drives the title, spec/05) and generate + solve
+   the first campaign level so the BUILT artifact proves engine + generator + dicts
+   survived minify+obfuscation. Locale switching + persistence land in T-007/T-008. */
 (function () {
+  const appName = INLINE_DICTS[DEFAULT_LANG].meta.appName;
+  document.title = appName;
+  document.querySelector('[data-app-name]').textContent = appName;
   const el = document.querySelector('[data-status]');
   try {
-    const lvl = genLevel(1, detSeed(1), 'da-DK');
+    const lvl = genLevel(1, detSeed(1), DEFAULT_LANG);
     const res = solveLevel(lvl);
     el.textContent = (res.solvable && res.minMoves <= lvl.maxMoves) ? '✓' : '✗';
   } catch (e) {

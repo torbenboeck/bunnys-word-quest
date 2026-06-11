@@ -324,7 +324,7 @@
     {
       "name": "gen-d1-da-campaign",
       "source": "generator",
-      "notes": "T-005 freeze of the FIRST campaign level: genLevel(1, detSeed(1), 'da-DK'). Pins the gentlest board the schedule allows (5x5, one 3-letter word, no walls, no decoys) and the d=1 soft start (spec/04).",
+      "notes": "Freeze of genLevel(1, detSeed(1), 'da-DK') against the BINDING T-006 catalog (deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). 5x5, word chain: ARM; oracle minMoves 3 <= maxMoves 8.",
       "level": {
         "schemaVersion": 1,
         "d": 1,
@@ -336,10 +336,10 @@
           ".....",
           ".....",
           ".....",
-          "..S..",
-          ".BU.."
+          "..M..",
+          ".AR.."
         ],
-        "words": [{ "concept": "bus", "word": "BUS" }],
+        "words": [{ "concept": "arm", "word": "ARM" }],
         "maxMoves": 8
       },
       "expected": {
@@ -353,7 +353,7 @@
     {
       "name": "gen-d4-en-campaign",
       "source": "generator",
-      "notes": "T-005 freeze of genLevel(4, detSeed(4), 'en-US'): a 7x7 two-word chain (RING then HORSE) with walls and decoys from the level's own letters. The oracle's shortest route (11 moves) beats the carved construction walk — verify-by-oracle, not by construction.",
+      "notes": "Freeze of genLevel(4, detSeed(4), 'en-US') against the BINDING T-006 catalog (deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). 7x7, word chain: MILK, SOUP; oracle minMoves 10 <= maxMoves 18.",
       "level": {
         "schemaVersion": 1,
         "d": 4,
@@ -363,32 +363,32 @@
         "start": { "r": 2, "c": 0 },
         "cells": [
           ".......",
-          "..#.#ES",
-          "..R#N.R",
-          "...IG.O",
-          "..#...H",
-          ".......",
+          "S..#..P",
+          "..M#L.U",
+          "...IK.O",
+          "..#...S",
+          "...#...",
           "......."
         ],
         "words": [
-          { "concept": "ring", "word": "RING" },
-          { "concept": "horse", "word": "HORSE" }
+          { "concept": "milk", "word": "MILK" },
+          { "concept": "soup", "word": "SOUP" }
         ],
-        "maxMoves": 19
+        "maxMoves": 18
       },
       "expected": {
         "solvable": true,
-        "minMoves": 11,
+        "minMoves": 10,
         "wordPaths": [
           [{ "r": 2, "c": 2 }, { "r": 3, "c": 3 }, { "r": 2, "c": 4 }, { "r": 3, "c": 4 }],
-          [{ "r": 4, "c": 6 }, { "r": 3, "c": 6 }, { "r": 2, "c": 6 }, { "r": 1, "c": 6 }, { "r": 1, "c": 5 }]
+          [{ "r": 4, "c": 6 }, { "r": 3, "c": 6 }, { "r": 2, "c": 6 }, { "r": 1, "c": 6 }]
         ]
       }
     },
     {
       "name": "gen-d9-de-campaign",
       "source": "generator",
-      "notes": "T-005 freeze of genLevel(9, detSeed(9), 'de-DE'): a 9x9 four-word chain (SAND, MOND, SCHULE, EULE). The shortest route exploits Option-A cross-word reuse (MOND re-enters SAND's N and D cells) — placement guarantees fresh cells, the runtime does not forbid reuse.",
+      "notes": "Freeze of genLevel(9, detSeed(9), 'de-DE') against the BINDING T-006 catalog (deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). 9x9, word chain: MILCH, WOLF, BALLON, ENTE; oracle minMoves 19 <= maxMoves 32.",
       "level": {
         "schemaVersion": 1,
         "d": 9,
@@ -397,32 +397,32 @@
         "grid": { "rows": 9, "cols": 9 },
         "start": { "r": 1, "c": 4 },
         "cells": [
-          "...S.#E..",
-          "DNA......",
-          ".NS..#...",
-          "OMDC.#...",
-          ".#H.....S",
-          "EU......#",
-          "L....#E..",
-          "EL.......",
-          "UE......#"
+          "...M#....",
+          "CLI......",
+          "HO.F#....",
+          "W.LB#....",
+          "..A...M..",
+          "OL.....#.",
+          "LN.E#....",
+          ".NE......",
+          "ET...#..#"
         ],
         "words": [
-          { "concept": "sand", "word": "SAND" },
-          { "concept": "moon", "word": "MOND" },
-          { "concept": "school", "word": "SCHULE" },
-          { "concept": "owl", "word": "EULE" }
+          { "concept": "milk", "word": "MILCH" },
+          { "concept": "wolf", "word": "WOLF" },
+          { "concept": "balloon", "word": "BALLON" },
+          { "concept": "duck", "word": "ENTE" }
         ],
-        "maxMoves": 31
+        "maxMoves": 32
       },
       "expected": {
         "solvable": true,
-        "minMoves": 18,
+        "minMoves": 19,
         "wordPaths": [
-          [{ "r": 0, "c": 3 }, { "r": 1, "c": 2 }, { "r": 2, "c": 1 }, { "r": 3, "c": 2 }],
-          [{ "r": 3, "c": 1 }, { "r": 3, "c": 0 }, { "r": 2, "c": 1 }, { "r": 3, "c": 2 }],
-          [{ "r": 2, "c": 2 }, { "r": 3, "c": 3 }, { "r": 4, "c": 2 }, { "r": 5, "c": 1 }, { "r": 6, "c": 0 }, { "r": 7, "c": 0 }],
-          [{ "r": 8, "c": 1 }, { "r": 8, "c": 0 }, { "r": 7, "c": 1 }, { "r": 7, "c": 0 }]
+          [{ "r": 0, "c": 3 }, { "r": 1, "c": 2 }, { "r": 1, "c": 1 }, { "r": 1, "c": 0 }, { "r": 2, "c": 0 }],
+          [{ "r": 3, "c": 0 }, { "r": 2, "c": 1 }, { "r": 3, "c": 2 }, { "r": 2, "c": 3 }],
+          [{ "r": 3, "c": 3 }, { "r": 4, "c": 2 }, { "r": 5, "c": 1 }, { "r": 6, "c": 0 }, { "r": 5, "c": 0 }, { "r": 6, "c": 1 }],
+          [{ "r": 7, "c": 2 }, { "r": 7, "c": 1 }, { "r": 8, "c": 1 }, { "r": 8, "c": 0 }]
         ]
       }
     }

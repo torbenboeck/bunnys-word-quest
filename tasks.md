@@ -10,14 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-006 Concept catalog + dict-sync: `concept → {image, da, en, de, difficulty}`. Author
-      the v1 catalog (**80 target, 40 MVP floor**, tiered easy/core/long per `spec/02`) under
-      the binding curation rules (single-token in every locale, closed compounds ok, common
-      spelling, no offensive content, 1 image per concept). Wire the trilingual dict-sync test
-      AND a catalog-validity test (every concept: image + da/en/de single-token + difficulty).
-      Include the i18n **Meta** block with per-locale `appName` (Bunnys Sprogeventyr / Bunny's
-      Word Quest / Bunnys Wortabenteuer) driving title + manifest name; normalise German ß→SS;
-      diacritics as own tiles.
 - [ ] T-007 Presentation: board render, bunny sprite + 8-dir movement (tap/arrows),
       active-picture cue, per-letter progress feedback, win/lose overlay.
 - [ ] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
@@ -32,6 +24,26 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-006 Concept catalog + dict-sync: `concept → {image, da, en, de, difficulty}`. Author
+      the v1 catalog (**80 target, 40 MVP floor**, tiered easy/core/long per `spec/02`) under
+      the binding curation rules (single-token in every locale, closed compounds ok, common
+      spelling, no offensive content, 1 image per concept). Wire the trilingual dict-sync test
+      AND a catalog-validity test (every concept: image + da/en/de single-token + difficulty).
+      Include the i18n **Meta** block with per-locale `appName` (Bunnys Sprogeventyr / Bunny's
+      Word Quest / Bunnys Wortabenteuer) driving title + manifest name; normalise German ß→SS;
+      diacritics as own tiles.
+      *(Done: binding 80-concept catalog at the FULL launch target — 24 easy / 40 core /
+      16 long, every tier length holding in all three locales — authored in `catalog.json`
+      (source of truth) and mirrored as the engine `CATALOG`; `tests/catalog.test.mjs` pins
+      sync + every curation rule (image 1:1 by id, no ß, per-locale alphabets, tier counts,
+      non-empty pools d=1..40); `INLINE_DICTS` with `meta.appName` per spec/05 ⇄ new
+      `dict-{da-dk,en-us,de-de}.md`, enforced by `tests/i18n.test.mjs` incl. <title> = da-DK
+      appName (build.mjs no longer hardcodes an English title); boot stub applies appName.
+      `gen-*` oracle cases deliberately refrozen via `scripts/refreeze-gen-cases.mjs`
+      (hand-authored cases untouched); L6 scoped to generator-emitted levels in
+      `spec/oracle/README.md` ([PROVISIONAL] — sun/cat/bear pins fit no tier);
+      winter/summer → lemon/violin (unambiguous-image rule). 3600-level robustness probe
+      solvable; build green.)*
 - [x] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
       `(d, seed, locale)`): lay the chained route, place word letters, fill decoys + walls,
       cleanup stranded letters, confirm via `solveLevel`.

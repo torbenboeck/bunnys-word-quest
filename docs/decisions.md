@@ -4,6 +4,51 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-006 [PROVISIONAL]** The catalog's "own data file" (spec/02 names no path/format) is
+  **`catalog.json` at the repo root**, mirroring the `dict-*.md ⇄ INLINE_DICTS` convention:
+  checked-in data file + inline `CATALOG` in the engine region, content-identity enforced by
+  `tests/catalog.test.mjs`. Reverse by moving/renaming the file and updating `CATALOG_PATH`
+  in `tests/helpers.mjs`. Rejected alternative: build-time inlining from the JSON — would
+  break "src/index.src.html is the one readable source".
+- **T-006 [PROVISIONAL]** **L6 scoped to generator-emitted levels** (`spec/oracle/README.md`
+  amended): hand-authored oracle cases pin solver semantics and keep their plausible
+  non-catalog words (`sun`, `cat`, `bear`, `star`, `ship` — none fits one tier in all three
+  locales, so the binding catalog cannot contain them). Only generator output ships to the
+  child, and the `gen-*` freezes stay catalog-bound via L8. Rejected alternatives:
+  re-authoring the hand-computed cases (expensive, zero player-facing value) or forcing the
+  concepts into the catalog (violates the binding tier table). Reverse by re-authoring the
+  hand-authored cases with catalog words and tightening the README again.
+- **T-006** Curation calls on the binding 80-set (trivia, logged): provisional concepts
+  **winter/summer dropped** — a season is a scene, not an object, so the picture reads as
+  "snow"/"sun" (violates the unambiguous-image rule); replaced by **lemon/violin**. Spec/02's
+  candidate list items sun, cat, star, house, ship, snow, rain, bear, key, tree(de), bird(easy)
+  were checked and excluded where no tier fits in ALL three locales (e.g. de SONNE/KATZE 5,
+  en KANGAROO 8 — the spec/00 kangaroo is illustrative prose and loses to the binding tier
+  table). `foot` is the canonical ß→SS witness (de Fuß → FUSS, [DECISION-D]).
+- **T-006** The `gen-*` oracle cases were **deliberately refrozen** (the documented drift-alarm
+  procedure: the binding catalog changes the generation stream) via the new
+  `scripts/refreeze-gen-cases.mjs` — surgical splice, hand-authored cases byte-untouched;
+  new freezes: d1 ARM (da), d4 MILK+SOUP (en), d9 MILCH+WOLF+BALLON+ENTE (de). The T-005
+  [REVISIT] hope that refreezing could be a no-op was unrealizable: any pool growth shifts
+  `pickDistinct` draws.
+- **T-006** `INLINE_DICTS` seeds a minimal 11-key UI set (menu/play/level/word/of/tryAgain/
+  nextLevel/language/wellDone/help/quiz) + the binding `meta.appName` per spec/05; the full UI
+  vocabulary lands with T-007/T-008 under the same dict-sync gate. `tags`: one curation tag per
+  concept (optional field per spec/02, kept for themed levels).
+- **T-006 [PROVISIONAL]** Physical sprite files are **T-012's deliverable, not T-006's**
+  (Codex cycle 1 read spec/02 "no concept ships without its sprite" as blocking the catalog
+  task). The task queue explicitly splits this: T-006 authors the catalog (every concept
+  *declares* its 1:1 image path — verification row 7), T-012 freezes the bunny style and
+  generates the sprites (verification row 11, `validate-assets.mjs`). "Ships" is a release
+  gate, and verification.md cannot reach DONE while row 11 is red. To address the review's
+  substance now, `validate-assets.mjs` gained a catalog mode: the plain invocation
+  cross-checks catalog↔file 1:1 coverage (missing sprite, shared image, or orphan file ⇒
+  exit 1), so T-012's gate already exists and currently fails (80 missing) — fail-closed,
+  not waived. Reverse by generating the art earlier; nothing else depends on the ordering.
+- **T-006** `build.mjs` no longer hardcodes an English `<title>`: it preserves the source's
+  title (the da-DK default-locale store name; the boot stub re-asserts it from
+  `meta.appName`). `og:*`/SEO meta stays English marketing copy — informative, not the
+  store name (trivia call).
 - **T-003 [RESOLVED by human]** Cross-word letter-cell reuse → **Option A: reuse allowed at
   runtime.** The oracle/runtime tracks visited cells for the current word only (matches the
   `spec/03` state tuple and the forgiving UX — a correct-letter tile never refuses the bunny);

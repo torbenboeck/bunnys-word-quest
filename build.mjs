@@ -77,9 +77,10 @@ async function build() {
   const out = src
     .replace(/<style>[\s\S]*?<\/style>/i, () => '<style>' + minCss + '</style>')
     .replace(/<script>[\s\S]*?<\/script>/i, () => '<script>' + obf + '</script>')
-    // Title placeholder: the per-locale store name (INLINE_DICTS meta.appName) takes
-    // over at runtime once the T-006 dictionaries land (spec/05).
-    .replace(/<title>[\s\S]*?<\/title>/i, () => '<title>Bunny\'s Word Quest</title>\n' + SEO_META + versionTag);
+    // Keep the SOURCE's <title> (the da-DK default-locale store name, spec/05 — the
+    // boot script re-asserts it from INLINE_DICTS meta.appName); only append SEO meta
+    // + the version tag. og:* stays English marketing copy (informative, not the title).
+    .replace(/<title>[\s\S]*?<\/title>/i, (m) => m + '\n' + SEO_META + versionTag);
 
   fs.writeFileSync(OUT, out, 'utf8');
   const kb = (Buffer.byteLength(out, 'utf8') / 1024).toFixed(1);

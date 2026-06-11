@@ -9,6 +9,12 @@ export const SRC_PATH = path.join(REPO, 'src', 'index.src.html');
 export const BUILT_PATH = path.join(REPO, 'index.html');
 export const URL = pathToFileURL(BUILT_PATH).href;
 export const ORACLE_DIR = path.join(REPO, 'spec', 'oracle');
+export const CATALOG_PATH = path.join(REPO, 'catalog.json');
+export const DICT_FILES = {
+  'da-DK': path.join(REPO, 'dict-da-dk.md'),
+  'en-US': path.join(REPO, 'dict-en-us.md'),
+  'de-DE': path.join(REPO, 'dict-de-de.md')
+};
 
 // Raw engine region between the anchors — also used by the purity test.
 export function engineSource() {
@@ -25,6 +31,19 @@ export function extractEngine() {
     '\nreturn { DIRS8, ROUTE_CAP, WordGrid, initialState, applyStep, solveLevel,' +
     ' mulberry32, detSeed, difficultyParams, CATALOG, carveRoute, fillBoard,' +
     ' enterableLetterCells, reachableCleanup, generateCore, genLevel };')();
+}
+
+// The embedded-dictionary region (T-006) — outside the engine anchors, UI-side data.
+export function dictsSource() {
+  const html = fs.readFileSync(SRC_PATH, 'utf8');
+  const s = html.indexOf('// @@DICTS_START@@');
+  const e = html.indexOf('// @@DICTS_END@@');
+  if (s < 0 || e < 0) throw new Error('dictsSource: dict anchors not found in src/index.src.html');
+  return html.slice(s, e);
+}
+
+export function extractDicts() {
+  return new Function(dictsSource() + '\nreturn { DEFAULT_LANG, INLINE_DICTS };')();
 }
 
 export function loadExampleLevels() {

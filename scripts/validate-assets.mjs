@@ -11,20 +11,30 @@
 //   - 2D sprites/ui/icons (or background:"transparent"): the PNG actually has alpha
 //   - 3D: the file uses an allowed model extension
 //
+// What it verifies for the concept catalog (spec/02 "every concept has an image, 1:1"):
+//   - every concept's image file exists and passes the 2D sprite checks above
+//   - no two concepts share an image file (1:1 by id)
+//   - no orphan files under the concept image directory ("exactly one image per catalog id")
+//
 // Node-only, zero dependencies (PNG header parsed by hand).
 //
 // Usage:
-//   node scripts/validate-assets.mjs [--manifest art/assets.json] [--strict]
+//   node scripts/validate-assets.mjs [--manifest art/assets.json] [--catalog catalog.json] [--strict]
+//   With no explicit --manifest/--catalog, both defaults are checked when present
+//   (at least one must exist — fail-closed).
 //   --strict  => "pending" 3D entries are treated as failures too (release gate).
 
-import { readFile, access } from "node:fs/promises";
-import { extname } from "node:path";
+import { readFile, readdir, access } from "node:fs/promises";
+import { extname, dirname } from "node:path";
 
 const args = process.argv.slice(2);
-let manifestPath = "art/assets.json";
+let manifestPath = "";
+let catalogPath = "";
+let explicit = false;
 let strict = false;
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--manifest") manifestPath = args[++i];
+  if (args[i] === "--manifest") { manifestPath = args[++i]; explicit = true; }
+  else if (args[i] === "--catalog") { catalogPath = args[++i]; explicit = true; }
   else if (args[i] === "--strict") strict = true;
 }
 
@@ -87,21 +97,68 @@ async function checkEntry(entry) {
   }
 }
 
+// Catalog coverage: every concept has exactly one existing, valid sprite (1:1, no orphans).
+async function checkCatalog(path) {
+  const parsed = JSON.parse(await readFile(path, "utf8"));
+  const concepts = parsed.concepts;
+  if (!Array.isArray(concepts)) { console.error(`validate-assets: ${path} has no 'concepts' array`); process.exit(1); }
+
+  const seen = new Map(); // image file -> concept id
+  const dirs = new Set();
+  for (const c of concepts) {
+    if (!c.image) { fails.push(`concept "${c.id}" has no image`); continue; }
+    if (seen.has(c.image)) fails.push(`image shared by concepts "${seen.get(c.image)}" and "${c.id}": ${c.image} (must be 1:1)`);
+    seen.set(c.image, c.id);
+    dirs.add(dirname(c.image));
+    await checkEntry({ id: `concept:${c.id}`, file: c.image, kind: "2d", type: "sprite" });
+  }
+  // "exactly one image per catalog id": a file in the concept dir that no concept references
+  // is a drift signal (renamed/dropped concept) — fail, don't warn.
+  for (const dir of dirs) {
+    const files = await readdir(dir).catch(() => []);
+    for (const f of files) {
+      const p = `${dir}/${f}`;
+      if (!seen.has(p)) fails.push(`orphan file in concept image dir: ${p} (no catalog concept references it)`);
+    }
+  }
+  return concepts.length;
+}
+
 async function main() {
-  if (!(await exists(manifestPath))) {
-    console.error(`validate-assets: manifest not found: ${manifestPath}`);
+  // Default (no explicit flags): validate whichever of the two standard inputs exist.
+  if (!explicit) {
+    if (await exists("art/assets.json")) manifestPath = "art/assets.json";
+    if (await exists("catalog.json")) catalogPath = "catalog.json";
+  }
+  if (!manifestPath && !catalogPath) {
+    console.error("validate-assets: nothing to validate (no art/assets.json, no catalog.json)");
     process.exit(1);
   }
-  const parsed = JSON.parse(await readFile(manifestPath, "utf8"));
-  const items = Array.isArray(parsed) ? parsed : parsed.assets;
-  if (!Array.isArray(items)) { console.error("validate-assets: manifest must be an array or have an 'assets' array"); process.exit(1); }
 
-  for (const entry of items) await checkEntry(entry);
+  let count = 0;
+  if (manifestPath) {
+    if (!(await exists(manifestPath))) {
+      console.error(`validate-assets: manifest not found: ${manifestPath}`);
+      process.exit(1);
+    }
+    const parsed = JSON.parse(await readFile(manifestPath, "utf8"));
+    const items = Array.isArray(parsed) ? parsed : parsed.assets;
+    if (!Array.isArray(items)) { console.error("validate-assets: manifest must be an array or have an 'assets' array"); process.exit(1); }
+    for (const entry of items) await checkEntry(entry);
+    count += items.length;
+  }
+  if (catalogPath) {
+    if (!(await exists(catalogPath))) {
+      console.error(`validate-assets: catalog not found: ${catalogPath}`);
+      process.exit(1);
+    }
+    count += await checkCatalog(catalogPath);
+  }
 
   for (const w of warns) console.warn("WARN  " + w);
   for (const f of fails) console.error("FAIL  " + f);
 
-  console.log(`validate-assets: ${items.length} entries, ${fails.length} failures, ${warns.length} warnings.`);
+  console.log(`validate-assets: ${count} entries, ${fails.length} failures, ${warns.length} warnings.`);
   process.exit(fails.length ? 1 : 0);
 }
 

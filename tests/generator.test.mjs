@@ -2,7 +2,7 @@
 // per (d, seed, locale) (spec/03). These tests pin the binding generation invariants:
 // every generated level validates against the schema + L1-L4, is solvable as ONE
 // chained route within maxMoves (L5), uses catalog words within the difficulty bounds
-// (L6, against the provisional T-005 catalog until T-006 lands the binding one), has
+// (L6, against the binding T-006 catalog — tests/catalog.test.mjs owns its rules), has
 // no stranded letter cells (L7), and regenerates identically (L8). The construction
 // witness (generateCore's carved route) is replayed through applyStep — the runtime
 // transition — to pin the "distinct cells per/across words" placement guarantee.
@@ -23,11 +23,6 @@ const {
 
 const schema = JSON.parse(fs.readFileSync(path.join(ORACLE_DIR, 'level.schema.json'), 'utf8'));
 const LOCALES = ['da-DK', 'en-US', 'de-DE'];
-const ALPHABET = {
-  'da-DK': /^[A-ZÆØÅ]+$/u,
-  'en-US': /^[A-Z]+$/u,
-  'de-DE': /^[A-ZÄÖÜ]+$/u
-};
 
 /* ===== API + determinism primitives ===== */
 
@@ -89,35 +84,7 @@ test('difficultyParams matches the spec/04 table at its anchor rows', () => {
   assert.strictEqual(difficultyParams(12).maxWordLen, 7);
 });
 
-/* ===== provisional catalog sanity (binding rules arrive with T-006) ===== */
-
-test('provisional catalog: unique ids, all three locales, per-locale alphabet, tier-consistent lengths', () => {
-  assert.strictEqual(new Set(CATALOG.map(c => c.id)).size, CATALOG.length, 'ids unique');
-  for (const c of CATALOG) {
-    assert.match(c.id, /^[a-z][a-z0-9-]*$/, `${c.id}: id must match the schema concept pattern`);
-    assert.ok([1, 4, 9].includes(c.difficulty), `${c.id}: tier entry difficulty must be 1/4/9`);
-    const tierRange = { 1: [3, 4], 4: [4, 5], 9: [5, 7] }[c.difficulty];
-    for (const loc of LOCALES) {
-      const w = c.words[loc];
-      assert.ok(typeof w === 'string' && w.length > 0, `${c.id}: missing ${loc} word (no partial concepts, spec/02)`);
-      assert.match(w, ALPHABET[loc], `${c.id}/${loc}: "${w}" must use the ${loc} alphabet, uppercase, no ß`);
-      const len = [...w].length;
-      assert.ok(len >= tierRange[0] && len <= tierRange[1],
-        `${c.id}/${loc}: "${w}" (${len}) must fit its tier ${tierRange} in ALL locales (spec/02)`);
-    }
-  }
-});
-
-test('catalog pools are non-empty for every (d, locale) the schedule can ask for', () => {
-  for (let d = 1; d <= 20; d++) {
-    const p = difficultyParams(d);
-    for (const loc of LOCALES) {
-      const pool = CATALOG.filter(c => c.difficulty <= d &&
-        [...c.words[loc]].length >= p.minWordLen && [...c.words[loc]].length <= p.maxWordLen);
-      assert.ok(pool.length >= 1, `empty word pool at d=${d} ${loc}`);
-    }
-  }
-});
+/* ===== catalog rules live in tests/catalog.test.mjs (T-006 binding catalog) ===== */
 
 /* ===== reachableCleanup: stranded letters are demoted to floor (L7) ===== */
 

@@ -1,0 +1,27 @@
+<!-- SOURCE OF TRUTH — must be kept in sync with INLINE_DICTS in src/index.src.html
+     (enforced by tests/i18n.test.mjs). meta.appName is the per-locale store/display
+     name (spec/05); the da-DK name is fixed by the user. -->
+
+# Dictionary: Dansk (da-DK)
+
+## Meta
+| key | value |
+|-----|-------|
+| locale | da-DK |
+| nativeName | Dansk |
+| appName | Bunnys Sprogeventyr |
+
+## UI Strings
+| key | value |
+|-----|-------|
+| ui.menu | MENU |
+| ui.play | SPIL |
+| ui.level | BANE |
+| ui.word | ORD |
+| ui.of | AF |
+| ui.tryAgain | PRØV IGEN |
+| ui.nextLevel | NÆSTE |
+| ui.language | SPROG |
+| ui.wellDone | Flot klaret |
+| ui.help | Hjælp |
+| ui.quiz | Quiz |
