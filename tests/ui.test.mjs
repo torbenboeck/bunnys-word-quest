@@ -1,0 +1,87 @@
+// T-007: presentation-layer guards. The UI is DOM code (e2e drives it in T-011);
+// these unit tests pin the INVARIANTS the layer must keep, by scanning/extracting
+// the @@UI_START@@..@@UI_END@@ region of the readable source:
+//   1. the runtime move() delegates to the shared applyStep (oracle/runtime agreement);
+//   2. the UI never reimplements rules or mutates the level/grid;
+//   3. the region is deterministic (no Math.random / wall clock — Random mode's seed
+//      draw lands in T-008 and may then relax this for exactly that draw);
+//   4. the provisional PICTO map keys are real catalog ids (typo guard);
+//   5. every t('ui.*') key the source uses exists in all three locales.
+import { test } from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { SRC_PATH, uiSource, extractPicto, extractDicts, extractEngine } from './helpers.mjs';
+
+const ui = uiSource();
+const { INLINE_DICTS } = extractDicts();
+const { CATALOG } = extractEngine();
+
+test('runtime move() delegates to the shared applyStep transition', () => {
+  // The wrapper pattern: exactly the engine transition decides each step.
+  assert.match(ui, /applyStep\(game\.grid,\s*game\.state,\s*dr,\s*dc\)/,
+    'move() must call applyStep on the live grid/state');
+});
+
+test('UI layer never reimplements rules or mutates engine state', () => {
+  // Writing to these is how a parallel rule implementation would sneak in. The UI may
+  // REPLACE game.state with applyStep\'s result; it must never edit its fields or the
+  // board. (game.state = / game.level = / game.grid = assignments are fine.)
+  for (const banned of [
+    /game\.state\.\w+\s*=[^=]/,   // mutating fields of the engine state
+    /\.cells\s*\[/,               // poking board rows
+    /\.cells\s*=/,                // swapping the board
+    /\bmatched\s*\+\+|\bwordIndex\s*\+\+/
+  ]) {
+    assert.doesNotMatch(ui, banned, `UI region must not match ${banned}`);
+  }
+});
+
+test('UI region stays deterministic: no Math.random, no wall clock', () => {
+  assert.doesNotMatch(ui, /Math\.random/, 'no host RNG in the presentation layer');
+  assert.doesNotMatch(ui, /new Date\(|Date\.now\(/, 'no wall clock in the presentation layer');
+});
+
+test('pictogram coverage is TOTAL and disjoint: PICTO ∪ PIXEL_PICTO === catalog ids', () => {
+  // The active picture must exist for EVERY concept and must never fall back to the
+  // word itself (that would hand the child the answer — spec/05 mandates a picture).
+  const { PICTO, PIXEL_PICTO } = extractPicto();
+  const ids = CATALOG.map(c => c.id);
+  const emojiKeys = Object.keys(PICTO);
+  const pixelKeys = Object.keys(PIXEL_PICTO);
+  for (const key of emojiKeys) {
+    assert.ok(ids.includes(key), `PICTO key "${key}" is not a catalog concept id`);
+    assert.ok(typeof PICTO[key] === 'string' && PICTO[key].length > 0, `PICTO["${key}"] must be non-empty`);
+  }
+  for (const key of pixelKeys) {
+    assert.ok(ids.includes(key), `PIXEL_PICTO key "${key}" is not a catalog concept id`);
+    assert.ok(!emojiKeys.includes(key), `"${key}" must not be in both PICTO and PIXEL_PICTO`);
+  }
+  const covered = new Set([...emojiKeys, ...pixelKeys]);
+  for (const id of ids) {
+    assert.ok(covered.has(id), `concept "${id}" has NO pictogram — the picture may never be the word`);
+  }
+});
+
+test('PIXEL_PICTO maps are well-formed 16x16 with only palette characters', () => {
+  const { PIXEL_PICTO } = extractPicto();
+  for (const [id, { palette, rows }] of Object.entries(PIXEL_PICTO)) {
+    assert.strictEqual(rows.length, 16, `${id}: must have 16 rows`);
+    rows.forEach((row, y) => {
+      assert.strictEqual([...row].length, 16, `${id} row ${y}: must be 16 px wide`);
+      for (const ch of row) {
+        assert.ok(ch === '.' || ch in palette, `${id} row ${y}: unknown pixel "${ch}"`);
+      }
+    });
+  }
+});
+
+test('every t(\'ui.*\') key used by the source exists in all three locales', () => {
+  const html = fs.readFileSync(SRC_PATH, 'utf8');
+  const used = new Set([...html.matchAll(/t\('(ui\.[\w.]+)'\)/g)].map(m => m[1]));
+  assert.ok(used.size > 0, 'expected the UI to use at least one dictionary string');
+  for (const key of used) {
+    for (const loc of ['da-DK', 'en-US', 'de-DE']) {
+      assert.ok(key in INLINE_DICTS[loc].ui, `${loc} is missing "${key}"`);
+    }
+  }
+});

@@ -4,6 +4,46 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-007 [PROVISIONAL]** **Active picture = emoji pictogram placeholder** until T-012's
+  pixel-art sprites: a `PICTO` map (concept id → emoji) in the UI region; a concept with no
+  unambiguous emoji (table, glass) gets a hand-drawn 16×16 `PIXEL_PICTO` pixel map rendered
+  like the bunny sprite. Codex cycle 1 caught the original word-text fallback: showing the
+  word hands the child the answer (and `table` is reachable at da-DK campaign d=7) — the
+  picture may NEVER be the word, so coverage is now total and test-enforced
+  (`PICTO ∪ PIXEL_PICTO === catalog ids`, exactly, in tests/ui.test.mjs). Reverse: T-012
+  swaps both maps for inlined sprite data URIs (confined to one render call). Same logic for
+  the **bunny sprite**: a provisional inline 16×16 pixel map on a canvas until T-012 freezes
+  the shared bunny style.
+- **T-007** Codex cycle 1 also caught the missing `[DECISION-F]` contract (spec/04 is
+  binding): `--cell` now clamps at a 32 CSS px floor, the board sits in an overflow-auto
+  `.board-viewport` (overflow-safe centering via flex + margin:auto) that PANS when a
+  32px-floor board exceeds the viewport, and `placeBunny` auto-scrolls the bunny into view.
+  Cell taps moved from `pointerdown` to `click` so a pan gesture never moves the bunny.
+- **T-007 [PROVISIONAL]** **Par slack** ([DECISION-C] "minMoves + a small slack") =
+  `max(2, ceil(minMoves * 0.2))`; win always shows ⭐, finishing within par shows ⭐⭐.
+  Tuning lands with T-012's difficulty pass; one constant (`parFor`) to change.
+- **T-007 [PROVISIONAL]** **Word-start marker cell** ([DECISION-B]) = the first cell of the
+  word's path in the oracle's optimal route (`solveLevel(...).wordPaths[i][0]`) — guaranteed
+  enterable and par-friendly. It is a cue ONLY: legality always comes from `applyStep`, so
+  the marker can never make runtime and oracle disagree. Rejected alternative: threading the
+  generator's carved placement through the level shape (schema change for zero player value).
+- **T-007** Trivia (logged): task text says "win/lose overlay" but [DECISION-C] is normative
+  (no lose state) — only the WIN overlay exists; "TRY AGAIN" covers restart. Desktop diagonal
+  keys = QEZC around WASD (spec/01 names "arrows/WASD/diagonal keys" without binding keys);
+  taps beyond adjacency are ignored (adjacency is the rule, not a pathfinder). Progress strip
+  starts as EMPTY slots and fills with letters as matched (spec/05 "fills as the bunny walks";
+  pre-revealing the word would short-circuit the picture→spelling exercise — reading practice
+  belongs to the hangman quiz, T-009). Play screen boots straight into Campaign d=1 with
+  in-memory retry/next; mode hub, persistence and the language menu are T-008 (locale fixed
+  to da-DK default until then).
+- **T-007** Pre-e2e verification: a minimal fake DOM (`tests/lib/fake-dom.mjs`) boots the
+  page's real script in `npm test` and replays the oracle's optimal route through the
+  runtime `move()` (`tests/ui-playthrough.test.mjs`) — rendering/flow regressions fail in
+  unit tests before T-011's Playwright e2e exists. `tests/ui.test.mjs` additionally pins:
+  move() delegates to applyStep, no rule reimplementation / engine-state mutation in the UI
+  region, UI determinism (no Math.random/wall clock — T-008's Random-mode seed draw may
+  relax exactly that), PICTO keys ⊆ catalog ids, and every `t('ui.*')` key exists in all
+  three locales.
 - **T-006 [PROVISIONAL]** The catalog's "own data file" (spec/02 names no path/format) is
   **`catalog.json` at the repo root**, mirroring the `dict-*.md ⇄ INLINE_DICTS` convention:
   checked-in data file + inline `CATALOG` in the engine region, content-identity enforced by

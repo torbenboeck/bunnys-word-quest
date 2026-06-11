@@ -17,9 +17,11 @@ const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'ut
 const VERSION = PKG.version;
 
 // Identifiers that must survive obfuscation so tests + e2e can drive the game.
-// The runtime/e2e window API joins this list when the presentation layer lands (T-007+).
+// window.BWQ is the runtime/e2e API (T-007); its method names are object-literal
+// properties, which terser/obfuscator leave intact by default.
 const RESERVED = [
-  'BWQ_VERSION'
+  'BWQ_VERSION',
+  'BWQ'
 ];
 
 const SEO_META = [

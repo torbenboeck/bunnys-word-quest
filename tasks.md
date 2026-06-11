@@ -10,8 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-007 Presentation: board render, bunny sprite + 8-dir movement (tap/arrows),
-      active-picture cue, per-letter progress feedback, win/lose overlay.
 - [ ] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
       (`bunnys-word-quest-progress`, migration chain).
 - [ ] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
@@ -24,6 +22,22 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-007 Presentation: board render, bunny sprite + 8-dir movement (tap/arrows),
+      active-picture cue, per-letter progress feedback, win/lose overlay.
+      *(Done: play-screen presentation layer in the `@@UI_START@@` region — CSS-grid board,
+      absolutely-positioned 16×16 canvas bunny (provisional pixel map until T-012) snapping
+      cell-to-cell with a hop; runtime `move()` is a thin wrapper over the SHARED `applyStep`
+      (oracle/runtime agreement by construction); tap-adjacent + arrows/WASD + QEZC diagonals;
+      [DECISION-A] soft shake on rejected moves; [DECISION-B] start marker = oracle route's
+      first word cell (cue only); [DECISION-C] WIN overlay only (no lose state) with par star
+      (`minMoves + max(2, ceil(0.2*minMoves))` [PROVISIONAL]); HUD active picture as emoji
+      pictogram placeholder ([PROVISIONAL] until T-012 sprites; total test-enforced coverage,
+      hand-drawn pixel maps for table/glass — never the word itself) + word i/N +
+      fill-as-you-walk letter strip; [DECISION-F] 32px tile floor + panning board viewport
+      with bunny auto-follow. Engine region untouched. New `tests/ui.test.mjs`
+      (delegation/determinism/dict-key/PICTO guards) + `tests/ui-playthrough.test.mjs` over
+      a minimal fake DOM (`tests/lib/fake-dom.mjs`) replaying oracle routes through move();
+      `window.BWQ` e2e API reserved in build.mjs. Mode hub/persistence/language menu → T-008.)*
 - [x] T-006 Concept catalog + dict-sync: `concept → {image, da, en, de, difficulty}`. Author
       the v1 catalog (**80 target, 40 MVP floor**, tiered easy/core/long per `spec/02`) under
       the binding curation rules (single-token in every locale, closed compounds ok, common

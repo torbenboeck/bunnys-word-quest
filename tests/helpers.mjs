@@ -46,6 +46,26 @@ export function extractDicts() {
   return new Function(dictsSource() + '\nreturn { DEFAULT_LANG, INLINE_DICTS };')();
 }
 
+// The presentation-layer region (T-007) — DOM code, NOT evaluable node-side; tests
+// scan it as text (shared-transition + determinism guards in tests/ui.test.mjs).
+export function uiSource() {
+  const html = fs.readFileSync(SRC_PATH, 'utf8');
+  const s = html.indexOf('// @@UI_START@@');
+  const e = html.indexOf('// @@UI_END@@');
+  if (s < 0 || e < 0) throw new Error('uiSource: UI anchors not found in src/index.src.html');
+  return html.slice(s, e);
+}
+
+// The provisional pictogram maps inside the UI region (pure data — evaluable):
+// PICTO (emoji) + PIXEL_PICTO (hand-drawn 16x16 maps for emoji-less concepts).
+export function extractPicto() {
+  const ui = uiSource();
+  const s = ui.indexOf('// @@PICTO_START@@');
+  const e = ui.indexOf('// @@PICTO_END@@');
+  if (s < 0 || e < 0) throw new Error('extractPicto: PICTO anchors not found in the UI region');
+  return new Function(ui.slice(s, e) + '\nreturn { PICTO, PIXEL_PICTO };')();
+}
+
 export function loadExampleLevels() {
   const dir = path.join(ORACLE_DIR, 'examples');
   return fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort()

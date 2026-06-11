@@ -8,31 +8,166 @@
      name when the manifest lands (spec/05 Branding). -->
 <title>Bunnys Sprogeventyr</title>
 <style>
-  /* Minimal shell — the real presentation layer (board, sprite, HUD) lands in T-007.
-     Palette seeded from Bunny's Math Quest so the sibling look carries over. */
+  /* Presentation layer (T-007). Palette seeded from Bunny's Math Quest so the sibling
+     look carries over; pixel-art feel via hard edges + image-rendering on the sprite.
+     Mobile-first: the cell size is driven by viewport width (and capped by height),
+     tap targets are full cells, buttons are >=48px tall. */
   :root{
-    --bg:#0f0f1a; --text:#e7e7f0; --muted:#9a9ab0; --accent:#e8c84a;
+    --bg:#0f0f1a; --panel:#1a1a2b; --text:#e7e7f0; --muted:#9a9ab0; --accent:#e8c84a;
+    --floor:#1d1d30; --floor-alt:#21213a; --wall:#0a0a12;
+    --tile:#2e2e4d; --tile-edge:#46466e; --tile-lit:#3c5a3c; --tile-lit-edge:#6f9b6f;
+    --n: 5; /* grid size; set per level on the board element */
+    /* [DECISION-F]: tiles shrink to fit the viewport but never below 32 CSS px; when a
+       board at 32px exceeds the viewport, .board-viewport pans instead (auto-follow in
+       placeBunny). */
+    --cell: clamp(32px, min(calc((100vw - 24px) / var(--n)), calc((100dvh - 260px) / var(--n))), 56px);
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
   body{
     background:var(--bg); color:var(--text);
     font-family:'Segoe UI', Tahoma, sans-serif;
-    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    min-height:100dvh; display:flex; align-items:flex-start; justify-content:center;
     -webkit-font-smoothing:antialiased;
     -webkit-tap-highlight-color:transparent;
     touch-action:manipulation;
+    user-select:none; -webkit-user-select:none;
   }
-  main{ text-align:center; padding:24px; }
-  h1{ letter-spacing:1px; color:var(--accent); }
+  main{ text-align:center; padding:12px 12px 24px; }
+  h1{ letter-spacing:1px; color:var(--accent); font-size:18px; margin:4px 0 10px; }
   p{ color:var(--muted); font-size:14px; }
+
+  /* --- HUD --- */
+  .hud-badges{ display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
+  .badge{
+    background:var(--panel); color:var(--muted); border:1px solid var(--tile-edge);
+    border-radius:8px; padding:4px 10px; font-size:13px; letter-spacing:1px;
+  }
+  .hud-target{
+    display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:12px;
+    min-height:64px;
+  }
+  .picto{
+    width:64px; height:64px; background:var(--panel); border:2px solid var(--accent);
+    border-radius:10px; display:flex; align-items:center; justify-content:center;
+    font-size:40px; line-height:1; overflow:hidden;
+  }
+  .picto canvas{ width:48px; height:48px; image-rendering:pixelated; }
+  .strip{ display:flex; gap:5px; }
+  .slot{
+    width:30px; height:38px; border-radius:6px;
+    background:var(--panel); border-bottom:3px solid var(--muted);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; font-weight:bold; color:var(--text);
+  }
+  .slot.filled{ border-bottom-color:var(--accent); background:var(--tile-lit); }
+
+  /* --- board --- */
+  /* Pan/scroll container ([DECISION-F]): overflow-safe centering via flex + margin:auto
+     on the board — small boards center, oversized boards scroll from their true edge. */
+  .board-viewport{
+    display:flex; overflow:auto; -webkit-overflow-scrolling:touch;
+    max-width:calc(100vw - 12px); max-height:calc(100dvh - 230px);
+    margin:0 auto;
+  }
+  .board{
+    position:relative; margin:auto;
+    display:grid;
+    grid-template-rows:repeat(var(--n), var(--cell));
+    grid-template-columns:repeat(var(--n), var(--cell));
+    touch-action:manipulation;
+  }
+  .cell{ display:flex; align-items:center; justify-content:center; }
+  .cell.floor{ background:var(--floor); }
+  .cell.floor.alt{ background:var(--floor-alt); }
+  .cell.wall{
+    background:var(--wall); border-radius:4px;
+    box-shadow:inset 0 0 0 2px #181826;
+  }
+  .cell.letter{
+    background:var(--tile); border-radius:8px;
+    box-shadow:inset 0 0 0 2px var(--tile-edge);
+    font-size:calc(var(--cell) * 0.5); font-weight:bold; color:var(--text);
+    cursor:pointer;
+  }
+  .cell.letter.lit{
+    background:var(--tile-lit); box-shadow:inset 0 0 0 2px var(--tile-lit-edge);
+  }
+  .cell.letter.marker{ animation:pulse 1.2s ease-in-out infinite; }
+  .cell.shake{ animation:shake 0.3s ease-in-out; }
+  @keyframes pulse{
+    0%,100%{ box-shadow:inset 0 0 0 2px var(--tile-edge), 0 0 0 0 rgba(232,200,74,0.0); }
+    50%{ box-shadow:inset 0 0 0 2px var(--accent), 0 0 0 6px rgba(232,200,74,0.35); }
+  }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    25%{ transform:translateX(-8%); } 75%{ transform:translateX(8%); }
+  }
+
+  /* --- bunny sprite: snaps cell-to-cell (no glide — math-game straddle lesson), with a
+         little hop on each step --- */
+  .bunny{
+    position:absolute; width:var(--cell); height:var(--cell);
+    left:calc(var(--c) * var(--cell)); top:calc(var(--r) * var(--cell));
+    pointer-events:none; z-index:2; padding:calc(var(--cell) * 0.08);
+  }
+  .bunny canvas{ width:100%; height:100%; image-rendering:pixelated; }
+  .bunny.hop{ animation:hop 0.18s ease-out; }
+  @keyframes hop{ 40%{ transform:translateY(-16%); } 100%{ transform:translateY(0); } }
+
+  /* --- win overlay ([DECISION-C]: forgiving — there is no lose state) --- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(10,10,18,0.75);
+    display:flex; align-items:center; justify-content:center; z-index:10;
+  }
+  .overlay[hidden]{ display:none; }
+  .panel{
+    background:var(--panel); border:2px solid var(--accent); border-radius:14px;
+    padding:24px 28px; min-width:240px;
+  }
+  .stars{ font-size:40px; min-height:48px; }
+  .overlay-text{ color:var(--text); font-size:18px; margin:8px 0 16px; }
+  .overlay-actions{ display:flex; gap:10px; justify-content:center; }
+  .overlay-actions button{
+    min-height:48px; padding:0 18px; font-size:15px; font-weight:bold; letter-spacing:1px;
+    background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
+    border-radius:10px; cursor:pointer; font-family:inherit;
+  }
+  .overlay-actions button[data-next]{ background:var(--accent); color:#1a1a2b; border-color:var(--accent); }
 </style>
 </head>
 <body>
-<main>
-  <h1 data-app-name>Bunnys Sprogeventyr</h1>
-  <!-- Engine self-check glyph; replaced by the real UI in T-007. -->
-  <p data-status>…</p>
+<main id="game">
+  <header>
+    <h1 data-app-name>Bunnys Sprogeventyr</h1>
+    <div class="hud-badges">
+      <span class="badge" data-level></span>
+      <span class="badge" data-word-count></span>
+    </div>
+    <div class="hud-target">
+      <!-- The active picture ([DECISION] spec/01 "Which word am I spelling?"). role=img +
+           aria-label carry the target word as the accessible alternative to the picture. -->
+      <div class="picto" data-picto role="img"></div>
+      <div class="strip" data-strip></div>
+    </div>
+  </header>
+  <div class="board-viewport">
+    <div class="board" data-board>
+      <div class="bunny" data-bunny><canvas data-bunny-canvas width="16" height="16"></canvas></div>
+    </div>
+  </div>
+  <!-- Boot failure surface (replaces the T-006 self-check glyph; normally stays hidden). -->
+  <p data-status hidden></p>
+  <div class="overlay" data-overlay hidden>
+    <div class="panel">
+      <div class="stars" data-stars aria-hidden="true"></div>
+      <p class="overlay-text" data-overlay-text></p>
+      <div class="overlay-actions">
+        <button type="button" data-retry></button>
+        <button type="button" data-next></button>
+      </div>
+    </div>
+  </div>
 </main>
 <script>
 "use strict";
@@ -577,23 +712,345 @@ function genLevel(d, seed, locale) {
 }
 // @@ENGINE_END@@
 
-/* Boot stub (real UI lands in T-007): apply the default-locale branding from the
-   T-006 dictionaries (meta.appName drives the title, spec/05) and generate + solve
-   the first campaign level so the BUILT artifact proves engine + generator + dicts
-   survived minify+obfuscation. Locale switching + persistence land in T-007/T-008. */
-(function () {
-  const appName = INLINE_DICTS[DEFAULT_LANG].meta.appName;
-  document.title = appName;
-  document.querySelector('[data-app-name]').textContent = appName;
-  const el = document.querySelector('[data-status]');
+/* ===== presentation layer (T-007) =====
+   The runtime IS the engine: move() below is a thin wrapper over the shared applyStep,
+   so the live rules and the BFS oracle cannot drift apart (CLAUDE.md invariant). This
+   region renders and reacts — it never decides legality, never mutates the level, and
+   stays deterministic (no Math.random / wall clock; Random mode's seed draw lands in
+   T-008 outside this constraint).
+   Scope: the play screen, booting straight into Campaign d=1 with in-memory next/retry.
+   Mode hub, persistence and the language menu land in T-008 (locale stays DEFAULT_LANG
+   here); hangman quiz T-009; help flow T-010. */
+// @@UI_START@@
+
+/* Provisional pictograms (T-007): one emoji per concept id stands in for the pixel-art
+   sprite until T-012 freezes the bunny style and generates the real 1:1 images. A
+   concept with no unambiguous emoji (table, glass) gets a hand-drawn 16x16 pixel map
+   in PIXEL_PICTO instead — the picture must NEVER fall back to the word itself (that
+   would hand the child the answer; spec/05 mandates a picture). tests/ui.test.mjs
+   enforces TOTAL, disjoint coverage: PICTO ∪ PIXEL_PICTO === catalog ids, exactly. */
+// @@PICTO_START@@
+const PICTO = {
+  hat: '🎩', bus: '🚌', arm: '💪', owl: '🦉', ball: '⚽', bed: '🛏️', boat: '⛵',
+  moon: '🌙', nose: '👃', gold: '🥇', door: '🚪', ring: '💍', sand: '🏖️', wolf: '🐺',
+  salt: '🧂', rose: '🌹', dog: '🐕', tree: '🌳', hand: '✋', foot: '🦶', car: '🚗',
+  book: '📖', ear: '👂', duck: '🦆', apple: '🍎', bread: '🍞', fish: '🐟', milk: '🥛',
+  lamp: '💡', tiger: '🐯', horse: '🐴', lion: '🦁', radio: '📻', sofa: '🛋️',
+  bird: '🐦', zebra: '🦓', koala: '🐨', panda: '🐼', camel: '🐫', pizza: '🍕',
+  taxi: '🚕', chair: '🪑', crown: '👑', king: '🤴', dress: '👗', leaf: '🍃',
+  grass: '🌿', stone: '🪨', river: '🏞️', mango: '🥭', kiwi: '🥝', pear: '🍐',
+  corn: '🌽', soup: '🍲', doll: '🪆', teddy: '🧸', tower: '🗼', tent: '⛺',
+  flag: '🚩', coin: '🪙', baby: '👶', vase: '🏺', banana: '🍌', tomato: '🍅',
+  guitar: '🎸', lemon: '🍋', violin: '🎻', school: '🏫', flower: '🌸', melon: '🍈',
+  robot: '🤖', dolphin: '🐬', penguin: '🐧', giraffe: '🦒', balloon: '🎈',
+  rocket: '🚀', planet: '🪐', hammer: '🔨'
+};
+
+// Unicode has no table emoji and every glass emoji reads as something else (milk, cup,
+// wine) — these two get hand-drawn 16x16 pixel maps rendered like the bunny sprite.
+const PIXEL_PICTO = {
+  table: {
+    palette: { D: '#3a3148', T: '#b07040' },
+    rows: [
+      '................',
+      '................',
+      '.DDDDDDDDDDDDDD.',
+      '.DTTTTTTTTTTTTD.',
+      '.DDDDDDDDDDDDDD.',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DTD......DTD..',
+      '..DDD......DDD..',
+      '................',
+      '................'
+    ]
+  },
+  glass: {
+    palette: { D: '#3a3148', G: '#cfd8e8', W: '#7fb7e8' },
+    rows: [
+      '................',
+      '................',
+      '....DDDDDDDD....',
+      '....DG....GD....',
+      '....DG....GD....',
+      '....DG....GD....',
+      '....DGWWWWGD....',
+      '....DGWWWWGD....',
+      '....DGWWWWGD....',
+      '....DGWWWWGD....',
+      '....DGWWWWGD....',
+      '....DGWWWWGD....',
+      '.....DDDDDD.....',
+      '................',
+      '................',
+      '................'
+    ]
+  }
+};
+// @@PICTO_END@@
+
+/* Provisional 16x16 bunny pixel map (T-007), drawn to the sprite canvas. The frozen
+   bunny style (shared with Bunny's Math Quest) replaces it in T-012. */
+const BUNNY_PIXELS = [
+  '...DD......DD...',
+  '..DWPD....DWPD..',
+  '..DWPD....DWPD..',
+  '..DWPD....DWPD..',
+  '..DWWD....DWWD..',
+  '..DWWDDDDDDWWD..',
+  '.DWWWWWWWWWWWWD.',
+  '.DWBWWWWWWWWBWD.',
+  '.DWWWWWPPWWWWWD.',
+  '.DWWWWWWWWWWWWD.',
+  '..DWWWWWWWWWWD..',
+  '..DWWWWWWWWWWD..',
+  '.DWWWWWWWWWWWWD.',
+  '.DWWWWWWWWWWWWD.',
+  '..DWWDDDDDDWWD..',
+  '...DDD....DDD...'
+];
+const BUNNY_PALETTE = { D: '#3a3148', W: '#f2ead8', P: '#e8a0b4', B: '#241f2e' };
+
+const LANG = DEFAULT_LANG; // language menu lands in T-008
+const t = (key) => INLINE_DICTS[LANG].ui[key];
+const $ = (sel) => document.querySelector(sel);
+
+// PAR_SLACK: the "neat route" star is forgiving too — par = oracle minMoves plus a
+// small slack ([DECISION-C] "minMoves + a small slack"; exact value is provisional
+// tuning, see docs/decisions.md). Missing par never costs anything.
+const parFor = (minMoves) => minMoves + Math.max(2, Math.ceil(minMoves * 0.2));
+
+const game = {
+  d: 1,
+  level: null, grid: null, state: null, solved: null,
+  cellEls: []          // [r][c] -> board cell element
+};
+
+function buildBoard() {
+  const board = $('[data-board]');
+  const { rows, cols } = { rows: game.grid.rows, cols: game.grid.cols };
+  board.style.setProperty('--n', String(rows));
+  for (const el of board.querySelectorAll('.cell')) el.remove();
+  game.cellEls = [];
+  const bunny = $('[data-bunny]');
+  for (let r = 0; r < rows; r++) {
+    const rowEls = [];
+    for (let c = 0; c < cols; c++) {
+      const el = document.createElement('div');
+      const ch = game.grid.at(r, c);
+      el.className = 'cell ' + (ch === '#' ? 'wall' : ch === '.' ? 'floor' : 'letter');
+      if (ch === '.' && (r + c) % 2 === 1) el.classList.add('alt');
+      if (ch !== '#' && ch !== '.') el.textContent = ch;
+      el.dataset.r = String(r);
+      el.dataset.c = String(c);
+      board.insertBefore(el, bunny); // bunny div stays last (z-order on top)
+      rowEls.push(el);
+    }
+    game.cellEls.push(rowEls);
+  }
+}
+
+function placeBunny(hop) {
+  const el = $('[data-bunny]');
+  el.style.setProperty('--r', String(game.state.r));
+  el.style.setProperty('--c', String(game.state.c));
+  // [DECISION-F] auto-scroll-to-follow: when the board pans (32px-floor tiles exceed
+  // the viewport), keep the bunny in view.
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (hop) {
+    el.classList.remove('hop');
+    void el.offsetWidth; // restart the hop animation
+    el.classList.add('hop');
+  }
+}
+
+// HUD: active picture + word i/N + per-letter progress strip (spec/05 "Main play
+// screen"). The strip starts as empty slots and FILLS as the bunny walks the word.
+function renderHud() {
+  const words = game.grid.words;
+  const wi = Math.min(game.state.wordIndex, words.length - 1);
+  const word = words[wi];
+  $('[data-level]').textContent = t('ui.level') + ' ' + game.d;
+  $('[data-word-count]').textContent =
+    t('ui.word') + ' ' + (wi + 1) + ' ' + t('ui.of') + ' ' + words.length;
+  const picto = $('[data-picto]');
+  const emoji = PICTO[word.concept];
+  if (emoji) {
+    picto.textContent = emoji;
+  } else if (PIXEL_PICTO[word.concept]) {
+    picto.textContent = '';
+    const canvas = document.createElement('canvas');
+    canvas.width = 16; canvas.height = 16;
+    drawPixmap(canvas, PIXEL_PICTO[word.concept].rows, PIXEL_PICTO[word.concept].palette);
+    picto.appendChild(canvas);
+  } else {
+    // Unreachable: tests enforce total pictogram coverage. NEVER show the word itself —
+    // the picture→spelling exercise is the game.
+    picto.textContent = '❓';
+  }
+  picto.setAttribute('aria-label', word.word);
+  const strip = $('[data-strip]');
+  strip.textContent = '';
+  const matched = game.state.won ? word.letters.length : game.state.matched;
+  word.letters.forEach((letter, i) => {
+    const slot = document.createElement('span');
+    slot.className = 'slot' + (i < matched ? ' filled' : '');
+    if (i < matched) slot.textContent = letter;
+    strip.appendChild(slot);
+  });
+}
+
+// [DECISION-B] word-start marker: pulse the active word's first-letter cell while the
+// word is not yet begun. The cell comes from the oracle's optimal route (wordPaths) —
+// guaranteed enterable, and following it is par-friendly. It is a CUE only: movement
+// legality always comes from applyStep, never from the marker.
+function setMarker() {
+  for (const row of game.cellEls) for (const el of row) el.classList.remove('marker');
+  if (game.state.won || game.state.matched > 0) return;
+  const path = game.solved.wordPaths[game.state.wordIndex];
+  if (!path || !path[0]) return;
+  game.cellEls[path[0].r][path[0].c].classList.add('marker');
+}
+
+function clearLit() {
+  for (const row of game.cellEls) for (const el of row) el.classList.remove('lit');
+}
+
+// Soft rejected-move cue ([DECISION-A]): shake the tapped cell, no penalty.
+function rejectCue(r, c) {
+  if (r < 0 || r >= game.grid.rows || c < 0 || c >= game.grid.cols) return;
+  const el = game.cellEls[r][c];
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+}
+
+function showOverlay() {
+  const stars = game.state.moves <= parFor(game.solved.minMoves) ? '⭐⭐' : '⭐';
+  $('[data-stars]').textContent = stars;
+  $('[data-overlay-text]').textContent = t('ui.wellDone');
+  $('[data-overlay]').hidden = false;
+}
+
+// The runtime move: applyStep decides EVERYTHING (legality, word progress, win); this
+// function only paints the outcome.
+function move(dr, dc) {
+  if (!game.state || game.state.won) return;
+  const res = applyStep(game.grid, game.state, dr, dc);
+  if (!res) {
+    rejectCue(game.state.r + dr, game.state.c + dc);
+    return;
+  }
+  game.state = res.state;
+  placeBunny(true);
+  if (res.event === 'reset') clearLit();
+  if (res.event === 'letter') game.cellEls[res.state.r][res.state.c].classList.add('lit');
+  if (res.event === 'word' || res.event === 'win') {
+    game.cellEls[res.state.r][res.state.c].classList.add('lit');
+    // brief flash of the completed word, then the board calms down again
+    setTimeout(clearLit, 350);
+  }
+  renderHud();
+  setMarker();
+  if (res.event === 'win') showOverlay();
+}
+
+function loadLevel(d) {
+  game.d = d;
+  // Campaign/Preset determinism: the level is a pure function of (d, locale) via
+  // detSeed (spec/03); Random mode (T-008) will pass its own runtime-drawn seed.
+  game.level = genLevel(d, detSeed(d), LANG);
+  game.grid = new WordGrid(game.level);
+  game.state = initialState(game.grid);
+  game.solved = solveLevel(game.level); // markers ([DECISION-B]) + par ([DECISION-C])
+  $('[data-overlay]').hidden = true;
+  buildBoard();
+  renderHud();
+  setMarker();
+  placeBunny(false);
+}
+
+function bindInput() {
+  // Desktop: arrows/WASD orthogonal + QEZC diagonals (spec/01 "arrows/WASD/diagonal keys").
+  const KEYMAP = {
+    arrowup: [-1, 0], arrowdown: [1, 0], arrowleft: [0, -1], arrowright: [0, 1],
+    w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1],
+    q: [-1, -1], e: [-1, 1], z: [1, -1], c: [1, 1]
+  };
+  window.addEventListener('keydown', (ev) => {
+    if (!$('[data-overlay]').hidden) return; // overlay buttons own the keyboard
+    const dir = KEYMAP[ev.key.toLowerCase()];
+    if (!dir) return;
+    ev.preventDefault();
+    move(dir[0], dir[1]);
+  });
+  // Mobile-first: tap an ADJACENT cell to step toward it (spec/01 Movement). Taps
+  // further away are ignored — adjacency is the rule, not a pathfinder. 'click', not
+  // 'pointerdown': a drag that PANS the board viewport ([DECISION-F]) must not move
+  // the bunny.
+  $('[data-board]').addEventListener('click', (ev) => {
+    const cell = ev.target.closest('.cell');
+    if (!cell || !game.state) return;
+    const dr = Number(cell.dataset.r) - game.state.r;
+    const dc = Number(cell.dataset.c) - game.state.c;
+    if (dr === 0 && dc === 0) return;
+    if (dr < -1 || dr > 1 || dc < -1 || dc > 1) return;
+    move(dr, dc);
+  });
+  $('[data-retry]').addEventListener('click', () => loadLevel(game.d));
+  $('[data-next]').addEventListener('click', () => loadLevel(game.d + 1));
+}
+
+// Shared pixel-map renderer (bunny sprite + the PIXEL_PICTO pictograms).
+function drawPixmap(canvas, rows, palette) {
+  const ctx = canvas.getContext('2d');
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      const color = palette[ch];
+      if (!color) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, 1, 1);
+    });
+  });
+}
+
+function drawBunny() {
+  drawPixmap($('[data-bunny-canvas]'), BUNNY_PIXELS, BUNNY_PALETTE);
+}
+
+(function boot() {
+  const appName = INLINE_DICTS[LANG].meta.appName;
+  document.title = appName; // spec/05: meta.appName drives the title
+  $('[data-app-name]').textContent = appName;
+  $('[data-retry]').textContent = t('ui.tryAgain');
+  $('[data-next]').textContent = t('ui.nextLevel');
   try {
-    const lvl = genLevel(1, detSeed(1), DEFAULT_LANG);
-    const res = solveLevel(lvl);
-    el.textContent = (res.solvable && res.minMoves <= lvl.maxMoves) ? '✓' : '✗';
+    drawBunny();
+    bindInput();
+    loadLevel(1);
   } catch (e) {
-    el.textContent = '✗';
+    const status = $('[data-status]');
+    status.hidden = false;
+    status.textContent = '✗';
   }
 })();
+
+// e2e/test window API (T-011 drives the BUILT artifact through this; names survive
+// obfuscation via RESERVED in build.mjs).
+window.BWQ = {
+  loadLevel,
+  move,
+  level: () => game.level,
+  state: () => game.state,
+  solved: () => game.solved,
+  genLevel, solveLevel, detSeed
+};
+// @@UI_END@@
 </script>
 </body>
 </html>
