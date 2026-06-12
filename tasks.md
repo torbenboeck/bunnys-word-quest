@@ -13,19 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
 > row 13 stays ⏸ until these land and the human re-tests.
 
-- [ ] T-017 **Concept pictures are far too small — trim sprite margins so the art fills the
-      cell.** Measured: every sprite's opaque bbox spans only 19–36% of its 1024×1024 canvas
-      (median 26%), so the rendered picto is a speck inside the HUD/quiz cell. Fix in the
-      asset pipeline, NOT by regenerating art (art is done, human track): (a) add
-      `scripts/trim-sprites.mjs` — deterministic + idempotent: alpha-threshold ~40 → bbox →
-      crop, re-pad to a square canvas with a uniform margin of ~4% of the edge, preserve
-      aspect (pad, never stretch), overwrite `art/concepts/<id>.png`; (b) run it over all 80
-      sprites and commit the trimmed files; (c) extend `scripts/validate-assets.mjs` to FAIL
-      when a sprite's bbox spans <85% of the canvas edge (regression guard); (d) verify the
-      HUD/quiz/rules-overlay CSS lets the `<img>` fill its cell (`object-fit: contain`,
-      width/height 100%). Visual sanity: bunny spritesheet is untouched (it's a frame sheet —
-      exclude it from trimming).
-
 - [ ] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
       opaque luminance 56/255 — on the near-black cell background it reads as a black blob
       (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
@@ -77,6 +64,33 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-017 **Concept pictures are far too small — trim sprite margins so the art fills the
+      cell.** Measured: every sprite's opaque bbox spans only 19–36% of its 1024×1024 canvas
+      (median 26%), so the rendered picto is a speck inside the HUD/quiz cell. Fix in the
+      asset pipeline, NOT by regenerating art (art is done, human track): (a) add
+      `scripts/trim-sprites.mjs` — deterministic + idempotent: alpha-threshold ~40 → bbox →
+      crop, re-pad to a square canvas with a uniform margin of ~4% of the edge, preserve
+      aspect (pad, never stretch), overwrite `art/concepts/<id>.png`; (b) run it over all 80
+      sprites and commit the trimmed files; (c) extend `scripts/validate-assets.mjs` to FAIL
+      when a sprite's bbox spans <85% of the canvas edge (regression guard); (d) verify the
+      HUD/quiz/rules-overlay CSS lets the `<img>` fill its cell (`object-fit: contain`,
+      width/height 100%). Visual sanity: bunny spritesheet is untouched (it's a frame sheet —
+      exclude it from trimming).
+      *(Done: new zero-dep `scripts/lib/png.mjs` (RGBA8 PNG decode/encode + alpha-bbox,
+      Node zlib only) shared by `trim-sprites.mjs` and `validate-assets.mjs`.
+      trim-sprites crops to the alpha≥40 bbox and nearest-neighbour-UPSCALES (aspect
+      preserved, short side padded) so the art spans 92% of the ORIGINAL 1024×1024
+      canvas — keeps the manifest "size" contract, [PROVISIONAL] in docs/decisions.md;
+      idempotent via an 86–95% skip band whose floor sits above the gate, re-runs are
+      byte-stable no-ops (--check mode included). All 80 sprites trimmed
+      19–36% → 92.0% and committed; bunny sheet excluded by dir scope + /spritesheet/i
+      guard. validate-assets now FAILs any art/concepts PNG with bbox span <85%
+      (decode-once cache, path-scoped so frame sheets are never measured). `.picto img`
+      92% → 100% (the margin now lives in the asset; quiz + rules rows share the rule).
+      Visual check: hat/giraffe render full-cell, aspect intact. 245/245 unit + build +
+      3 e2e suites + validate green; review PASS cycle 1, three hardening notes
+      (png.mjs round-trip test, 0/2+tRNS opacity throw, clamp scale ≥1) deferred to
+      docs/backlog.md.)*
 - [x] T-016 **Top-bar icons, Rules explainer, and Help-as-hangman** (per revised `spec/05`):
       (a) replace the text MENU/Hjælp buttons with **icon buttons** like the math game — Help is a
       **lightbulb** icon, plus a **Rules** icon; all with per-locale aria-labels; (b) add a
