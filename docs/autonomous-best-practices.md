@@ -50,8 +50,9 @@ in the model's context, so each iteration can start fresh `[5][6]`.
 - Gate on the real suite (tests + typecheck + lint/build) **before** any review.
 - Then run an **independent adversarial review in a fresh context** — a reviewer that
   sees only the diff and the criteria, not the reasoning that produced the change,
-  catches what the author can't `[1]`. This template uses **Codex, read-only,
-  directly on the codebase** (no PR needed) with a forced `VERDICT: PASS/FAIL` line.
+  catches what the author can't `[1]`. This template uses **a read-only headless
+  reviewer directly on the codebase** (Claude Code by default, Codex via `REVIEW_CMD`;
+  no PR needed) with a forced `VERDICT: PASS/FAIL` line.
   See `codex-review-setup.md` and `ship-deploy-workflow.md`.
 - Give the loop room to converge: **up to ~5 fix+re-review cycles** per task (one is too
   few — re-reviews routinely surface *new, distinct* findings). Classify findings:
@@ -166,7 +167,7 @@ Hard-won on this template's first full build (the `war-cards` game):
 - [ ] `CLAUDE.md` is tight and states the invariants + "stop and ask" triggers.
 - [ ] `tasks.md` has small, verifiable, imperative tasks.
 - [ ] `bash scripts/smoke-perms.sh` passes (hooks fail-closed).
-- [ ] Codex reviewer configured (`CODEX_REVIEW_CMD`) — `codex-review-setup.md`.
+- [ ] Reviewer available (`claude` on PATH by default; `REVIEW_CMD` to override) — `codex-review-setup.md`.
 - [ ] Local git initialised (rollback via `git revert`); no remote.
 - [ ] `docs/decisions.md` + `docs/backlog.md` exist (decide-and-log + defer channels) so the loop doesn't over-escalate.
 - [ ] Escalation bar set high in the loop prompt (consequential **and** irreversible, or blocks other tasks).

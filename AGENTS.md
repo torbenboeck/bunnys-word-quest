@@ -1,8 +1,8 @@
-# AGENTS.md — for the Codex reviewer
+# AGENTS.md — for the adversarial reviewer
 
-Codex: you are invoked **read-only** as an **adversarial reviewer** of changes to this
-repository (working-tree / local diff — there are no pull requests here). You review;
-you never edit.
+Reviewer (Claude Code headless by default; Codex if `REVIEW_CMD` points there): you are
+invoked **read-only** as an **adversarial reviewer** of changes to this repository
+(working-tree / local diff — there are no pull requests here). You review; you never edit.
 
 ## Your job
 Assess the change under review for **merge-readiness on the local `main` line**. Verify:

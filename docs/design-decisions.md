@@ -10,17 +10,19 @@ locally, `/deploy` writes a runnable folder. No remote, no PRs, no CI.
 **Why:** the project owner wants to start without GitHub and let the agent work
 freely but safely in one directory. Local git still gives the two things that matter
 — a **diff for the reviewer** and **per-task commits for rollback** (`git revert`).
-**Cost:** no cloud CI as a second gate; mitigated by the local suite + Codex gate.
+**Cost:** no cloud CI as a second gate; mitigated by the local suite + review gate.
 
-## D-002 — Codex adversarial review on the codebase, not on PRs
+## D-002 — Adversarial review on the codebase, not on PRs
 **Chosen:** `scripts/codex-review.sh` captures the working-tree/local diff, sends it to
-a read-only Codex reviewer, and enforces a deterministic `VERDICT: PASS/FAIL`. `/ship`
-gates the local commit on PASS.
+a read-only fresh-context reviewer, and enforces a deterministic `VERDICT: PASS/FAIL`.
+`/ship` gates the local commit on PASS.
 **Why:** the valuable part of PR review is an **independent reviewer in a fresh
 context**; you get that from the local diff without a remote. Keeps the no-GitHub
 constraint while preserving adversarial backpressure.
-**Cost:** you must wire `CODEX_REVIEW_CMD` to your Codex tool (see
-`codex-review-setup.md`).
+**Cost:** needs a reviewer CLI. *(Amended 2026-06-11: default reviewer switched from
+OpenAI Codex to Claude Code headless after Codex ran out of credits; override via
+`REVIEW_CMD`, legacy `CODEX_REVIEW_CMD` ignored — see `codex-review-setup.md` and
+docs/decisions.md.)*
 
 ## D-003 — Self-contained, fail-closed hooks (not a global ~/.claude harness)
 **Chosen:** ship `.claude/hooks/{_lib,pre_tool_bash,pre_tool_write}.sh` inside the repo

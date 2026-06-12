@@ -1,16 +1,19 @@
-# Codex adversarial review — on the codebase, no PR
+# Adversarial review — on the codebase, no PR
 
-This template runs **Codex as an adversarial reviewer directly against the
+This template runs **an independent adversarial reviewer directly against the
 codebase** (working tree / local diff), not against a GitHub pull request. The
 review is the gate in `/ship`: a deterministic `VERDICT: PASS` is required before
-any local commit.
+any local commit. The default reviewer is **Claude Code headless** (`claude -p`);
+OpenAI Codex remains supported as an opt-in override.
 
 ## Why review the codebase instead of a PR
 
 - No GitHub in this template (by design — local-only to start).
 - The valuable property of PR review is an **independent reviewer in a fresh
-  context** that sees only the change and the criteria. You get that from Codex
-  reading the local diff just as well as from a PR — without the remote.
+  context** that sees only the change and the criteria. You get that from a fresh
+  headless reviewer reading the local diff just as well as from a PR — without the
+  remote. (A fresh `claude -p` process shares no conversation state with the worker
+  session, so the independence property holds even when both are Claude.)
 
 ## The contract `/ship` relies on
 
@@ -31,34 +34,43 @@ VERDICT: FAIL
 Missing or ambiguous verdict ⇒ treated as **FAIL**. The reviewer runs **read-only**
 — it reviews, it never edits.
 
-## Wiring your Codex tool
+## Wiring the reviewer
 
 `scripts/codex-review.sh` is a thin wrapper. It builds the prompt + captures the
-diff, then pipes both on stdin to whatever you put in `CODEX_REVIEW_CMD`, and parses
-the final `VERDICT:` line. Set it to however you invoke Codex, e.g.:
+diff, then pipes both on stdin to the reviewer command, and parses the final
+`VERDICT:` line.
+
+**Default (no setup needed): Claude Code headless.** With nothing configured the
+script runs:
+
+```bash
+claude -p --disallowedTools "Write,Edit,NotebookEdit,Bash,Task"
+```
+
+`claude -p` reads the prompt from stdin; `--disallowedTools` keeps the reviewer
+read-only (Read/Grep stay available for context). Prerequisite: `claude` on PATH and
+authenticated. Quick check (should print a VERDICT line):
+
+```bash
+echo "Reply with exactly one line: VERDICT: PASS" | claude -p --disallowedTools "Write,Edit,NotebookEdit,Bash,Task"
+```
+
+**Override: any reviewer honoring the VERDICT contract.** Set `REVIEW_CMD`. The
+legacy name `CODEX_REVIEW_CMD` is deliberately **ignored** — it lingers in shell
+profiles from the Codex era and would silently re-route the gate to a reviewer
+that may be dead (out of credits). Example, OpenAI Codex:
 
 ```bash
 # OpenAI Codex CLI — read the prompt from stdin (the trailing `-`).
 # `codex exec` is non-interactive and read-only by default; --sandbox is explicit.
-export CODEX_REVIEW_CMD='codex exec --sandbox read-only -'
-# If your codex version rejects --sandbox, the minimal form also works (read-only is default):
-#   export CODEX_REVIEW_CMD='codex exec -'
-# (Older docs showed --ask-for-approval never; some versions reject it on `exec`. Omit it.)
+export REVIEW_CMD='codex exec --sandbox read-only -'
+# If your codex version rejects --sandbox: export REVIEW_CMD='codex exec -'
 ```
-Quick check it works (should print a VERDICT line):
-```bash
-echo "Reply with exactly one line: VERDICT: PASS" | codex exec --sandbox read-only -
-```
-Prerequisite: `codex` installed and authenticated (`codex login`, or `OPENAI_API_KEY` set).
-Check your version's exact flags with `codex exec --help`.
+Prerequisite for Codex: installed and authenticated (`codex login`, or
+`OPENAI_API_KEY` set) with credits available.
 
 Then `/ship` step 4 just runs `bash scripts/codex-review.sh`. The review is saved to
 `docs/reviews/<timestamp>.md` for auditability.
-
-> If you instead have a global Claude Code slash command like
-> `/codex:adversarial-review`, you can use that directly with the same
-> deterministic-verdict instruction, pointed at the working tree. The wrapper exists
-> so the flow works even without that global command.
 
 ## What to tell the reviewer to focus on
 

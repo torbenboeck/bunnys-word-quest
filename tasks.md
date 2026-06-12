@@ -10,14 +10,60 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
-- [ ] T-012 Art: freeze bunny style; use `art/CONCEPT-IMAGE-PROMPT.md` to generate **one sprite
-      per catalog concept** (1:1 coverage), reconciling its palette with the frozen bunny style;
-      validate with `node scripts/validate-assets.mjs` (fails if any concept image is missing);
-      wire into the build.
+- [ ] T-012 Art: freeze bunny style; **one sprite per catalog concept** (1:1 coverage),
+      validate with `node scripts/validate-assets.mjs`; **wire the real sprites into the UI in
+      place of the emoji/pixel-map placeholders** (the `PICTO`/`PIXEL_PICTO` swap from T-007) and
+      swap the placeholder bunny for the shared spritesheet. NOTE: the concept sprites + shared
+      assets are produced **out-of-loop by Codex** (see `art/AGENT-INSTRUCTIONS.md`); if they are
+      already present, do NOT regenerate — the loop's job here is validation + wiring + tests.
+- [ ] T-013 Star rating: replace the 2-star scheme (shipped in T-007) with the **3-star** scheme
+      per `spec/01-mechanics.md` [DECISION-C] — ⭐ on completion, ⭐⭐ within a generous par,
+      ⭐⭐⭐ within a tight par (near `minMoves`). Two par tiers from **one tunable spot**
+      (generalize `parFor`); update the win overlay, any persisted best-star, and the tests.
+- [ ] T-014 **Full letter grid (core mechanic fix).** The board must be FILLED with letters on
+      every cell except the bunny's single empty start cell (+ any walls); the solution is one
+      gap-free adjacent walk with words back-to-back (no floor/travel cells). Per the revised
+      `spec/01-mechanics.md`: (a) generator fills all non-start, non-wall cells with letters
+      (path letters + decoys), start adjacent to w1[0], each w(i+1)[0] adjacent to wi's last cell;
+      (b) `applyStep`/`solveLevel` drop floor-travel — a step is legal only onto the next needed
+      letter (current word, or next word's first letter once current completes); (c) regenerate
+      the frozen oracle cases (`levels.json`) and reconcile `spec/03` + `spec/oracle/README.md`
+      wording; (d) UI renders a letter on every cell. Decoys must not create a trivial shortcut;
+      keep determinism + child-readable catalog words. Supersedes the sparse-board parts of
+      T-003/T-005/T-007.
+- [ ] T-015 **Polish parity with Bunny's Math Quest.** Bring the look/shell up to the math game's
+      standard: (a) a proper mode-hub MENU screen styled like the math game (not the current bare
+      hub); (b) use the Bluestar studio **logo** (`assets/bluestar-logo-on-dark*.png`) on a cold-load
+      splash + a discreet menu footer, as the math game does; (c) general UI/CSS polish of the play
+      screen (board tiles, HUD, picture frame, bunny) so it reads as a finished, cohesive game.
+      Reuse the math game's CSS patterns where sensible. Pure presentation — no engine/rules change.
+- [ ] T-016 **Top-bar icons, Rules explainer, and Help-as-hangman** (per revised `spec/05`):
+      (a) replace the text MENU/Hjælp buttons with **icon buttons** like the math game — Help is a
+      **lightbulb** icon, plus a **Rules** icon; all with per-locale aria-labels; (b) add a
+      **Rules explainer overlay** (illustrated, trilingual, first-run gated by
+      `bunnys-word-quest-tutorial-seen`, re-openable) mirroring the math game's rules legend;
+      (c) **rework the Help flow** so it launches a short series of **hangman rounds** (reuse the
+      T-009 quiz), NOT the mini-level walkthrough shipped in T-010. Returns to the interrupted
+      level unchanged; no campaign-progress change.
 
 ## Done
 
+- [x] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
+      *(Done: three e2e suites over the built `index.html` via `playwright-core` +
+      `tests/lib/e2e-node.mjs` re-exec shim (unit suite stays Node-16-clean; shim
+      re-execs e2e entrypoints on the newest local Node ≥18 — [PROVISIONAL] in
+      docs/decisions.md): `e2e-play.mjs` (campaign/random/per-locale win playthroughs
+      incl. keyboard diagonals), `e2e-features.mjs` (quiz, help, language switch,
+      reload-resume, corrupt-storage fail-soft), `e2e-mobile.mjs` (two phone viewports,
+      tap-to-move, 44px touch-target chrome, 32px tile floor, pan + auto-follow, no
+      page overflow); plus `engine-playthrough.mjs` oracle-replay sweep (360 levels).
+      Two real responsive bugs the suite caught, fixed: `--cell` moved `:root`→`.board`
+      (per-level `--n` never resolved, tiles frozen at 56px, [DECISION-F] shrink never
+      engaged) and `.board-viewport` max-width now subtracts main's full padding;
+      `.hud-badges` wraps + HUD touch-target floor. Includes the human-directed HARNESS
+      gate switch (review via Claude Code headless, `REVIEW_CMD` override) and the
+      revised spec/01+05 wording that T-013..T-016 reconcile. Review PASS on cycle 1;
+      playwright-browser-prereq note deferred to docs/backlog.md.)*
 - [x] T-010 Help flow: guided sequence of 5 words.
       *(Done: pure `genHelp(d, locale)` in the engine region — 5 single-word teaching
       boards (fixed 5×5, no walls/no decoys, oracle-verified), words = the 5 shortest

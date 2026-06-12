@@ -17,10 +17,6 @@
     --floor:#1d1d30; --floor-alt:#21213a; --wall:#0a0a12;
     --tile:#2e2e4d; --tile-edge:#46466e; --tile-lit:#3c5a3c; --tile-lit-edge:#6f9b6f;
     --n: 5; /* grid size; set per level on the board element */
-    /* [DECISION-F]: tiles shrink to fit the viewport but never below 32 CSS px; when a
-       board at 32px exceeds the viewport, .board-viewport pans instead (auto-follow in
-       placeBunny). */
-    --cell: clamp(32px, min(calc((100vw - 24px) / var(--n)), calc((100dvh - 260px) / var(--n))), 56px);
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
@@ -38,14 +34,16 @@
   p{ color:var(--muted); font-size:14px; }
 
   /* --- HUD --- */
-  .hud-badges{ display:flex; justify-content:center; gap:8px; margin-bottom:8px; }
+  /* mobile (T-011): four badges/buttons can exceed 320px at higher d — wrap, never overflow */
+  .hud-badges{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; margin-bottom:8px; }
   .badge{
     background:var(--panel); color:var(--muted); border:1px solid var(--tile-edge);
     border-radius:8px; padding:4px 10px; font-size:13px; letter-spacing:1px;
+    display:flex; align-items:center;
   }
   .hud-target{
     display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:12px;
-    min-height:64px;
+    min-height:64px; flex-wrap:wrap; /* mobile (T-011): wrap, never overflow the viewport */
   }
   .picto{
     width:64px; height:64px; background:var(--panel); border:2px solid var(--accent);
@@ -61,16 +59,31 @@
     font-size:22px; font-weight:bold; color:var(--text);
   }
   .slot.filled{ border-bottom-color:var(--accent); background:var(--tile-lit); }
+  /* iPhone-SE-class widths (T-011): the longest catalog words (7 letters) must sit
+     beside the 64px picto without horizontal overflow — shrink slots, keep them legible. */
+  @media (max-width:360px){
+    .slot{ width:26px; height:34px; font-size:18px; }
+    .strip{ gap:4px; }
+    .hud-target{ gap:10px; }
+  }
 
   /* --- board --- */
   /* Pan/scroll container ([DECISION-F]): overflow-safe centering via flex + margin:auto
      on the board — small boards center, oversized boards scroll from their true edge. */
   .board-viewport{
     display:flex; overflow:auto; -webkit-overflow-scrolling:touch;
-    max-width:calc(100vw - 12px); max-height:calc(100dvh - 230px);
+    /* 24px = main's horizontal padding, so the panning viewport never pushes the page
+       wider than the screen (T-011 mobile pass — caught by e2e-mobile overflow checks). */
+    max-width:calc(100vw - 24px); max-height:calc(100dvh - 230px);
     margin:0 auto;
   }
   .board{
+    /* [DECISION-F]: tiles shrink to fit the viewport but never below 32 CSS px; when a
+       board at 32px exceeds the viewport, .board-viewport pans instead (auto-follow in
+       placeBunny). Defined HERE, not on :root: var(--n) must resolve against the live
+       per-level value buildBoard sets on this element — at :root it would always see
+       the default 5, freezing tiles at 56px (T-011 mobile-pass fix). */
+    --cell: clamp(32px, min(calc((100vw - 24px) / var(--n)), calc((100dvh - 260px) / var(--n))), 56px);
     position:relative; margin:auto;
     display:grid;
     grid-template-rows:repeat(var(--n), var(--cell));
@@ -154,10 +167,12 @@
   .quiz-letters button.used{ opacity:0.35; cursor:default; }
 
   /* --- mode hub (T-008): behind the MENU button, mirroring the math game's hub --- */
+  /* min-height 44px (T-011 mobile pass): HUD buttons are real touch targets (spec/05
+     "large tap targets"); 32px letter CELLS are exempt per [DECISION-F]. */
   .menu-btn{
     background:var(--panel); color:var(--accent); border:1px solid var(--tile-edge);
     border-radius:8px; padding:4px 12px; font-size:13px; letter-spacing:1px;
-    cursor:pointer; font-family:inherit; font-weight:bold;
+    cursor:pointer; font-family:inherit; font-weight:bold; min-height:44px;
   }
   .hub-panel{ width:min(92vw, 340px); max-height:84dvh; overflow:auto; }
   .hub-title{ color:var(--accent); font-size:16px; letter-spacing:1px; margin:0 0 10px; }

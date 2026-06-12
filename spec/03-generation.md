@@ -1,5 +1,11 @@
 # 03 — Generation & the oracle (normative)
 
+> **Revised mechanic (2026-06):** the board is now a **full letter grid** — every cell carries a
+> letter except the single empty start cell and any walls, and the solution is one **gap-free**
+> adjacent walk where words run back-to-back (no floor/travel cells). See `spec/01-mechanics.md`.
+> Where this file still describes floor/travel cells below, `spec/01` wins; T-014 reconciles the
+> wording and the implementation.
+
 Mirrors the math game's **construct-and-verify** approach: build the level along a known
 route, then prove it with an independent solver. Deterministic per `(d, seed, locale)`.
 

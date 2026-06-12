@@ -3,7 +3,7 @@
 > Sibling/sequel to **Bunny's Math Quest**. Same proven shape: one self-contained,
 > built+obfuscated HTML file; deterministic, DOM-free engine verified by a BFS oracle;
 > trilingual (da-DK default, en-US, de-DE) with dict-sync; mobile-first; local-only +
-> Codex-gated Ralph loop. Keep this file tight — every Ralph iteration re-reads it.
+> review-gated Ralph loop. Keep this file tight — every Ralph iteration re-reads it.
 
 PROJECT: A calm pixel-art grid game. The player **is a bunny** that walks an 8-direction
 path across a letter grid to **spell target words shown as pictures** (a lamp, a kangaroo,
@@ -67,7 +67,8 @@ solver scaffolding) into a kit both inline at build time. See `spec/06-shared-ki
 ## Non-negotiable invariants (STOP and ASK if blocked)
 - **Local only.** No git remote, no `git push` (hook blocks it). Commit locally; revert to roll back.
 - **Stay in the repo.** No out-of-repo writes; no secrets; no pipe-to-shell, sudo, destructive rm/reset.
-- **Never commit red.** Tests + build green AND Codex `VERDICT: PASS` before any commit.
+- **Never commit red.** Tests + build green AND adversarial-review `VERDICT: PASS` before any
+  commit (`bash scripts/codex-review.sh` — Claude Code headless by default; `REVIEW_CMD` overrides).
 - **Determinism.** Campaign/preset levels are a pure function of difficulty `d` (+ locale). No wall-clock in generation.
 - **Targets readable by a child.** Words come from the curated concept catalog, bounded by board size; no obscure words.
 - **Up to 5 fix+re-review cycles** per task; decide trivia yourself (log to `docs/decisions.md`),

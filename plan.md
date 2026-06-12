@@ -3,7 +3,7 @@
 A calm pixel-art grid game: the bunny walks an 8-direction path across a letter grid to
 spell target words shown as pictures. Sequel to Bunny's Math Quest; **forked** from its
 proven architecture (single built HTML, DOM-free engine + BFS oracle, trilingual dict-sync,
-local-only Codex-gated Ralph loop).
+local-only review-gated Ralph loop).
 
 ## Goal (what "done" means for v1)
 A playable, mobile-first, trilingual (da/en/de) word game with procedurally generated,

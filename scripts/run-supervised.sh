@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run-supervised.sh — super-autonomous build for Bunny's Word Quest.
-# A worker Claude does one task per iteration (Codex-gated); a SUPERVISOR Claude triages any
+# A worker Claude does one task per iteration (review-gated); a SUPERVISOR Claude triages any
 # escalation and unblocks with minimal human involvement. Project invariants are read from
 # CLAUDE.md + spec/ (NOT hardcoded here) so this stays correct as the spec evolves.
 #
@@ -8,35 +8,35 @@
 # calls yourself (log to docs/decisions.md); defer non-critical dead-ends to docs/backlog.md
 # and keep going; escalate to the human ONLY when genuinely stuck AND consequential.
 #
-# Usage:   export CODEX_REVIEW_CMD='codex exec --sandbox read-only -'
-#          bash scripts/run-supervised.sh
+# Usage:   bash scripts/run-supervised.sh
+#          (reviewer defaults to Claude Code headless; override with REVIEW_CMD —
+#           see docs/codex-review-setup.md)
 # Watch:   bash scripts/watch-progress.sh   (second terminal)
 set -uo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-: "${CODEX_REVIEW_CMD:?Set CODEX_REVIEW_CMD first (see docs/codex-review-setup.md).}"
 command -v claude >/dev/null 2>&1 || { echo "ERROR: 'claude' CLI not on PATH."; exit 1; }
 
 MAX_SUPERVISOR_ROUNDS="${MAX_SUPERVISOR_ROUNDS:-12}"
 export MAX_ITERATIONS="${MAX_ITERATIONS:-150}"
 
-# --- worker prompt: one task per iteration, Codex-gated, low-interruption policy ---
-export LOOP_PROMPT='Read CLAUDE.md and spec/ (the spec is normative — if it disagrees with code, the spec wins; if a point is unclear or silent, follow CLAUDE.md'\''s provisional-decision-first policy: log a [PROVISIONAL] decision in docs/decisions.md and continue — see SPEC SILENCE below; note the spec is feature-complete with no [OPEN] items). Pick the first unchecked task in tasks.md. Implement it fully, honoring the non-negotiable invariants stated in CLAUDE.md and spec/ — in particular: determinism (Campaign/Preset levels are a pure function of (d, seed, locale); no wall-clock in generation); the BFS oracle (solveLevel) must agree EXACTLY with the runtime move()/spelling rules; one continuous chained route per level with no stranded letter cells; targets are child-readable single-token words from the curated catalog; trilingual da-DK/en-US/de-DE dict-sync stays structurally identical; mobile-first; local-only. Self-verify GREEN: tests + build (and lint/typecheck if present). Never proceed red. Then run the adversarial Codex review: bash scripts/codex-review.sh.
+# --- worker prompt: one task per iteration, review-gated, low-interruption policy ---
+export LOOP_PROMPT='Read CLAUDE.md and spec/ (the spec is normative — if it disagrees with code, the spec wins; if a point is unclear or silent, follow CLAUDE.md'\''s provisional-decision-first policy: log a [PROVISIONAL] decision in docs/decisions.md and continue — see SPEC SILENCE below; note the spec is feature-complete with no [OPEN] items). Pick the first unchecked task in tasks.md. Implement it fully, honoring the non-negotiable invariants stated in CLAUDE.md and spec/ — in particular: determinism (Campaign/Preset levels are a pure function of (d, seed, locale); no wall-clock in generation); the BFS oracle (solveLevel) must agree EXACTLY with the runtime move()/spelling rules; one continuous chained route per level with no stranded letter cells; targets are child-readable single-token words from the curated catalog; trilingual da-DK/en-US/de-DE dict-sync stays structurally identical; mobile-first; local-only. Self-verify GREEN: tests + build (and lint/typecheck if present). Never proceed red. Then run the adversarial review: bash scripts/codex-review.sh (independent fresh-context reviewer; Claude Code headless by default).
 
 REVIEW POLICY (minimize human interruptions):
 - You may run UP TO 5 fix+re-review cycles for this task. After each FAIL, fix what you can and re-review.
 - CLASSIFY every finding. CRITICAL = correctness, determinism, security, spec/rules fidelity (oracle vs runtime agreement, every level solvable as one chained route, no stranded letters), dict-sync breakage across the three locales, or invalid/contradictory accessibility markup. CRITICAL findings are ALWAYS blocking: fix them, never defer, never waive.
-- TRIVIAL / LOW-STAKES findings the spec under-determines (exact colour shade, copy wording, minor layout, naming): do NOT escalate. Pick the reasonable on-spec option yourself; if it is a judgment call you MAY ask Codex to choose and follow its pick. Record a one-line rationale in docs/decisions.md and proceed.
+- TRIVIAL / LOW-STAKES findings the spec under-determines (exact colour shade, copy wording, minor layout, naming): do NOT escalate. Pick the reasonable on-spec option yourself; if it is a judgment call you MAY ask the reviewer to choose and follow its pick. Record a one-line rationale in docs/decisions.md and proceed.
 - If after up to 5 cycles a finding still cannot reach PASS, judge whether it is DEFERRABLE: non-critical, does not break the playable game, reversible later without large blast-radius, and does not block other tasks. If deferrable: append it to docs/backlog.md (task id, finding, why deferred, suggested fix); and if everything CRITICAL is green, commit the task (note the deferred item in the commit message), move it to ## Done, and CONTINUE to the next task.
 - SPEC SILENCE OR CONTRADICTION (this is the common trap — do NOT halt by default): if the spec is silent or two passages appear to conflict but you can state a defensible, spec-consistent default (including a clear recommendation between options), TAKE IT. Record it in docs/decisions.md tagged [PROVISIONAL]/[REVISIT] (the choice, the rationale, the rejected alternative, how to reverse it) and CONTINUE. An upcoming freeze, or a later task baking the choice in, is NOT a reason to halt — make the call now and tag [REVISIT]; reversing a freshly-frozen artifact early is cheap.
 - ESCALATE to a human (append a "## NEEDS-HUMAN: <crisp either/or>" entry to docs/escalations.md and stop) ONLY if BOTH: you genuinely cannot choose responsibly (the options diverge in user-facing product direction or values — the user'\''s call, not a code detail) AND the choice is hard to reverse / high blast-radius or blocks all remaining tasks. When unsure between provisional-decide and ESCALATE, prefer provisional-decide and keep going.
 
-On PASS: make one local commit, apply the tasks.md idempotency rule, move the task to ## Done. Never weaken tests, hooks, .claude/settings, or the Codex review gate to make something pass. Local git only — never add a remote or push. When all tasks are done and the last non-empty line of verification.md is DONE, stop. State lives in files; do not rely on memory from previous turns.'
+On PASS: make one local commit, apply the tasks.md idempotency rule, move the task to ## Done. Never weaken tests, hooks, .claude/settings, or the review gate to make something pass. Local git only — never add a remote or push. When all tasks are done and the last non-empty line of verification.md is DONE, stop. State lives in files; do not rely on memory from previous turns.'
 
 # --- supervisor/arbiter prompt: resolve or defer; escalate only when stuck AND consequential ---
 RESOLVER_PROMPT='You are the SUPERVISOR/ARBITER for an autonomous build of Bunny'\''s Word Quest. The worker recorded a blocker in docs/escalations.md (the newest open entry has a "## " heading). Read it, the cited docs/reviews/ file(s), CLAUDE.md, the relevant spec/, and the git diff. Unblock the build with MINIMAL human involvement.
 
-RESOLVE-YOURSELF whenever possible: tooling artifacts, review false positives, clear correctness fixes, and trivial/aesthetic/ambiguous-but-reversible choices the spec under-determines (pick the reasonable on-spec option; you may rely on the Codex review as the gate). Apply the minimal change, record the decision + rationale in docs/decisions.md, and DELETE the resolved entry from docs/escalations.md so the build continues.
+RESOLVE-YOURSELF whenever possible: tooling artifacts, review false positives, clear correctness fixes, and trivial/aesthetic/ambiguous-but-reversible choices the spec under-determines (pick the reasonable on-spec option; you may rely on the adversarial review as the gate). Apply the minimal change, record the decision + rationale in docs/decisions.md, and DELETE the resolved entry from docs/escalations.md so the build continues.
 
 DEFER when a finding is non-critical, does not break the playable game, is reversible later without large blast-radius, and does not block other tasks: move it to docs/backlog.md (with context + suggested fix), record the call in docs/decisions.md, DELETE the escalations entry, and let the loop continue.
 

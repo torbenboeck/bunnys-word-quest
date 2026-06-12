@@ -1,0 +1,248 @@
+/* e2e-features (T-011, verification row 9): hangman picture quiz (standalone + campaign
+   interstitial) and the Help walkthrough, plus the surrounding shell — boot/branding,
+   language switch, mode persistence across a reload, and corrupt-storage fail-soft.
+   Drives the BUILT/obfuscated index.html (rebuild first: `npm run build`). */
+import { ensureModernNode } from './lib/e2e-node.mjs';
+ensureModernNode(); // re-execs on a Node >= 18 when the PATH node is older
+const { chromium } = await import('playwright-core');
+const { URL } = await import('./helpers.mjs');
+
+let problems = 0;
+const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; console.log('  ✗ FAIL: ' + m); } };
+
+const b = await chromium.launch({ headless: true });
+
+async function fresh(initScript) {
+  const ctx = await b.newContext();
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(String(e)));
+  p.on('console', (m) => { if (m.type() === 'error') errs.push('console.error: ' + m.text()); });
+  if (initScript) await p.addInitScript(initScript);
+  await p.goto(URL);
+  return { ctx, p, errs };
+}
+
+// Replay the in-page oracle route through the runtime move() until the level is won.
+const winLevel = (p) => p.evaluate(() => {
+  const route = window.BWQ.solved().route;
+  for (let i = 1; i < route.length; i++) {
+    const s = window.BWQ.state();
+    window.BWQ.move(route[i].r - s.r, route[i].c - s.c);
+  }
+  return { won: window.BWQ.state().won };
+});
+
+// Solve the open quiz by clicking the needed letter buttons (re-queried per tap —
+// renderQuiz rebuilds them). Returns the post-solve overlay state.
+const solveQuiz = (p) => p.evaluate(() => {
+  const q = window.BWQ.quiz();
+  const letters = [...q.data.word];
+  for (const pos of q.data.masked) {
+    const needed = letters[pos];
+    const btn = [...document.querySelectorAll('[data-quiz-letters] button')]
+      .find((el) => !el.disabled && el.textContent === needed);
+    if (!btn) return { stuck: needed };
+    btn.click();
+  }
+  return {
+    solvedText: document.querySelector('[data-quiz-text]').textContent,
+    nextShown: !document.querySelector('[data-quiz-next]').hidden
+  };
+});
+
+/* ---- 1. first boot: branding + campaign level 1, no stored state ---- */
+{
+  console.log('[1] first boot');
+  const { ctx, p, errs } = await fresh();
+  const st = await p.evaluate(() => ({
+    title: document.title,
+    h1: document.querySelector('[data-app-name]').textContent,
+    lang: document.documentElement.lang,
+    badge: document.querySelector('[data-level]').textContent,
+    mode: window.BWQ.progress().mode,
+    words: window.BWQ.level().words.length
+  }));
+  ok(st.title === 'Bunnys Sprogeventyr' && st.h1 === 'Bunnys Sprogeventyr',
+    `da-DK store name in title + header (got "${st.title}")`);
+  ok(st.lang === 'da', 'html lang follows the locale');
+  ok(st.mode === 'campaign' && st.badge === 'BANE 1', `boots into campaign level 1 (badge "${st.badge}")`);
+  ok(st.words >= 1, 'a level is on screen');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---- 2 + 3 + 4: quiz, help and language in one session ---- */
+{
+  const { ctx, p, errs } = await fresh();
+
+  console.log('[2] hangman quiz — standalone (hub tile)');
+  await p.evaluate(() => window.BWQ.openHub());
+  await p.click('[data-mode-quiz]');
+  let q = await p.evaluate(() => {
+    const data = window.BWQ.quiz().data;
+    return {
+      shown: !document.querySelector('[data-quiz]').hidden,
+      word: data.word, masked: data.masked.length, choices: data.choices.length,
+      ariaWord: document.querySelector('[data-quiz-picto]').getAttribute('aria-label'),
+      pictoText: document.querySelector('[data-quiz-picto]').textContent,
+      givenShown: [...document.querySelectorAll('[data-quiz-strip] .slot.given')]
+        .every((s) => s.textContent.length > 0)
+    };
+  });
+  ok(q.shown && q.masked >= 1, `quiz overlay open with ${q.masked} masked letter(s) of "${q.word}"`);
+  ok(q.ariaWord === q.word && q.pictoText !== q.word,
+    'picture carries the word as aria-label, never as visible text');
+  ok(q.givenShown, 'given (unmasked) slots show their letters');
+
+  // a distractor tap shakes and never fills a slot (forgiving, [DECISION-G])
+  const wrong = await p.evaluate(() => {
+    const data = window.BWQ.quiz().data;
+    const letters = [...data.word];
+    const neededNow = data.masked.map((pos) => letters[pos]);
+    const btns = [...document.querySelectorAll('[data-quiz-letters] button')];
+    const bad = btns.find((el) => !el.disabled && !neededNow.includes(el.textContent));
+    if (!bad) return { skipped: true };
+    bad.click();
+    return { shaken: bad.classList.contains('shake'), stillEnabled: !bad.disabled,
+             filled: document.querySelectorAll('[data-quiz-strip] .slot.filled').length };
+  });
+  ok(wrong.skipped || (wrong.shaken && wrong.stillEnabled && wrong.filled === 0),
+    'wrong letter tap shakes gently and fills nothing' + (wrong.skipped ? ' (no distractor — skipped)' : ''));
+
+  const solved = await solveQuiz(p);
+  ok(solved.solvedText === 'Flot klaret' && solved.nextShown,
+    'solving all masked letters shows the praise + NEXT');
+  await p.click('[data-quiz-next]');
+  const chained = await p.evaluate(() => ({
+    shown: !document.querySelector('[data-quiz]').hidden,
+    filled: document.querySelectorAll('[data-quiz-strip] .slot.filled').length
+  }));
+  ok(chained.shown && chained.filled === 0, 'standalone NEXT chains a fresh quiz');
+  const before = await p.evaluate(() => ({ moves: window.BWQ.state().moves, d: window.BWQ.progress().campaignCurrent }));
+  await p.click('[data-quiz-back]');
+  const after = await p.evaluate(() => ({
+    quizShown: !document.querySelector('[data-quiz]').hidden,
+    moves: window.BWQ.state().moves, d: window.BWQ.progress().campaignCurrent
+  }));
+  ok(!after.quizShown && after.moves === before.moves && after.d === before.d,
+    'BACK closes the quiz and the board underneath is untouched');
+
+  console.log('[3] hangman quiz — campaign interstitial (every 3rd level)');
+  await p.evaluate(() => window.BWQ.playCampaign(3));
+  await winLevel(p);
+  await p.click('[data-next]'); // d=3 cleared -> interstitial quiz before level 4
+  const inter = await p.evaluate(() => {
+    const live = window.BWQ.quiz().data;
+    const expect = window.BWQ.genQuiz(3, window.BWQ.quizSeed(3), window.BWQ.lang());
+    return { shown: !document.querySelector('[data-quiz]').hidden,
+             word: live && live.word, expected: expect.word };
+  });
+  ok(inter.shown, 'interstitial quiz opens after clearing level 3');
+  ok(inter.word === inter.expected,
+    `interstitial quiz is deterministic per (d, locale) (got "${inter.word}")`);
+  await p.click('[data-quiz-back]'); // skipping continues the campaign too (forgiving)
+  const cont = await p.evaluate(() => ({
+    d: window.BWQ.progress().campaignCurrent,
+    reached: window.BWQ.progress().campaignReached,
+    badge: document.querySelector('[data-level]').textContent
+  }));
+  ok(cont.d === 4 && cont.reached >= 4 && cont.badge === 'BANE 4',
+    `skipping the interstitial still advances to level 4 (badge "${cont.badge}")`);
+
+  console.log('[4] help walkthrough (5 guided words)');
+  await p.evaluate(() => window.BWQ.playCampaign(2));
+  const reachedBefore = await p.evaluate(() => window.BWQ.progress().campaignReached);
+  await p.click('[data-help]');
+  const h0 = await p.evaluate(() => ({
+    steps: window.BWQ.help().steps.length,
+    badge: document.querySelector('[data-level]').textContent,
+    guides: document.querySelectorAll('.cell.guide').length,
+    words: window.BWQ.level().words.length
+  }));
+  ok(h0.steps === 5, 'Help starts a 5-step walkthrough');
+  ok(h0.badge === 'Hjælp', `HUD badge flips to the help label (got "${h0.badge}")`);
+  ok(h0.guides > 0 && h0.words === 1, 'oracle route highlighted on a single-word teaching board');
+  for (let step = 0; step < 5; step++) {
+    await winLevel(p);
+    await p.click('[data-next]');
+  }
+  const h1 = await p.evaluate(() => ({
+    helpOver: window.BWQ.help().steps === null,
+    d: window.BWQ.progress().campaignCurrent,
+    reached: window.BWQ.progress().campaignReached,
+    badge: document.querySelector('[data-level]').textContent,
+    overlay: !document.querySelector('[data-overlay]').hidden
+  }));
+  ok(h1.helpOver && h1.d === 2 && h1.badge === 'BANE 2' && !h1.overlay,
+    'finishing help returns to the interrupted level 2');
+  ok(h1.reached === reachedBefore, 'help wins never unlock campaign progress');
+
+  console.log('[5] language switch');
+  await p.evaluate(() => window.BWQ.setLang('de-DE'));
+  const de = await p.evaluate(() => ({
+    title: document.title, lang: document.documentElement.lang,
+    menu: document.querySelector('[data-menu]').textContent,
+    stored: localStorage.getItem('bunnys-word-quest-lang')
+  }));
+  ok(de.title === 'Bunnys Wortabenteuer' && de.lang === 'de' && de.menu === 'MENÜ',
+    `de-DE relabels title/menu (got "${de.title}", "${de.menu}")`);
+  ok(de.stored === 'de-DE', 'language persisted');
+  await p.evaluate(() => window.BWQ.setLang('en-US'));
+  const en = await p.evaluate(() => document.title);
+  ok(en === "Bunny's Word Quest", `en-US store name (got "${en}")`);
+  await p.evaluate(() => window.BWQ.setLang('da-DK'));
+  ok(errs.length === 0, 'no page errors across quiz/help/language' + (errs.length ? ': ' + errs.join('; ') : ''));
+  await ctx.close();
+}
+
+/* ---- 6. persistence across a reload ---- */
+{
+  console.log('[6] reload resume');
+  const { ctx, p, errs } = await fresh();
+  await p.evaluate(() => window.BWQ.playPreset(5));
+  await p.reload();
+  const preset = await p.evaluate(() => ({
+    mode: window.BWQ.progress().mode, d: window.BWQ.progress().presetCurrent,
+    badge: document.querySelector('[data-level]').textContent
+  }));
+  ok(preset.mode === 'preset' && preset.d === 5 && preset.badge === 'BANE 5',
+    `reload resumes preset level 5 (badge "${preset.badge}")`);
+
+  await p.evaluate(() => window.BWQ.playRandom());
+  const drawn = await p.evaluate(() => ({
+    ref: window.BWQ.progress().randomRef, cells: window.BWQ.level().cells
+  }));
+  await p.reload();
+  const replayed = await p.evaluate(() => ({
+    ref: window.BWQ.progress().randomRef, cells: window.BWQ.level().cells
+  }));
+  ok(replayed.ref.d === drawn.ref.d && replayed.ref.seed === drawn.ref.seed &&
+     JSON.stringify(replayed.cells) === JSON.stringify(drawn.cells),
+    `reload replays the SAME random board (d=${drawn.ref.d} seed=${drawn.ref.seed})`);
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---- 7. corrupt storage fails soft ---- */
+{
+  console.log('[7] corrupt-storage fail-soft');
+  const { ctx, p, errs } = await fresh(() => {
+    localStorage.setItem('bunnys-word-quest-progress', '{not json');
+    localStorage.setItem('bunnys-word-quest-lang', 'xx-XX');
+  });
+  const st = await p.evaluate(() => ({
+    mode: window.BWQ.progress().mode, lang: window.BWQ.lang(),
+    badge: document.querySelector('[data-level]').textContent,
+    statusHidden: document.querySelector('[data-status]').hidden
+  }));
+  ok(st.mode === 'campaign' && st.badge === 'BANE 1', 'hostile progress value -> default campaign 1');
+  ok(st.lang === 'da-DK', 'unknown stored locale -> default da-DK');
+  ok(st.statusHidden, 'no boot-failure glyph');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+await b.close();
+console.log(`\nFEATURE PROBLEMS: ${problems}`);
+process.exit(problems > 0 ? 1 : 0);

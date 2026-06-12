@@ -12,9 +12,9 @@
   spec/, art/) — those are the project's own.
 
   After running this (super-autonomous, supervised — bash/WSL/Git Bash):
-    1) export CODEX_REVIEW_CMD='codex exec --sandbox read-only -'   # adjust to your Codex CLI
-    2) bash scripts/smoke-perms.sh          # confirm the safety hooks fail-closed
-    3) bash scripts/run-supervised.sh       # worker + Codex gate + supervisor triage
+    1) bash scripts/smoke-perms.sh          # confirm the safety hooks fail-closed
+    2) bash scripts/run-supervised.sh       # worker + review gate + supervisor triage
+       (reviewer defaults to Claude Code headless; export REVIEW_CMD to override)
 
 .EXAMPLE
   pwsh scripts/bootstrap-harness.ps1
@@ -115,9 +115,9 @@ test("harness smoke", () => { assert.ok(true); });
 
 Write-Host ""
 Write-Host "Done. Next (super-autonomous, supervised run — bash/WSL/Git Bash):" -ForegroundColor Green
-Write-Host "  1) export CODEX_REVIEW_CMD='codex exec --sandbox read-only -'   # your Codex CLI"
-Write-Host "  2) bash scripts/smoke-perms.sh            # confirm hooks fail-closed (run-supervised does this too)"
-Write-Host "  3) bash scripts/run-supervised.sh         # worker + Codex gate + supervisor triage"
+Write-Host "  1) bash scripts/smoke-perms.sh            # confirm hooks fail-closed (run-supervised does this too)"
+Write-Host "  2) bash scripts/run-supervised.sh         # worker + review gate + supervisor triage"
+Write-Host "     (reviewer defaults to Claude Code headless; export REVIEW_CMD to override)"
 Write-Host "     bash scripts/watch-progress.sh         # (second terminal) live dashboard"
 Write-Host ""
 Write-Host "  Tip: git init + first commit before running, so the loop has a rollback point."

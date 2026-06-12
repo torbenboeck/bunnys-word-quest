@@ -22,15 +22,15 @@ The manifest **`art/assets.json`** lists all 80 sprites (one per catalog id), ea
 output path, size (1024×1024), transparency, and a content prompt. The shared style in
 `art/style.md` is applied to every prompt automatically.
 
-Preferred (automated): set an OpenAI **platform** API key and run the generator —
-```
-OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest art/assets.json
-```
-It is idempotent (skips sprites that already exist; delete one to regenerate). Use
-`--dry-run` first to preview the plan without spending. If you have a different image
-backend, register it as a provider in `scripts/gen-image.mjs` (see `docs/asset-pipeline.md`)
-or generate each `art/concepts/<id>.png` directly, following `art/style.md` + the per-entry
-`prompt` in `art/assets.json` (1024×1024, transparent PNG, filename exactly `<id>.png`).
+**Preferred — generate the images YOURSELF with your own image generation** (the same way the
+mascot art was made), reading the look from `art/style.md` and each subject from the per-entry
+`prompt` in `art/assets.json`. Save each as `art/concepts/<id>.png` (1024×1024, transparent PNG,
+filename exactly `<id>.png`). **Do NOT use `scripts/gen-image.mjs` and do NOT require an
+`OPENAI_API_KEY`** — that path uses a weaker model (`gpt-image-1`) and produced flat, ugly
+sprites. The whole point is your higher-quality native pixel art.
+
+(`scripts/gen-image.mjs` remains only as a no-key-needed fallback for environments without
+native image generation; avoid it if you can render the art yourself.)
 
 Body-part concepts (nose, ear, arm, hand, foot): draw the single named part on its own.
 

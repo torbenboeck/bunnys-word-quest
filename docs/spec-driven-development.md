@@ -44,7 +44,7 @@ of exactly this layout. Read its `spec/` to see the pattern in practice.
                               ▼
         autonomous build (little/no human-in-the-loop)
         /ralph  → work the tasks.md queue, fresh context each iteration
-        /ship   → implement → self-verify → Codex review → local commit
+        /ship   → implement → self-verify → adversarial review → local commit
         /verify → run acceptance criteria; write DONE when all green
         /deploy → build a runnable deploy/<version>/ folder
 ```

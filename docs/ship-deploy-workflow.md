@@ -5,9 +5,9 @@ both **local-only**, no PRs, no remote.
 
 ## Quick reference
 
-| Command | Purpose | Commits? | Codex gate? | When |
+| Command | Purpose | Commits? | Review gate? | When |
 |---|---|---|---|---|
-| `/ship <task>` | implement → self-verify green → **Codex review on the codebase** → **local commit** | yes (local, on PASS) | yes | normal feature/bugfix work |
+| `/ship <task>` | implement → self-verify green → **adversarial review on the codebase** → **local commit** | yes (local, on PASS) | yes | normal feature/bugfix work |
 | `/deploy <bump>` | bump version → rebuild → versioned **runnable folder** under `deploy/<version>/` | optional local | no | cutting a release after features land |
 
 `/ship` is the autonomous reviewer-gated committer. `/deploy` is the mechanical
@@ -17,8 +17,8 @@ release-folder builder. Full mechanics live in `.claude/commands/ship.md` and
 ## How this differs from a GitHub flow
 
 - **No PRs.** The adversarial review runs against the **working tree / local diff**
-  (`scripts/codex-review.sh`), not a pull request. See `codex-review-setup.md` /
-  `codex-review-setup.md`.
+  (`scripts/codex-review.sh` — Claude Code headless by default, `REVIEW_CMD` to
+  override), not a pull request. See `codex-review-setup.md`.
 - **No remote.** PASS → a **local commit** on `main`. The safety hook blocks
   `git push` and adding a remote. Rollback is `git revert <sha>` or `git restore`.
 - **Deploy = a folder, not a release PR.** `/deploy` produces `deploy/<version>/`
@@ -27,10 +27,10 @@ release-folder builder. Full mechanics live in `.claude/commands/ship.md` and
 
 ## Hard rules (apply to both)
 
-1. **Suite must be green** before Codex review (`/ship`) or before building the
-   deploy artifact (`/deploy`). Never bypass.
+1. **Suite must be green** before the adversarial review (`/ship`) or before building
+   the deploy artifact (`/deploy`). Never bypass.
 2. **Local only** — never push, never add a remote, never rewrite history.
-3. **Codex is read-only** — it reviews, it never edits.
+3. **The reviewer is read-only** — it reviews, it never edits.
 4. **Up to 5 fix+re-review cycles** per task; decide trivial/aesthetic calls (log `docs/decisions.md`), defer non-critical dead-ends (`docs/backlog.md`) and continue, escalate only when stuck AND consequential.
 5. **Spec/design questions** raised during review → pause and ask; never decide unilaterally.
 6. **User-input contradictions** across turns → surface and ask which supersedes.
@@ -55,7 +55,7 @@ release-folder builder. Full mechanics live in `.claude/commands/ship.md` and
 
 Both are autonomous; they don't run together. `/ralph` batches a `tasks.md` queue
 (one task per fresh-context iteration) — best for many small tasks. `/ship` takes a
-single task through the full self-verify + Codex-review + commit cycle — best when you
+single task through the full self-verify + adversarial-review + commit cycle — best when you
 want adversarial review on that change. Run `/ralph` for the bulk, `/ship` for
 review-worthy integration points.
 

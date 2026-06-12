@@ -4,6 +4,41 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **HARNESS (human decision, 2026-06-11)** **Review gate switched from Codex to Claude
+  Code headless** — Codex workspace ran out of credits (see the resolved escalation of
+  2026-06-11); the user chose option B: point the gate at a different reviewer.
+  `scripts/codex-review.sh` now defaults to `claude -p --disallowedTools
+  "Write,Edit,NotebookEdit,Bash,Task"` (fresh-context, read-only, same deterministic
+  `VERDICT:` contract); override via `REVIEW_CMD`. The legacy `CODEX_REVIEW_CMD` is
+  deliberately ignored — it is still exported in the user's shell profile and would
+  silently re-route the gate to the dead Codex reviewer (verified: it resolved to
+  `codex exec`, which fails with "out of credits"). Probed end-to-end: the default
+  command reads the prompt from stdin and returns `VERDICT: PASS`. Reverse: set
+  `REVIEW_CMD='codex exec --sandbox read-only -'` once Codex has credits again.
+- **T-011 [PROVISIONAL]** **e2e Node re-exec shim** — playwright-core ≥1.60 requires
+  Node ≥18, but the machine's PATH `node` is 16 (nvm-windows keeps 18/20/22/25 side
+  by side, 16 active) and the unit suite deliberately stays Node-16-clean. Resolved:
+  the three e2e entrypoints call `ensureModernNode()` (`tests/lib/e2e-node.mjs`),
+  which re-execs the SAME script on the newest local Node ≥18 (`BWQ_NODE` override,
+  then the nvm version dirs) — verification.md's `node e2e-*.mjs` commands stay
+  green without switching the user's active nvm version. No-op on a modern PATH
+  node. Rejected: `nvm use` (mutates user-global state), pinning an absolute node
+  path in package.json (machine-specific). Reverse: delete the shim + its two-line
+  call sites once the system node is ≥18.
+- **T-011** **e2e scope split** — verification rows 8/9/10 name three scripts;
+  T-011 ships all of them (`e2e-play` win-playthroughs incl. keyboard diagonals +
+  locales, `e2e-features` quiz/help/lang/persistence, `e2e-mobile` two phone
+  viewports + touch), mirroring the math game's suite. Row 9's help-flow coverage
+  tests the SHIPPED T-010 walkthrough; T-016 reworks help into hangman rounds and
+  must update that section `[REVISIT]`.
+- **T-011** **Mobile-pass fixes the e2e caught** — (a) `--cell` moved from `:root`
+  to `.board`: at `:root` the `var(--n)` inside it resolved against the stylesheet
+  default 5, never the per-level value `buildBoard` sets on the board element, so
+  tiles were frozen at 56px and [DECISION-F]'s shrink-to-32px never engaged;
+  (b) `.board-viewport` max-width now subtracts main's full 24px padding (page
+  overflowed by ~6px with 12×12 boards); (c) `.hud-badges` wraps; HUD slot sizes
+  shrink under 360px; HUD buttons hold a 44px touch-target floor (letter CELLS stay
+  exempt at the 32px [DECISION-F] floor — they are board tiles, not chrome).
 - **T-010 [PROVISIONAL]** **Help walkthrough shape** — spec/05 binds only "5 words,
   picture → highlighted route → spell along it". Resolved: 5 SEPARATE single-word
   mini-boards (one per step), each a fixed 5×5 grid with NO walls and NO decoys —

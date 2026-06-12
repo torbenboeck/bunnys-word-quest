@@ -78,7 +78,7 @@ off — they never auto-flip to `DONE`.
 
 `/plan` turns the spec into `tasks.md` (build the core, then the oracle tests, then the
 Phaser scene, then wire assets). `/ralph` or `/ship` works the queue: each task implements,
-self-verifies green, gets a Codex `VERDICT: PASS`, and commits locally. `/verify` runs the
+self-verifies green, gets an adversarial-review `VERDICT: PASS`, and commits locally. `/verify` runs the
 table; when every executable check is green and you've signed off the manual rows, the last
 line of `verification.md` becomes `DONE` and the loop exits.
 
