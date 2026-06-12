@@ -72,6 +72,37 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
+/* ---- 1b. T-012 art wiring: the REAL sprites decode in the built page (the fake-dom
+        unit tests can only pin the markup — only a browser proves the files load) ---- */
+{
+  console.log('[1b] T-012 art wiring (concept sprite + bunny spritesheet)');
+  const { ctx, p, errs } = await fresh();
+  const art = await p.evaluate(() => {
+    const img = document.querySelector('[data-picto] img');
+    const word = window.BWQ.level().words[0];
+    return {
+      src: img && img.getAttribute('src'), concept: word.concept, word: word.word,
+      aria: document.querySelector('[data-picto]').getAttribute('aria-label')
+    };
+  });
+  ok(art.src === `art/concepts/${art.concept}.png`,
+    `HUD picture is the catalog sprite (got "${art.src}")`);
+  ok(art.aria === art.word, 'the word rides only as the aria-label');
+  const pictoDecoded = await p
+    .waitForFunction(() => {
+      const img = document.querySelector('[data-picto] img');
+      return img && img.naturalWidth > 0;
+    }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+  ok(pictoDecoded, 'concept sprite decoded (naturalWidth > 0 — the file really loads)');
+  // bunny: a 128px frame buffer means the spritesheet drew; 16px is the pixel-map fallback
+  const sheetLive = await p
+    .waitForFunction(() => document.querySelector('[data-bunny-canvas]').width === 128,
+      null, { timeout: 5000 }).then(() => true).catch(() => false);
+  ok(sheetLive, 'bunny renders from assets/bunny-spritesheet.png (sheet frame buffer live)');
+  ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
+  await ctx.close();
+}
+
 /* ---- 2 + 3 + 4: quiz, help and language in one session ---- */
 {
   const { ctx, p, errs } = await fresh();

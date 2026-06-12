@@ -5,16 +5,21 @@
 //   2. the UI never reimplements rules or mutates the level/grid;
 //   3. the region is deterministic except Random mode's single sanctioned seed draw
 //      (drawSeed, T-008) — no other Math.random, never a wall clock;
-//   4. the provisional PICTO map keys are real catalog ids (typo guard);
-//   5. every t('ui.*') key the source uses exists in all three locales.
+//   4. the PICTO fallback map keys are real catalog ids (typo guard);
+//   5. every t('ui.*') key the source uses exists in all three locales;
+//   6. T-012: the real sprites exist 1:1 with the catalog and the HUD/quiz picture is
+//      the sprite <img>, with the emoji/pixel-map as the sticky onerror fallback.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import { SRC_PATH, uiSource, extractPicto, extractDicts, extractEngine } from './helpers.mjs';
+import path from 'node:path';
+import { REPO, SRC_PATH, uiSource, extractPicto, extractDicts, extractEngine } from './helpers.mjs';
+import { bootPage } from './lib/fake-dom.mjs';
 
 const ui = uiSource();
 const { INLINE_DICTS } = extractDicts();
 const { CATALOG } = extractEngine();
+const pageScript = fs.readFileSync(SRC_PATH, 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 
 test('runtime move() delegates to the shared applyStep transition', () => {
   // The wrapper pattern: exactly the engine transition decides each step.
@@ -48,9 +53,10 @@ test('UI region: Random mode\'s seed draw is the ONLY nondeterminism (spec/03)',
   assert.doesNotMatch(ui, /new Date\(|Date\.now\(/, 'no wall clock in the presentation layer');
 });
 
-test('pictogram coverage is TOTAL and disjoint: PICTO ∪ PIXEL_PICTO === catalog ids', () => {
-  // The active picture must exist for EVERY concept and must never fall back to the
-  // word itself (that would hand the child the answer — spec/05 mandates a picture).
+test('fallback pictogram coverage is TOTAL and disjoint: PICTO ∪ PIXEL_PICTO === catalog ids', () => {
+  // Since T-012 the real picture is the catalog sprite; PICTO/PIXEL_PICTO are the
+  // onerror fallback — which must STILL exist for EVERY concept so the picture never
+  // falls back to the word itself (that would hand the child the answer — spec/05).
   const { PICTO, PIXEL_PICTO } = extractPicto();
   const ids = CATALOG.map(c => c.id);
   const emojiKeys = Object.keys(PICTO);
@@ -80,6 +86,47 @@ test('PIXEL_PICTO maps are well-formed 16x16 with only palette characters', () =
       }
     });
   }
+});
+
+test('T-012: every catalog concept ships its sprite — art/concepts/<id>.png, exactly 1:1', () => {
+  // validate-assets.mjs is the art gate (verification row 11); this pins the same 1:1
+  // contract inside `npm test` so a deleted/renamed sprite fails the prebuild too.
+  for (const c of CATALOG) {
+    assert.strictEqual(c.image, `art/concepts/${c.id}.png`,
+      `${c.id}: catalog image must be the canonical sprite path`);
+    assert.ok(fs.existsSync(path.join(REPO, ...c.image.split('/'))),
+      `${c.id}: sprite file ${c.image} is missing`);
+  }
+  const files = fs.readdirSync(path.join(REPO, 'art', 'concepts')).filter(f => f.endsWith('.png'));
+  assert.strictEqual(files.length, CATALOG.length,
+    'art/concepts/ holds exactly one sprite per catalog concept (no orphans)');
+});
+
+test('T-012: the HUD picture is the catalog sprite <img>; the word appears only as aria-label', () => {
+  const { window, root } = bootPage(pageScript);
+  const word = window.BWQ.level().words[0];
+  const picto = root.querySelector('[data-picto]');
+  const img = picto.querySelector('img');
+  assert.ok(img, 'the picture renders as an <img>');
+  assert.strictEqual(img.getAttribute('src'), `art/concepts/${word.concept}.png`,
+    'the img src is the active concept\'s catalog sprite');
+  assert.strictEqual(img.alt, '', 'img stays alt="" — the label lives once, on the role="img" box');
+  assert.strictEqual(picto.getAttribute('aria-label'), word.word, 'the word is the aria-label');
+  assert.notStrictEqual(picto.textContent, word.word, 'the visible picture is never the word');
+});
+
+test('T-012: a sprite that fails to load drops to the pictogram fallback, stickily', () => {
+  const { window, root } = bootPage(pageScript);
+  const { PICTO } = extractPicto();
+  const concept = window.BWQ.level().words[0].concept;
+  const picto = root.querySelector('[data-picto]');
+  picto.querySelector('img').onerror(); // simulate a missing art/ folder
+  const fellBack = picto.textContent === PICTO[concept] ||
+    (picto.textContent !== window.BWQ.level().words[0].word && picto.querySelector('canvas'));
+  assert.ok(fellBack, 'onerror renders the emoji/pixel-map fallback — never the word');
+  // a re-render (every HUD refresh) must keep the fallback, not churn a broken img back in
+  window.BWQ.playCampaign(1);
+  assert.strictEqual(picto.querySelector('img'), null, 'the failed src is remembered (no retry churn)');
 });
 
 test('every t(\'ui.*\') key used by the source exists in all three locales', () => {

@@ -10,12 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-012 Art: freeze bunny style; **one sprite per catalog concept** (1:1 coverage),
-      validate with `node scripts/validate-assets.mjs`; **wire the real sprites into the UI in
-      place of the emoji/pixel-map placeholders** (the `PICTO`/`PIXEL_PICTO` swap from T-007) and
-      swap the placeholder bunny for the shared spritesheet. NOTE: the concept sprites + shared
-      assets are produced **out-of-loop by Codex** (see `art/AGENT-INSTRUCTIONS.md`); if they are
-      already present, do NOT regenerate — the loop's job here is validation + wiring + tests.
 - [ ] T-013 Star rating: replace the 2-star scheme (shipped in T-007) with the **3-star** scheme
       per `spec/01-mechanics.md` [DECISION-C] — ⭐ on completion, ⭐⭐ within a generous par,
       ⭐⭐⭐ within a tight par (near `minMoves`). Two par tiers from **one tunable spot**
@@ -48,6 +42,25 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-012 Art: freeze bunny style; one sprite per catalog concept (1:1), validate +
+      wire into the UI in place of the emoji/pixel-map placeholders; spritesheet bunny.
+      *(Done: the 80 out-of-loop Codex sprites + shared assets were already present and
+      `validate-assets.mjs` reports 160 entries / 0 failures — per the task note, NOT
+      regenerated; this task was validation + wiring + tests. `renderPicto` now renders
+      the catalog sprite `<img src="art/concepts/<id>.png">` (paths straight from
+      `CATALOG.image`, churn-guarded per HUD refresh, word only as container
+      aria-label), with the T-007 emoji/pixel maps demoted to a sticky onerror fallback
+      (`ART_FAILED`) so the picture never becomes the word even without `art/`
+      ([PROVISIONAL] in docs/decisions.md: external relative asset paths, not base64
+      inlining — math-game pattern, spec/02 stores the paths). Bunny: `drawBunny` draws
+      the shared `assets/bunny-spritesheet.png` (byte-identical to the math game's
+      frozen 7-frame sheet) via the math game's MEASURED per-frame crop table
+      (iteration-9 split-in-two lesson), facing/hop/win poses, 128px frame buffer,
+      16x16 pixel map retained as no-sprite fallback (fake-dom path). New unit tests:
+      sprite 1:1 file coverage in `npm test`, sprite-img HUD wiring, sticky fallback;
+      new e2e section [1b] proves the real files decode in the built page
+      (naturalWidth > 0, sheet frame buffer live). All suites + build green; review
+      PASS on cycle 1.)*
 - [x] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
       *(Done: three e2e suites over the built `index.html` via `playwright-core` +
       `tests/lib/e2e-node.mjs` re-exec shim (unit suite stays Node-16-clean; shim

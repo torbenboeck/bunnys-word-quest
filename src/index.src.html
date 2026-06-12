@@ -51,6 +51,9 @@
     font-size:40px; line-height:1; overflow:hidden;
   }
   .picto canvas{ width:48px; height:48px; image-rendering:pixelated; }
+  /* T-012 concept sprites are 1024px HD pixel art — let the browser smooth the big
+     downscale to 64px (nearest-neighbour would shred the anti-aliased linework). */
+  .picto img{ width:92%; height:92%; object-fit:contain; }
   .strip{ display:flex; gap:5px; }
   .slot{
     width:30px; height:38px; border-radius:6px;
@@ -936,12 +939,13 @@ function genHelp(d, locale) {
    (T-010, spec/05 [DECISION-H]). */
 // @@UI_START@@
 
-/* Provisional pictograms (T-007): one emoji per concept id stands in for the pixel-art
-   sprite until T-012 freezes the bunny style and generates the real 1:1 images. A
-   concept with no unambiguous emoji (table, glass) gets a hand-drawn 16x16 pixel map
-   in PIXEL_PICTO instead — the picture must NEVER fall back to the word itself (that
-   would hand the child the answer; spec/05 mandates a picture). tests/ui.test.mjs
-   enforces TOTAL, disjoint coverage: PICTO ∪ PIXEL_PICTO === catalog ids, exactly. */
+/* Pictogram FALLBACKS (T-007, demoted in T-012): the real picture is the catalog's
+   pixel-art sprite (art/concepts/<id>.png, 1:1 coverage — validate-assets.mjs + tests).
+   These emoji / hand-drawn 16x16 pixel maps remain ONLY as the onerror fallback for a
+   copy of index.html separated from its art/ folder — the picture must NEVER fall back
+   to the word itself (that would hand the child the answer; spec/05 mandates a
+   picture). tests/ui.test.mjs still enforces TOTAL, disjoint fallback coverage:
+   PICTO ∪ PIXEL_PICTO === catalog ids, exactly. */
 // @@PICTO_START@@
 const PICTO = {
   hat: '🎩', bus: '🚌', arm: '💪', owl: '🦉', ball: '⚽', bed: '🛏️', boat: '⛵',
@@ -1007,8 +1011,8 @@ const PIXEL_PICTO = {
 };
 // @@PICTO_END@@
 
-/* Provisional 16x16 bunny pixel map (T-007), drawn to the sprite canvas. The frozen
-   bunny style (shared with Bunny's Math Quest) replaces it in T-012. */
+/* 16x16 bunny pixel map (T-007) — since T-012 only the FALLBACK while the shared
+   mascot spritesheet loads (or when assets/ is missing); see loadBunnySprite. */
 const BUNNY_PIXELS = [
   '...DD......DD...',
   '..DWPD....DWPD..',
@@ -1028,6 +1032,25 @@ const BUNNY_PIXELS = [
   '...DDD....DDD...'
 ];
 const BUNNY_PALETTE = { D: '#3a3148', W: '#f2ead8', P: '#e8a0b4', B: '#241f2e' };
+
+/* T-012: the frozen mascot — assets/bunny-spritesheet.png, byte-identical to Bunny's
+   Math Quest's 7-frame 1536x1024 sheet (spec/05: the bunny style is frozen THERE and
+   inherited here). The 7 frames are NOT evenly tiled (non-integer pitch, drifting
+   x-centers — the math game's iteration-9 "split in two" lesson), so each frame's
+   horizontal crop is a MEASURED opaque-extent box stored as fractions of sheet width;
+   SPRITE_BAND trims the shared empty vertical headroom. Auto-detecting the boxes via
+   getImageData is impossible under file:// (canvas taint), hence the static table. */
+const SPRITE_BAND = { sy: 0.30, sh: 0.42 };
+const SPRITE_FRAMES = [
+  { x: 51   / 1536, w: 158 / 1536 },  // 0 — side idle A (faces L; canvas-mirrored for R)
+  { x: 242  / 1536, w: 160 / 1536 },  // 1 — side idle B
+  { x: 428  / 1536, w: 153 / 1536 },  // 2 — front idle A (facing up/down/start)
+  { x: 624  / 1536, w: 160 / 1536 },  // 3 — front idle B
+  { x: 825  / 1536, w: 163 / 1536 },  // 4 — mid-hop (shown during the step hop)
+  { x: 1033 / 1536, w: 164 / 1536 },  // 5 — win A (eyes-closed cheer)
+  { x: 1235 / 1536, w: 223 / 1536 }   // 6 — win B (waving; unused without a tick loop)
+];
+const sprite = { img: null };         // stays null in node/fake-dom — pixel-map fallback
 
 let LANG = DEFAULT_LANG; // overridden from bunnys-word-quest-lang in boot (T-008)
 const t = (key) => INLINE_DICTS[LANG].ui[key];
@@ -1110,7 +1133,9 @@ const game = {
   d: 1, seed: 0,       // seed of the LIVE level (detSeed(d) or Random's drawn seed)
   level: null, grid: null, state: null, solved: null,
   cellEls: [],         // [r][c] -> board cell element
-  hubView: 'main'      // which hub panel is showing: 'main' | 'preset' | 'random'
+  hubView: 'main',     // which hub panel is showing: 'main' | 'preset' | 'random'
+  facing: 'F',         // sprite pose (T-012): 'L' | 'R' | 'F'(ront) — cosmetic only
+  hopping: false       // sprite mid-hop frame is showing (T-012) — cosmetic only
 };
 
 function buildBoard() {
@@ -1149,14 +1174,28 @@ function placeBunny(hop) {
     void el.offsetWidth; // restart the hop animation
     el.classList.add('hop');
   }
+  // T-012: show the mid-hop sheet frame for the CSS hop's duration (0.18s), then settle
+  // back to the idle/win pose. Only meaningful once the spritesheet is live.
+  if (hop && sprite.img) {
+    game.hopping = true;
+    drawBunny();
+    setTimeout(() => { game.hopping = false; drawBunny(); }, 180);
+  } else {
+    drawBunny();
+  }
 }
 
-// Active-picture renderer shared by the HUD and the quiz (T-009): emoji pictogram or
-// hand-drawn pixel map, with the word as the aria-label. The visible picture must
-// NEVER fall back to the word itself — that would hand the child the answer
-// (spec/05 mandates a picture); tests enforce total pictogram coverage, so the '❓'
-// branch is unreachable.
-function renderPicto(el, concept, word) {
+// Active-picture renderer shared by the HUD and the quiz (T-009/T-012): the catalog's
+// pixel-art sprite, with the word as the aria-label (the img itself stays alt='' so
+// the label is announced once, on the role="img" container). The visible picture must
+// NEVER fall back to the word itself — that would hand the child the answer (spec/05
+// mandates a picture) — so a sprite that fails to load (art/ folder missing) drops to
+// the emoji/pixel-map fallback, whose total coverage tests enforce; '❓' is unreachable.
+const ART = {};
+for (const c of CATALOG) ART[c.id] = c.image;
+const ART_FAILED = new Set(); // remember broken srcs: no per-render retry flicker
+
+function renderPictoFallback(el, concept) {
   const emoji = PICTO[concept];
   if (emoji) {
     el.textContent = emoji;
@@ -1168,6 +1207,29 @@ function renderPicto(el, concept, word) {
     el.appendChild(canvas);
   } else {
     el.textContent = '❓';
+  }
+}
+
+function renderPicto(el, concept, word) {
+  const src = ART[concept];
+  if (!src || ART_FAILED.has(src)) {
+    renderPictoFallback(el, concept);
+  } else {
+    // renderHud re-runs on every step — keep the existing <img> when the concept is
+    // unchanged instead of churning the node.
+    let img = el.querySelector('img');
+    if (!img || img.getAttribute('src') !== src) {
+      el.textContent = '';
+      img = document.createElement('img');
+      img.alt = '';
+      img.onerror = () => {
+        ART_FAILED.add(src);
+        // a late error for an img the next render already replaced must not clobber it
+        if (img.parentNode) { img.remove(); renderPictoFallback(el, concept); }
+      };
+      img.setAttribute('src', src);
+      el.appendChild(img);
+    }
   }
   el.setAttribute('aria-label', word);
 }
@@ -1243,6 +1305,9 @@ function move(dr, dc) {
     return;
   }
   game.state = res.state;
+  // Sprite pose only (T-012) — rules came from applyStep above; vertical steps keep
+  // the front pose like the math game.
+  if (dc !== 0) game.facing = dc < 0 ? 'L' : 'R'; else game.facing = 'F';
   placeBunny(true);
   if (res.event === 'reset') clearLit();
   if (res.event === 'letter') game.cellEls[res.state.r][res.state.c].classList.add('lit');
@@ -1274,6 +1339,8 @@ function presentLevel(level) {
   game.grid = new WordGrid(level);
   game.state = initialState(game.grid);
   game.solved = solveLevel(level);
+  game.facing = 'F';
+  game.hopping = false;
   $('[data-overlay]').hidden = true;
   buildBoard();
   renderHud();
@@ -1626,8 +1693,54 @@ function drawPixmap(canvas, rows, palette) {
   });
 }
 
+// Which sheet frame fits the current state: win cheer > mid-hop > facing idle.
+function bunnyFrame() {
+  if (game.state && game.state.won) return 5;
+  if (game.hopping) return 4;
+  return (game.facing === 'L' || game.facing === 'R') ? 0 : 2;
+}
+
 function drawBunny() {
-  drawPixmap($('[data-bunny-canvas]'), BUNNY_PIXELS, BUNNY_PALETTE);
+  const canvas = $('[data-bunny-canvas]');
+  if (!sprite.img) {
+    // fallback: the T-007 16x16 pixel map (sheet missing, or not loaded yet)
+    canvas.width = 16; canvas.height = 16;
+    drawPixmap(canvas, BUNNY_PIXELS, BUNNY_PALETTE);
+    return;
+  }
+  // T-012 spritesheet path. Fixed 128px backing store (cells cap at 56 CSS px, DPR<=2);
+  // CONTAIN-fit so nothing is clipped (the math game's A1 ear lesson), feet on the cell
+  // floor, smoothing off for crisp pixel art. Right-facing mirrors the left frame.
+  const B = 128;
+  canvas.width = B; canvas.height = B;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, B, B);
+  const f = SPRITE_FRAMES[bunnyFrame()];
+  const sx = Math.round(sprite.img.naturalWidth * f.x);
+  const sw = Math.round(sprite.img.naturalWidth * f.w);
+  const sy = Math.round(sprite.img.naturalHeight * SPRITE_BAND.sy);
+  const sh = Math.round(sprite.img.naturalHeight * SPRITE_BAND.sh);
+  const scale = Math.min(B / sw, B / sh);
+  const dw = sw * scale, dh = sh * scale;
+  const dx = (B - dw) / 2, dy = B - dh;
+  ctx.save();
+  if (game.facing === 'R') { ctx.translate(B, 0); ctx.scale(-1, 1); } // dx is centered, so it self-mirrors
+  ctx.drawImage(sprite.img, sx, sy, sw, sh, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+// Kick off the async sheet load; until (unless) it arrives the pixel map stands in.
+// document.createElement('img') instead of new Image() so the fake-dom harness can
+// evaluate the page script (the load simply never fires there).
+function loadBunnySprite() {
+  const img = document.createElement('img');
+  img.onload = () => {
+    if (!img.naturalWidth) return; // no dimensions -> keep the fallback
+    sprite.img = img;
+    drawBunny();
+  };
+  img.src = 'assets/bunny-spritesheet.png';
 }
 
 (function boot() {
@@ -1637,6 +1750,7 @@ function drawBunny() {
   localize();
   try {
     drawBunny();
+    loadBunnySprite();
     bindInput();
     // Resume the persisted mode at its remembered position — the hub sits BEHIND the
     // MENU button (spec/05), so boot goes straight back into play.

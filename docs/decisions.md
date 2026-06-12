@@ -4,6 +4,24 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-012 [PROVISIONAL]** **Assets ship as external relative paths, not inlined base64.**
+  The built `index.html` references `art/concepts/<id>.png` (the paths the catalog already
+  stores per spec/02) and `assets/bunny-spritesheet.png`, exactly like Bunny's Math Quest
+  does — the "one self-contained HTML" contract covers code (CSS/JS/dicts), while images
+  travel as sibling folders. Rejected: build-time base64 inlining — 6.9 MB of concept art
+  would balloon the page ~9 MB and break the math-game deploy pattern. Reverse: add an
+  inlining step to `build.mjs`; no source change needed (paths are central in `ART`).
+- **T-012 [PROVISIONAL]** **Emoji/pixel-map pictograms demoted to onerror fallback, not
+  deleted.** If a sprite fails to load (index.html separated from `art/`), `renderPicto`
+  drops to the T-007 placeholder so the picture still never becomes the word (spec/05).
+  Failed srcs are remembered (`ART_FAILED`) to avoid per-step retry churn. Rejected:
+  removing the maps (a missing image would otherwise leave an empty/broken picture box).
+- **T-012** Trivia: concept sprites render with browser smoothing (no
+  `image-rendering:pixelated` on `.picto img`) — the 1024px HD-pixel-art sprites shred
+  under nearest-neighbour at 64px. The bunny canvas keeps the math game's proven
+  pixelated + `imageSmoothingEnabled=false` combo, and the sheet frames reuse the math
+  game's MEASURED crop table (its iteration-9 "split in two" lesson) since the copied
+  spritesheet is byte-identical.
 - **HARNESS (human decision, 2026-06-11)** **Review gate switched from Codex to Claude
   Code headless** — Codex workspace ran out of credits (see the resolved escalation of
   2026-06-11); the user chose option B: point the gate at a different reviewer.
