@@ -13,19 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
 > row 13 stays ⏸ until these land and the human re-tests.
 
-- [ ] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
-      Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
-      open automatically after the splash screen on every app start — not just the first run —
-      UNLESS the player has ticked a "don't show again" checkbox inside the overlay. (a) Add
-      the checkbox to the rules overlay (trilingual label via `INLINE_DICTS` ⇄ all three
-      `dict-*.md`); unticked by default; its state persists. (b) Replace the
-      `bunnys-word-quest-tutorial-seen` written-on-dismissal gate with an explicit opt-out key
-      (e.g. `bunnys-word-quest-rules-optout`); extend `migrateLocalStorage()` to retire the
-      old key — existing players see the overlay again until they tick the box (intended:
-      the behavior changed). (c) The book icon still re-opens the overlay manually regardless
-      of opt-out. (d) Reconcile `spec/05` wording in the same change; update ui-rules tests
-      (auto-show on boot, suppression when opted out, manual reopen, migration).
-
 - [ ] T-021 **Splash: longer display + fix the board-flash-before-splash bug.** Two human
       play-test findings (2026-06-12): (a) BUG — on startup the game board is briefly visible
       BEFORE the splash screen appears (wrong initial layering/ordering: the splash must be
@@ -54,6 +41,33 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
+      Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
+      open automatically after the splash screen on every app start — not just the first run —
+      UNLESS the player has ticked a "don't show again" checkbox inside the overlay. (a) Add
+      the checkbox to the rules overlay (trilingual label via `INLINE_DICTS` ⇄ all three
+      `dict-*.md`); unticked by default; its state persists. (b) Replace the
+      `bunnys-word-quest-tutorial-seen` written-on-dismissal gate with an explicit opt-out key
+      (e.g. `bunnys-word-quest-rules-optout`); extend `migrateLocalStorage()` to retire the
+      old key — existing players see the overlay again until they tick the box (intended:
+      the behavior changed). (c) The book icon still re-opens the overlay manually regardless
+      of opt-out. (d) Reconcile `spec/05` wording in the same change; update ui-rules tests
+      (auto-show on boot, suppression when opted out, manual reopen, migration).
+      *(Done: `.rules-optout` checkbox row above SPIL (44px tap floor, accent tick);
+      label = new `ui.rulesOptOut` in INLINE_DICTS ⇄ all three dict-*.md. Tick persists
+      on the CHANGE event as `bunnys-word-quest-rules-optout` (no save-on-dismiss seam;
+      untick REMOVES the key; ticking doesn't auto-close — choices logged in
+      docs/decisions.md); closeRules writes nothing; boot gates `openRules()` on
+      `!rulesOptedOut()` so the visible order stays splash → rules → game.
+      migrateLocalStorage() unconditionally retires tutorial-seen (idempotent, no
+      version gating). spec/05 key list + Rules-explainer section revised in place with
+      the supersession trail. ui-rules gating tests rewritten (every-boot re-show via a
+      second bootPage over the same storage, persistence, suppression, mirror tick,
+      migration); fake-dom checkbox + rules-optout default seed; e2e ×3 seed the new
+      key; e2e-features [9] covers real reload re-show / tick / suppress / reopen /
+      untick and new [9b] the migration. 251/251 unit + build + 3 e2e + 360-sweep +
+      validate green; review PASS cycle 1, two non-blocking notes. Deployed as v0.2.0
+      per the continuous-deploy policy.)*
 - [x] T-022 **First deploy — cut the current build as a versioned `deploy/` folder (user
       call, 2026-06-12).** Follow `.claude/commands/deploy.md`: this is the FIRST cut, so
       ship the current `package.json` version verbatim (no bump) — or, if a task landed in
