@@ -41,3 +41,4 @@
 | ui.ruleStart | Kaninen starter på det tomme felt. |
 | ui.ruleWall | Mørke felter er mure — dem kan du ikke gå på. |
 | ui.ruleStars | Jo færre skridt, jo flere stjerner. |
+| ui.rulesOptOut | Vis ikke igen |

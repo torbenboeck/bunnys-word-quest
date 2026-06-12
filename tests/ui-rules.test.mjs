@@ -1,9 +1,12 @@
-// T-016: icon top bar + rules explainer (spec/05). Pins:
+// T-016 (icon top bar + rules explainer) revised by T-020 (auto-show every boot +
+// opt-out checkbox). Pins:
 //   1. the three top-bar buttons are icon buttons with per-locale aria-label/title
 //      (re-applied on language switch) and never get their svg wiped by localize();
-//   2. the rules overlay: illustrated trilingual rows, first-run gating via
-//      bunnys-word-quest-tutorial-seen (set on dismissal), re-openable any time,
-//      keyboard guarded while open, and never stacking on another open overlay.
+//   2. the rules overlay: illustrated trilingual rows, auto-shown on EVERY boot
+//      unless bunnys-word-quest-rules-optout is ticked (persisted on change, never
+//      on dismissal), legacy tutorial-seen retired by migrateLocalStorage(),
+//      re-openable any time, keyboard guarded while open, and never stacking on
+//      another open overlay.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -13,7 +16,8 @@ import { bootPage, fakeStorage } from './lib/fake-dom.mjs';
 const html = fs.readFileSync(SRC_PATH, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const { INLINE_DICTS } = extractDicts();
-const TUTORIAL_KEY = 'bunnys-word-quest-tutorial-seen';
+const OPTOUT_KEY = 'bunnys-word-quest-rules-optout';
+const LEGACY_TUTORIAL_KEY = 'bunnys-word-quest-tutorial-seen';
 
 test('top bar: icon buttons carry per-locale aria-label/title, re-localized on switch', () => {
   const { window, menuBtn, helpBtn, rulesBtn } = bootPage(script, fakeStorage());
@@ -48,27 +52,65 @@ test('icon buttons in the SOURCE markup hold an svg that localize() must not wip
   }
 });
 
-test('first run: the rules explainer opens at boot; dismissing it stores tutorial-seen', () => {
+test('every boot: the explainer auto-shows; dismissing writes NOTHING; next boot shows again', () => {
   const storage = fakeStorage();
   const { root, rules } = bootPage(script, storage, { firstRun: true });
-  assert.strictEqual(rules.hidden, false, 'rules overlay open on a fresh first boot');
-  assert.strictEqual(storage.getItem(TUTORIAL_KEY), null,
-    'the gate key is written on DISMISSAL, not on show');
+  assert.strictEqual(rules.hidden, false, 'rules overlay open on a cold boot');
   assert.strictEqual(root.querySelector('[data-rules-title]').textContent, 'Sådan spiller du',
     'da-DK title');
   root.querySelector('[data-rules-close]').fire('click');
   assert.strictEqual(rules.hidden, true, 'dismissed');
-  assert.strictEqual(storage.getItem(TUTORIAL_KEY), '1', 'tutorial-seen persisted');
+  assert.strictEqual(storage.getItem(OPTOUT_KEY), null,
+    'dismissal persists no opt-out (T-020: only the checkbox suppresses)');
+  // "reload": boot a second page over the SAME storage — the overlay must show again
+  const second = bootPage(script, storage, { firstRun: true });
+  assert.strictEqual(second.rules.hidden, false, 'auto-shows again on the next start');
 });
 
-test('second run: tutorial-seen suppresses the auto-show; the book icon reopens it', () => {
-  const storage = fakeStorage({ [TUTORIAL_KEY]: '1' });
+test('opt-out checkbox: localized label, persists on change, unticking re-enables', () => {
+  const storage = fakeStorage();
+  const { root, rules, window } = bootPage(script, storage, { firstRun: true });
+  const box = root.querySelector('[data-rules-optout]');
+  const label = root.querySelector('[data-rules-optout-label]');
+  assert.strictEqual(label.textContent, INLINE_DICTS['da-DK'].ui['ui.rulesOptOut'],
+    'da-DK checkbox label');
+  assert.strictEqual(box.checked, false, 'unticked by default');
+  box.checked = true;
+  box.fire('change');
+  assert.strictEqual(storage.getItem(OPTOUT_KEY), '1',
+    'tick persists IMMEDIATELY (no save-on-dismiss seam)');
+  // overlay stays open after ticking — the choice applies from the next start
+  assert.strictEqual(rules.hidden, false, 'ticking does not slam the overlay shut');
+  box.checked = false;
+  box.fire('change');
+  assert.strictEqual(storage.getItem(OPTOUT_KEY), null, 'unticking removes the key');
+  // de-DE re-render localizes the label too
+  root.querySelector('[data-rules-close]').fire('click');
+  window.BWQ.setLang('de-DE');
+  window.BWQ.openRules();
+  assert.strictEqual(label.textContent, INLINE_DICTS['de-DE'].ui['ui.rulesOptOut'],
+    'de-DE checkbox label after switching');
+});
+
+test('opted out: no auto-show at boot; the book icon still reopens it, tick mirrored', () => {
+  const storage = fakeStorage({ [OPTOUT_KEY]: '1' });
   const { root, rules, rulesBtn } = bootPage(script, storage, { firstRun: true });
-  assert.strictEqual(rules.hidden, true, 'no auto-show once seen');
+  assert.strictEqual(rules.hidden, true, 'no auto-show once opted out');
   rulesBtn.fire('click');
-  assert.strictEqual(rules.hidden, false, 're-openable any time from the icon');
+  assert.strictEqual(rules.hidden, false, 're-openable any time from the icon (c)');
+  assert.strictEqual(root.querySelector('[data-rules-optout]').checked, true,
+    'a re-opened overlay shows the persisted tick');
   assert.strictEqual(root.querySelector('[data-rules-close]').textContent, 'SPIL',
     'the dismiss button reuses the localized PLAY label');
+});
+
+test('migration: legacy tutorial-seen is retired and no longer suppresses the auto-show', () => {
+  const storage = fakeStorage({ [LEGACY_TUTORIAL_KEY]: '1' });
+  const { rules } = bootPage(script, storage, { firstRun: true });
+  assert.strictEqual(rules.hidden, false,
+    'an existing player (old written-on-dismissal gate) sees the overlay again — intended');
+  assert.strictEqual(storage.getItem(LEGACY_TUTORIAL_KEY), null,
+    'migrateLocalStorage removed the retired key');
 });
 
 test('rules content: 5 illustrated rows, icons decorative, picture never the word', () => {

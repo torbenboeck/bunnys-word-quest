@@ -41,3 +41,4 @@
 | ui.ruleStart | Der Hase startet auf dem leeren Feld. |
 | ui.ruleWall | Dunkle Felder sind Mauern — auf die kannst du nicht gehen. |
 | ui.ruleStars | Weniger Schritte, mehr Sterne. |
+| ui.rulesOptOut | Nicht mehr anzeigen |

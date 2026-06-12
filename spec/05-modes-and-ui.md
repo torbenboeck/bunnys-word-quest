@@ -28,7 +28,9 @@ the locale-neutral project id `bunnys-word-quest` (used for repo, build artifact
 Persistence: `bunnys-word-quest-progress` =
 `{ mode, campaignReached, campaignCurrent, presetCurrent, randomMin, randomRef:{d,seed,locale} }`,
 plus a `migrateLocalStorage()` chain if keys evolve. Other keys mirror the math game
-(`bunnys-word-quest-{name,lang,last,tutorial-seen,highscore,version}`).
+(`bunnys-word-quest-{name,lang,last,rules-optout,highscore,version}`). The T-016
+`tutorial-seen` key is retired by the migration chain (revised by T-020 — see Rules
+explainer below).
 
 ## Main play screen
 - **HUD:** the **active picture** (current target word as an image), word `i / N`, and a
@@ -52,8 +54,15 @@ Every icon has an accessible per-locale label (`aria-label`/`title`) and a large
 `[DECISION]` A **Rules** icon opens an illustrated, dismissible overlay explaining how to play —
 the picture→spell-the-word idea, walking the bunny across letters, the empty start cell, walls,
 and the star rating — mirroring the math game's rules legend. Trilingual (da/en/de),
-child-friendly. Shown automatically on first run (gated by `bunnys-word-quest-tutorial-seen`) and
-re-openable any time from the Rules icon.
+child-friendly.
+`[DECISION]` (revised, T-020 — human play-test call 2026-06-12; supersedes the T-016 first-run
+gating) The overlay opens automatically on **every app start**, after the splash screen,
+**unless** the player has ticked a "don't show again" checkbox inside the overlay
+(`ui.rulesOptOut`, trilingual). The tick persists immediately as
+`bunnys-word-quest-rules-optout`; unticking re-enables the auto-show; dismissing the overlay
+writes nothing. The Rules icon re-opens it any time regardless of the opt-out. The migration
+chain retires the old `tutorial-seen` key, so existing players see the overlay again until they
+opt out (intended).
 
 ## Hangman picture quiz
 Show a concept's **picture** and its word with some letters **masked**; the player fills the

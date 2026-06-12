@@ -22,11 +22,12 @@ async function fresh(initScript, { splash = false, firstRun = false } = {}) {
   // T-015: the Bluestar launch splash overlays everything on a cold load — skip it
   // by default so feature tests start on the board; section [8] opts in to cover it.
   if (!splash) await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
-  // T-016: pre-dismiss the first-run rules explainer (it owns the keyboard while
-  // open); section [9] opts in to cover the real first-boot path.
+  // T-020: the rules explainer auto-shows on EVERY boot (it owns the keyboard while
+  // open) — pre-opt-out so feature tests start on the board; section [9] opts in to
+  // cover the real cold-boot path.
   if (!firstRun) {
     await p.addInitScript(() => {
-      try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+      try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch (e) {}
     });
   }
   if (initScript) await p.addInitScript(initScript);
@@ -352,38 +353,75 @@ const solveQuiz = (p) => p.evaluate(() => {
 
 /* ---- 9. T-016 rules explainer: first-run gate + reopen from the book icon ---- */
 {
-  console.log('[9] T-016 rules explainer (first run + reopen)');
+  console.log('[9] T-020 rules explainer (every boot + opt-out + migration)');
   const { ctx, p, errs } = await fresh(null, { firstRun: true });
   const first = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
     rows: document.querySelectorAll('.rules-row').length,
     title: document.querySelector('[data-rules-title]').textContent,
-    seen: localStorage.getItem('bunnys-word-quest-tutorial-seen')
+    label: document.querySelector('[data-rules-optout-label]').textContent,
+    ticked: document.querySelector('[data-rules-optout]').checked
   }));
   ok(first.shown && first.rows === 5,
-    `first boot opens the illustrated rules explainer (${first.rows} rows)`);
+    `cold boot opens the illustrated rules explainer (${first.rows} rows)`);
   ok(await p.evaluate(() => {
     const img = document.querySelector('[data-rules-list] .picto img');
     return !!img && getComputedStyle(img).backgroundImage !== 'none';
   }), 'rules-explainer hat picto img carries the T-018 light backdrop');
   ok(first.title === 'Sådan spiller du', `da-DK how-to title (got "${first.title}")`);
-  ok(first.seen === null, 'tutorial-seen is written on dismissal, not on show');
+  ok(first.label === 'Vis ikke igen' && !first.ticked,
+    `da-DK opt-out label, unticked by default (got "${first.label}")`);
   await p.click('[data-rules-close]');
   const closed = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
-    seen: localStorage.getItem('bunnys-word-quest-tutorial-seen')
+    optout: localStorage.getItem('bunnys-word-quest-rules-optout')
   }));
-  ok(!closed.shown && closed.seen === '1', 'dismissing stores bunnys-word-quest-tutorial-seen');
+  ok(!closed.shown && closed.optout === null,
+    'dismissing writes NOTHING (only the checkbox suppresses)');
+  await p.reload();
+  ok(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden),
+    'a reload auto-shows the explainer AGAIN (every-boot behavior)');
+  // tick the opt-out: persists immediately, suppresses the next boot
+  await p.click('[data-rules-optout]');
+  const ticked = await p.evaluate(() => ({
+    optout: localStorage.getItem('bunnys-word-quest-rules-optout'),
+    shown: !document.querySelector('[data-rules-overlay]').hidden
+  }));
+  ok(ticked.optout === '1' && ticked.shown,
+    'ticking persists rules-optout immediately and leaves the overlay open');
+  await p.click('[data-rules-close]');
   await p.reload();
   ok(!(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden)),
-    'a reload no longer auto-shows the explainer');
+    'opted out: no auto-show on the next start');
   await p.click('[data-rules]');
   const reopened = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
+    ticked: document.querySelector('[data-rules-optout]').checked,
     aria: document.querySelector('[data-rules]').getAttribute('aria-label')
   }));
-  ok(reopened.shown, 'the book icon reopens the explainer any time');
+  ok(reopened.shown && reopened.ticked,
+    'the book icon reopens the explainer regardless, tick mirrored');
   ok(reopened.aria === 'Regler', `the book icon carries a localized aria-label (got "${reopened.aria}")`);
+  // unticking re-enables the auto-show
+  await p.click('[data-rules-optout]');
+  ok(await p.evaluate(() => localStorage.getItem('bunnys-word-quest-rules-optout')) === null,
+    'unticking removes the opt-out key');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---- 9b. T-020 migration: the legacy tutorial-seen gate is retired ---- */
+{
+  console.log('[9b] T-020 migration (legacy tutorial-seen retired)');
+  const { ctx, p, errs } = await fresh(() => {
+    try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+  }, { firstRun: true });
+  const m = await p.evaluate(() => ({
+    shown: !document.querySelector('[data-rules-overlay]').hidden,
+    legacy: localStorage.getItem('bunnys-word-quest-tutorial-seen')
+  }));
+  ok(m.shown, 'an existing player (old dismissal gate) sees the overlay again — intended');
+  ok(m.legacy === null, 'migrateLocalStorage removed the retired key');
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }

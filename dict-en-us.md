@@ -41,3 +41,4 @@
 | ui.ruleStart | The bunny starts on the empty cell. |
 | ui.ruleWall | Dark cells are walls — you cannot walk on those. |
 | ui.ruleStars | Fewer steps, more stars. |
+| ui.rulesOptOut | Don't show again |

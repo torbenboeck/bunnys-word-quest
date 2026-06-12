@@ -21,10 +21,10 @@ p.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console.erro
 // T-015: skip the Bluestar launch splash — its capture-phase keydown handler would
 // swallow the suite's real keyboard input. The splash itself is covered in e2e-features.
 await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
-// T-016: pre-dismiss the first-run rules explainer — it owns the keyboard while open.
+// T-020: opt out of the every-boot rules explainer — it owns the keyboard while open.
 // The explainer itself is covered in e2e-features [9].
 await p.addInitScript(() => {
-  try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+  try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch (e) {}
 });
 await p.goto(URL);
 

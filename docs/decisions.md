@@ -4,6 +4,14 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-020** **Opt-out persists on CHANGE (not on dismissal), and unticking REMOVES the
+  key.** The task fixes the key name and default but not the write timing: persisting on
+  the checkbox `change` event (rather than batching into close) means a crash/reload right
+  after ticking still honours the choice, and there is deliberately no save-on-dismiss
+  seam left (the old gate's design flaw). Unticking removes the key instead of writing
+  `'0'` — absence == default == auto-show, so a future inspection of localStorage reads
+  cleanly. Ticking does NOT auto-close the overlay (the child may still be reading).
+  Reverse: move the setRulesOptOut call into closeRules.
 - **T-018** **Landed WITHOUT a deploy cut; T-022 bootstraps the first one.** The new
   CLAUDE.md continuous-deploy policy ("deploy after EVERY landed task") and the queued
   T-022 ("FIRST cut") arrived mid-iteration together; T-022's own wording covers this

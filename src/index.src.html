@@ -289,6 +289,14 @@
   .rules-icon canvas{ width:80%; height:80%; image-rendering:pixelated; }
   .rules-stars{ font-size:20px; letter-spacing:2px; line-height:1; }
   .rules-text{ margin:0; font-size:13px; line-height:1.45; color:var(--text); }
+  /* T-020 opt-out: a quiet one-line checkbox row above the PLAY button. The label is
+     the tap target (whole row toggles), kept >=44px tall for the mobile floor. */
+  .rules-optout{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    min-height:44px; margin-top:6px; cursor:pointer;
+    font-size:13px; color:var(--muted); user-select:none; -webkit-user-select:none;
+  }
+  .rules-optout input{ width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
 
   /* --- T-015: Bluestar launch splash — cold load only, above everything (overlays are
          z-10). Click/key/timer dismiss; tests skip via window.BWQ_SKIP_SPLASH. --- */
@@ -405,13 +413,19 @@
       </div>
     </div>
   </div>
-  <!-- Rules explainer (T-016, spec/05): illustrated how-to-play rows, built per locale
-       in renderRules(). Shown automatically on first run (bunnys-word-quest-tutorial-seen,
-       set on dismiss) and re-openable from the book icon any time. Reference-only. -->
+  <!-- Rules explainer (T-016, revised T-020, spec/05): illustrated how-to-play rows,
+       built per locale in renderRules(). Opens automatically on EVERY app start (after
+       the splash) unless the child ticked the in-overlay "don't show again" checkbox
+       (bunnys-word-quest-rules-optout); the book icon re-opens it any time regardless.
+       Reference-only. -->
   <div class="overlay" data-rules-overlay hidden>
     <div class="panel rules-panel">
       <h2 class="hub-title" data-rules-title></h2>
       <div data-rules-list></div>
+      <label class="rules-optout">
+        <input type="checkbox" data-rules-optout>
+        <span data-rules-optout-label></span>
+      </label>
       <div class="overlay-actions">
         <button type="button" data-rules-close></button>
       </div>
@@ -445,7 +459,8 @@ const INLINE_DICTS = {
       'ui.ruleWalk': 'Gå hen på bogstaverne i rækkefølge — tryk på et felt ved siden af kaninen, eller brug piletasterne.',
       'ui.ruleStart': 'Kaninen starter på det tomme felt.',
       'ui.ruleWall': 'Mørke felter er mure — dem kan du ikke gå på.',
-      'ui.ruleStars': 'Jo færre skridt, jo flere stjerner.'
+      'ui.ruleStars': 'Jo færre skridt, jo flere stjerner.',
+      'ui.rulesOptOut': 'Vis ikke igen'
     }
   },
   'en-US': {
@@ -463,7 +478,8 @@ const INLINE_DICTS = {
       'ui.ruleWalk': 'Walk to the letters in order — tap a cell next to the bunny, or use the arrow keys.',
       'ui.ruleStart': 'The bunny starts on the empty cell.',
       'ui.ruleWall': 'Dark cells are walls — you cannot walk on those.',
-      'ui.ruleStars': 'Fewer steps, more stars.'
+      'ui.ruleStars': 'Fewer steps, more stars.',
+      'ui.rulesOptOut': "Don't show again"
     }
   },
   'de-DE': {
@@ -481,7 +497,8 @@ const INLINE_DICTS = {
       'ui.ruleWalk': 'Gehe der Reihe nach zu den Buchstaben — tippe auf ein Feld neben dem Hasen oder nutze die Pfeiltasten.',
       'ui.ruleStart': 'Der Hase startet auf dem leeren Feld.',
       'ui.ruleWall': 'Dunkle Felder sind Mauern — auf die kannst du nicht gehen.',
-      'ui.ruleStars': 'Weniger Schritte, mehr Sterne.'
+      'ui.ruleStars': 'Weniger Schritte, mehr Sterne.',
+      'ui.rulesOptOut': 'Nicht mehr anzeigen'
     }
   }
 };
@@ -1230,11 +1247,16 @@ const PRESET_MAX = 36;   // the Preset picker is a 1..36 grid (spec/05)
 const RANDOM_SPREAD = 5; // Random d lands in [min, min+4] ([PROVISIONAL], docs/decisions.md)
 
 // migrateLocalStorage (spec/05): a versioned chain that rewrites old keys when the
-// schema evolves. The v1 progress shape is the FIRST shipped schema, so the chain is
-// empty today — each future step reads the stored version, rewrites what changed and
+// schema evolves — each step reads the stored state, rewrites what changed and
 // re-stamps. The version stamp itself is the migration hook.
 function migrateLocalStorage() {
   try {
+    // T-020: retire the T-016 tutorial-seen gate (written on dismissal). The rules
+    // overlay now auto-shows on EVERY start, suppressed only by the explicit
+    // rules-optout checkbox — existing players see the overlay again until they tick
+    // it (intended: the behavior changed, not a bug). Idempotent: removing a missing
+    // key is a no-op, so no version gating is needed for this step.
+    localStorage.removeItem(STORE + 'tutorial-seen');
     localStorage.setItem(VERSION_KEY, window.BWQ_VERSION || 'dev');
   } catch (e) { /* storage unavailable */ }
 }
@@ -1652,19 +1674,25 @@ function startHelp() {
   openQuizRound(quiz.series[0], null);
 }
 
-/* ----- rules explainer (T-016, spec/05): the book icon opens an illustrated,
-   trilingual how-to-play overlay — picture→word, walking the letters, the empty
-   start cell, walls, the star rating. Shown automatically on the very first run
-   (gated by bunnys-word-quest-tutorial-seen, written when the child dismisses it)
-   and re-openable any time. Reference-only: it changes no game state. ----- */
-const TUTORIAL_KEY = STORE + 'tutorial-seen';
+/* ----- rules explainer (T-016, revised T-020, spec/05): the book icon opens an
+   illustrated, trilingual how-to-play overlay — picture→word, walking the letters,
+   the empty start cell, walls, the star rating. Opens automatically on EVERY app
+   start (after the splash) UNLESS the child ticked the in-overlay "don't show again"
+   checkbox; the tick persists immediately (bunnys-word-quest-rules-optout), and
+   unticking brings the auto-show back. Dismissal itself writes nothing — the T-016
+   written-on-dismissal tutorial-seen gate is retired by migrateLocalStorage().
+   Reference-only: it changes no game state. ----- */
+const RULES_OPTOUT_KEY = STORE + 'rules-optout';
 
-function tutorialSeen() {
-  try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch (e) { return false; }
+function rulesOptedOut() {
+  try { return localStorage.getItem(RULES_OPTOUT_KEY) === '1'; } catch (e) { return false; }
 }
 
-function markTutorialSeen() {
-  try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) {}
+function setRulesOptOut(on) {
+  try {
+    if (on) localStorage.setItem(RULES_OPTOUT_KEY, '1');
+    else localStorage.removeItem(RULES_OPTOUT_KEY);
+  } catch (e) { /* storage unavailable — the overlay just keeps showing */ }
 }
 
 // One illustrated row: a decorative icon column (mini board cells / picto / stars —
@@ -1714,6 +1742,10 @@ function renderRules() {
   stars.className = 'rules-stars';
   stars.textContent = '⭐⭐⭐';
   ruleRow(list, [stars], t('ui.ruleStars'));
+  // T-020 opt-out row: label per locale, tick mirrors the persisted state so a
+  // re-opened overlay shows the truth (and unticking there re-enables auto-show).
+  $('[data-rules-optout-label]').textContent = t('ui.rulesOptOut');
+  $('[data-rules-optout]').checked = rulesOptedOut();
   $('[data-rules-close]').textContent = t('ui.play');
 }
 
@@ -1726,7 +1758,7 @@ function openRules() {
 
 function closeRules() {
   $('[data-rules-overlay]').hidden = true;
-  markTutorialSeen(); // dismissal IS the "seen" signal — a crash before it re-shows
+  // T-020: dismissal writes NOTHING — only the explicit checkbox suppresses auto-show.
 }
 
 /* ----- the three modes (T-008, spec/05): each loader persists mode + position, so
@@ -1916,6 +1948,10 @@ function bindInput() {
   $('[data-help]').addEventListener('click', startHelp);
   $('[data-rules]').addEventListener('click', openRules);
   $('[data-rules-close]').addEventListener('click', closeRules);
+  // T-020: the opt-out tick persists the moment it changes (no save-on-dismiss seam —
+  // a crash or reload right after ticking still honours the child's choice).
+  const optOutBox = $('[data-rules-optout]');
+  optOutBox.addEventListener('change', () => setRulesOptOut(optOutBox.checked));
   $('[data-hub-back]').addEventListener('click', () => {
     if (game.hubView === 'main') closeHub(); else hubView('main');
   });
@@ -2074,9 +2110,10 @@ function showSplash() {
     } else {
       playCampaign(progress.campaignCurrent);
     }
-    // T-016 first run: the rules explainer opens over the fresh level (under the
-    // splash, which sits at z-60) until the child dismisses it once.
-    if (!tutorialSeen()) openRules();
+    // T-020: the rules explainer opens over the fresh level on EVERY start (under
+    // the splash, which sits at z-60 — so the visible order is splash → rules →
+    // game) unless the child ticked "don't show again" inside the overlay.
+    if (!rulesOptedOut()) openRules();
   } catch (e) {
     const status = $('[data-status]');
     status.hidden = false;

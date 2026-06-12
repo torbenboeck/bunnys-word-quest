@@ -40,10 +40,10 @@ for (const ph of phones) {
   // T-015: skip the launch splash — it overlays the page and would intercept the
   // suite's taps until its timer fires. The splash itself is covered in e2e-features.
   await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
-  // T-016: pre-dismiss the first-run rules explainer — it would cover the board and
+  // T-020: opt out of the every-boot rules explainer — it would cover the board and
   // swallow the suite's taps. The explainer itself is covered in e2e-features [9].
   await p.addInitScript(() => {
-    try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+    try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch (e) {}
   });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);

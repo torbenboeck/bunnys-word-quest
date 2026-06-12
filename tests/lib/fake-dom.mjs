@@ -93,12 +93,12 @@ export function fakeStorage(init = {}) {
 // Mirror the <body> structure of src/index.src.html and boot the page's full <script>
 // under the fake DOM. Returns { window, document, root, board, overlay, retryBtn,
 // nextBtn, hub, menuBtn, helpBtn, rulesBtn, rules, storage } with window.BWQ live.
-// The T-016 first-run rules explainer is pre-dismissed by default (tutorial-seen
-// seeded) so every existing flow test starts on a bare board; pass
-// { firstRun: true } to exercise the real first-boot path.
+// The rules explainer auto-shows on EVERY boot (T-020) — pre-suppressed by default
+// (rules-optout seeded) so every existing flow test starts on a bare board; pass
+// { firstRun: true } to exercise the real cold-storage boot path.
 export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = false } = {}) {
-  if (!firstRun && storage.getItem('bunnys-word-quest-tutorial-seen') === null) {
-    storage.setItem('bunnys-word-quest-tutorial-seen', '1');
+  if (!firstRun && storage.getItem('bunnys-word-quest-rules-optout') === null) {
+    storage.setItem('bunnys-word-quest-rules-optout', '1');
   }
   const root = el('main');
   const header = root.appendChild(el('header'));
@@ -161,11 +161,15 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   quiz.appendChild(el('p', { 'data-quiz-text': '' }));
   quiz.appendChild(el('button', { 'data-quiz-back': '' }));
   quiz.appendChild(el('button', { 'data-quiz-next': '' })).hidden = true;
-  // Rules explainer (T-016): title + row list built by renderRules + close button.
+  // Rules explainer (T-016, opt-out T-020): title + row list built by renderRules +
+  // the "don't show again" checkbox + close button.
   const rules = root.appendChild(el('div', { 'data-rules-overlay': '' }));
   rules.hidden = true;
   rules.appendChild(el('h2', { 'data-rules-title': '' }));
   rules.appendChild(el('div', { 'data-rules-list': '' }));
+  const optOut = rules.appendChild(el('input', { 'data-rules-optout': '' }));
+  optOut.checked = false;
+  rules.appendChild(el('span', { 'data-rules-optout-label': '' }));
   rules.appendChild(el('button', { 'data-rules-close': '' }));
 
   const document = {
