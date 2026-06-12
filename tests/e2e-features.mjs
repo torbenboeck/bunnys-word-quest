@@ -59,9 +59,14 @@ const solveQuiz = (p) => p.evaluate(() => {
     if (!btn) return { stuck: needed };
     btn.click();
   }
+  const wordEl = document.querySelector('[data-quiz-word]');
   return {
     solvedText: document.querySelector('[data-quiz-text]').textContent,
-    nextShown: !document.querySelector('[data-quiz-next]').hidden
+    nextShown: !document.querySelector('[data-quiz-next]').hidden,
+    // T-019 reveal beat: the complete word line + every tile lit/uncovered
+    wordLine: wordEl.hidden ? null : wordEl.textContent,
+    allRevealed: [...document.querySelectorAll('[data-quiz-strip] .slot')]
+      .every((s) => s.classList.contains('reveal') && s.textContent.length > 0)
   };
 });
 
@@ -166,6 +171,11 @@ const solveQuiz = (p) => p.evaluate(() => {
   const solved = await solveQuiz(p);
   ok(solved.solvedText === 'Flot klaret' && solved.nextShown,
     'solving all masked letters shows the praise + NEXT');
+  // T-019 reveal beat
+  ok(solved.allRevealed, 'on solve every tile is uncovered with the reveal style');
+  const solvedWord = await p.evaluate(() => window.BWQ.quiz().data.word);
+  ok(solved.wordLine === 'Ordet er ' + solvedWord,
+    `the complete word is spelled out before NEXT (got "${solved.wordLine}")`);
   await p.click('[data-quiz-next]');
   const chained = await p.evaluate(() => ({
     shown: !document.querySelector('[data-quiz]').hidden,
@@ -203,7 +213,7 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(cont.d === 4 && cont.reached >= 4 && cont.badge === 'BANE 4',
     `skipping the interstitial still advances to level 4 (badge "${cont.badge}")`);
 
-  console.log('[4] help series (lightbulb -> 5 hangman rounds, T-016)');
+  console.log('[4] help series (lightbulb -> 5 hangman rounds, T-016/T-019)');
   await p.evaluate(() => window.BWQ.playCampaign(2));
   const reachedBefore = await p.evaluate(() => window.BWQ.progress().campaignReached);
   const boardBefore = await p.evaluate(() => ({
@@ -212,7 +222,7 @@ const solveQuiz = (p) => p.evaluate(() => {
   await p.click('[data-help]');
   const h0 = await p.evaluate(() => {
     const q = window.BWQ.quiz();
-    const expect = window.BWQ.genHelp(2, window.BWQ.lang());
+    const expect = window.BWQ.genHelp(2, window.BWQ.lang(), 0); // session's first press
     return {
       shown: !document.querySelector('[data-quiz]').hidden,
       rounds: q.series && q.series.length,
@@ -222,10 +232,14 @@ const solveQuiz = (p) => p.evaluate(() => {
   });
   ok(h0.shown && h0.rounds === 5, 'the lightbulb opens a 5-round hangman series');
   ok(h0.title === 'Hjælp · 1 AF 5', `the title counts the series (got "${h0.title}")`);
-  ok(h0.matches, 'round 1 is genHelp(d, locale)[0] — deterministic, no runtime seed');
+  ok(h0.matches, 'round 1 is genHelp(d, locale, 0)[0] — deterministic, no runtime seed');
   for (let round = 0; round < 5; round++) {
     const solved = await solveQuiz(p);
     ok(solved.nextShown, `round ${round + 1} solved, NEXT shown`);
+    if (round === 0) {
+      ok(solved.allRevealed && solved.wordLine !== null,
+        'a help round gets the same reveal beat (tiles lit + word spelled out)');
+    }
     await p.click('[data-quiz-next]');
   }
   const h1 = await p.evaluate(() => ({
@@ -242,6 +256,21 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(h1.cells === boardBefore.cells && h1.moves === boardBefore.moves,
     'the level underneath is UNCHANGED (no regeneration, progress kept)');
   ok(h1.reached === reachedBefore, 'help rounds never unlock campaign progress');
+  // T-019: a SECOND press deals a fresh series (nonce 1) — same words, new masks/tiles
+  await p.click('[data-help]');
+  const h2 = await p.evaluate(() => {
+    const series = window.BWQ.quiz().series;
+    const lang = window.BWQ.lang();
+    return {
+      isNonce1: JSON.stringify(series) === JSON.stringify(window.BWQ.genHelp(2, lang, 1)),
+      differs: JSON.stringify(series) !== JSON.stringify(window.BWQ.genHelp(2, lang, 0)),
+      sameWords: JSON.stringify(series.map((r) => r.concept)) ===
+        JSON.stringify(window.BWQ.genHelp(2, lang, 0).map((r) => r.concept))
+    };
+  });
+  ok(h2.isNonce1 && h2.differs, 'pressing help again deals a FRESH series (nonce 1)');
+  ok(h2.sameWords, 'the word selection stays nonce-independent (gentleness rule)');
+  await p.click('[data-quiz-back]'); // leave the second series
 
   console.log('[5] language switch');
   await p.evaluate(() => window.BWQ.setLang('de-DE'));

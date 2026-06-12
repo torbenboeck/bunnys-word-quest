@@ -42,3 +42,4 @@
 | ui.ruleWall | Dark cells are walls — you cannot walk on those. |
 | ui.ruleStars | Fewer steps, more stars. |
 | ui.rulesOptOut | Don't show again |
+| ui.wordIs | The word is |

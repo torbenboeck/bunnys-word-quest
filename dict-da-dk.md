@@ -42,3 +42,4 @@
 | ui.ruleWall | Mørke felter er mure — dem kan du ikke gå på. |
 | ui.ruleStars | Jo færre skridt, jo flere stjerner. |
 | ui.rulesOptOut | Vis ikke igen |
+| ui.wordIs | Ordet er |

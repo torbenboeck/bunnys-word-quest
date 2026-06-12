@@ -205,6 +205,25 @@
   .quiz-letters button:hover{ border-color:var(--card-edge-hi); }
   .quiz-letters button:active{ transform:scale(.96); }
   .quiz-letters button.used{ opacity:0.35; cursor:default; }
+  /* T-019 success beat: on solve every tile lights up as one revealed word and the
+     complete word pops in big under the picture — the play-test found the strip alone
+     too quiet ("the full solved word is never shown"). */
+  .slot.reveal{
+    border-bottom-color:var(--accent);
+    background:linear-gradient(180deg,#42664a,#35513b);
+    color:var(--text); animation:slotReveal .4s ease;
+  }
+  .quiz-word{ margin:0 0 10px; font-size:14px; color:var(--muted); }
+  .quiz-word[hidden]{ display:none; }
+  .quiz-word span{
+    display:inline-block; font-size:24px; font-weight:800; letter-spacing:3px;
+    color:var(--accent); animation:wordPop .45s ease;
+  }
+  @keyframes slotReveal{ 0%{ transform:scale(.85); } 55%{ transform:scale(1.1); } 100%{ transform:scale(1); } }
+  @keyframes wordPop{ 0%{ transform:scale(.5); opacity:0; } 65%{ transform:scale(1.12); opacity:1; } 100%{ transform:scale(1); } }
+  @media (prefers-reduced-motion: reduce){
+    .slot.reveal, .quiz-word span{ animation:none; }
+  }
 
   /* --- mode hub (T-008, restyled T-015): behind the MENU button, the math game's
          card-menu look — warm dimensional mode cards, soft top-light + drop shadow. --- */
@@ -411,6 +430,8 @@
       <h2 class="hub-title" data-quiz-title></h2>
       <div class="picto" data-quiz-picto role="img"></div>
       <div class="strip quiz-strip" data-quiz-strip></div>
+      <!-- T-019 success beat: the complete solved word, shown big once the round is done -->
+      <p class="quiz-word" data-quiz-word hidden></p>
       <div class="quiz-letters" data-quiz-letters></div>
       <p class="overlay-text" data-quiz-text></p>
       <div class="overlay-actions">
@@ -466,7 +487,8 @@ const INLINE_DICTS = {
       'ui.ruleStart': 'Kaninen starter på det tomme felt.',
       'ui.ruleWall': 'Mørke felter er mure — dem kan du ikke gå på.',
       'ui.ruleStars': 'Jo færre skridt, jo flere stjerner.',
-      'ui.rulesOptOut': 'Vis ikke igen'
+      'ui.rulesOptOut': 'Vis ikke igen',
+      'ui.wordIs': 'Ordet er'
     }
   },
   'en-US': {
@@ -485,7 +507,8 @@ const INLINE_DICTS = {
       'ui.ruleStart': 'The bunny starts on the empty cell.',
       'ui.ruleWall': 'Dark cells are walls — you cannot walk on those.',
       'ui.ruleStars': 'Fewer steps, more stars.',
-      'ui.rulesOptOut': "Don't show again"
+      'ui.rulesOptOut': "Don't show again",
+      'ui.wordIs': 'The word is'
     }
   },
   'de-DE': {
@@ -504,7 +527,8 @@ const INLINE_DICTS = {
       'ui.ruleStart': 'Der Hase startet auf dem leeren Feld.',
       'ui.ruleWall': 'Dunkle Felder sind Mauern — auf die kannst du nicht gehen.',
       'ui.ruleStars': 'Weniger Schritte, mehr Sterne.',
-      'ui.rulesOptOut': 'Nicht mehr anzeigen'
+      'ui.rulesOptOut': 'Nicht mehr anzeigen',
+      'ui.wordIs': 'Das Wort ist'
     }
   }
 };
@@ -1083,15 +1107,19 @@ const HELP_SALT = 0x6E1B05; // decorrelates help rounds from the campaign/quiz s
 // 4 letters in EVERY locale, so the very first help series is as gentle as possible.
 const HELP_FIXED = ['hat', 'bus', 'arm', 'ear', 'car'];
 
-// genHelp(d, locale) -> HELP_ROUNDS hangman rounds (the quizRound shape), a pure
-// function of (d, locale) — help draws no runtime seed, so it is deterministic like
-// Campaign/Preset (the T-010 determinism scheme carried into the T-016 hangman
-// rework). [DECISION-H] word source: the player's CURRENT difficulty window — the
-// HELP_ROUNDS shortest eligible words (ties keep catalog order; sort is stable) —
-// falling back to the fixed easy set at d = 1. The eligible pool always supplies the
-// distractors, even for the fixed set (whose concepts may sit outside the d=1 length
-// window — quizRound only reads the pool for distractor letters).
-function genHelp(d, locale) {
+// genHelp(d, locale, nonce) -> HELP_ROUNDS hangman rounds (the quizRound shape), a
+// pure function of (d, nonce, locale) — help still draws no runtime seed inside the
+// engine; the UI supplies the nonce (T-019: an incrementing per-session press counter,
+// so every lightbulb press deals FRESH masks/tiles; nonce 0 reproduces the T-016
+// streams exactly, which is also the omitted-argument default). The WORD selection is
+// deliberately nonce-independent — [DECISION-H]'s gentleness rule stands: the player's
+// CURRENT difficulty window — the HELP_ROUNDS shortest eligible words (ties keep
+// catalog order; sort is stable) — falling back to the fixed easy set at d = 1. The
+// eligible pool always supplies the distractors, even for the fixed set (whose
+// concepts may sit outside the d=1 length window — quizRound only reads the pool for
+// distractor letters). Campaign/Preset LEVEL generation determinism is untouched.
+function genHelp(d, locale, nonce) {
+  const n = (nonce || 0) >>> 0;
   const params = difficultyParams(d);
   params.d = d;
   const pool = eligibleConcepts(params, locale);
@@ -1104,7 +1132,9 @@ function genHelp(d, locale) {
         .sort((a, b) => [...a.words[locale]].length - [...b.words[locale]].length)
         .slice(0, HELP_ROUNDS);
   return picks.map((concept, i) => {
-    const rng = mulberry32((detSeed(d) ^ HELP_SALT ^ Math.imul(i + 1, 0x9E3779B9)) >>> 0);
+    // Math.imul(0, k) === 0, so n = 0 leaves the original T-016 per-round seed intact.
+    const rng = mulberry32(
+      (detSeed(d) ^ HELP_SALT ^ Math.imul(n, 0x85EBCA6B) ^ Math.imul(i + 1, 0x9E3779B9)) >>> 0);
     return quizRound(pool, concept, d, rng, locale);
   });
 }
@@ -1612,6 +1642,7 @@ function closeQuiz() {
 
 function renderQuiz() {
   const letters = [...quiz.data.word];
+  const solved = quizSolved();
   // In the help series the title doubles as the progress counter ("Hjælp · 1 AF 5").
   $('[data-quiz-title]').textContent = quiz.series
     ? t('ui.help') + ' · ' + (quiz.si + 1) + ' ' + t('ui.of') + ' ' + quiz.series.length
@@ -1623,7 +1654,10 @@ function renderQuiz() {
     const m = quiz.data.masked.indexOf(i);
     const filled = m >= 0 && quiz.filled[m];
     const slot = document.createElement('span');
-    slot.className = 'slot' + (m < 0 ? ' given' : filled ? ' filled' : '');
+    // T-019 success beat: on solve EVERY tile (given + filled alike) lights up
+    // uniformly, so the whole word reads as one revealed unit next to its picture.
+    slot.className = 'slot' + (m < 0 ? ' given' : filled ? ' filled' : '') +
+      (solved ? ' reveal' : '');
     if (m < 0 || filled) slot.textContent = letter;
     strip.appendChild(slot);
   });
@@ -1637,7 +1671,16 @@ function renderQuiz() {
     b.addEventListener('click', () => tapQuizLetter(i, b));
     row.appendChild(b);
   });
-  const solved = quizSolved();
+  // T-019: the complete solved word, spelled out big under the picture ("Ordet er
+  // HAT") — the play-test found the tile strip alone too quiet a reveal.
+  const wordLine = $('[data-quiz-word]');
+  wordLine.hidden = !solved;
+  wordLine.textContent = solved ? t('ui.wordIs') + ' ' : '';
+  if (solved) {
+    const w = document.createElement('span');
+    w.textContent = quiz.data.word;
+    wordLine.appendChild(w);
+  }
   $('[data-quiz-text]').textContent = solved ? t('ui.wellDone') : '';
   $('[data-quiz-back]').textContent = t('ui.back');
   const next = $('[data-quiz-next]');
@@ -1669,13 +1712,21 @@ function tapQuizLetter(i, el) {
    practice break, not a walkthrough. The overlay sits ABOVE the board, so the
    interrupted level is literally untouched: finishing or closing just uncovers it,
    and quiz rounds never call onWin, so campaign progress cannot change. ----- */
+// T-019: per-session press counter — every lightbulb press deals a FRESH series
+// (genHelp is pure per (d, nonce, locale); the nonce is the only run-to-run input,
+// and it lives out here so the engine stays deterministic/testable). In-memory on
+// purpose: a reload starting over at nonce 0 is fine — freshness only needs to hold
+// within a session, where the child presses help repeatedly on the same level.
+let helpNonce = 0;
+
 function startHelp() {
   // Open overlays own the screen (same predicate as the keyboard guard): pointer
   // users can't reach the HUD button underneath, but keyboard-focus/programmatic
   // activation could — help must never start behind the hub/quiz/win/rules overlay.
+  // The guard sits BEFORE the nonce bump, so blocked presses never burn a nonce.
   if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
       !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return;
-  quiz.series = genHelp(game.d, LANG);
+  quiz.series = genHelp(game.d, LANG, helpNonce++);
   quiz.si = 0;
   openQuizRound(quiz.series[0], null);
 }

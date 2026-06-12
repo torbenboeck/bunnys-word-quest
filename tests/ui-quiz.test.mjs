@@ -149,10 +149,20 @@ test('hub Quiz tile: opens the quiz, picture never the word, forgiving taps solv
   assert.strictEqual(root.querySelector('[data-quiz-text]').textContent, 'Flot klaret',
     'well-done copy in the boot locale');
   assert.strictEqual(root.querySelector('[data-quiz-next]').hidden, false, 'NEXT appears');
+  // T-019 reveal beat: every tile lit as one revealed word + the word spelled out big
+  const solvedSlots = root.querySelector('[data-quiz-strip]').querySelectorAll('.slot');
+  assert.ok(solvedSlots.every(s => s.classList.contains('reveal') && s.textContent.length > 0),
+    'on solve every tile is uncovered and carries the reveal style');
+  const wordLine = root.querySelector('[data-quiz-word]');
+  assert.strictEqual(wordLine.hidden, false, 'the solved word line shows');
+  assert.strictEqual(wordLine.textContent, 'Ordet er ' + window.BWQ.quiz().data.word,
+    'the complete word is spelled out next to its picture');
   // standalone NEXT draws ANOTHER quiz; BACK returns to the untouched board
   withRandom(0.25, () => root.querySelector('[data-quiz-next]').fire('click'));
   assert.strictEqual(quizEl.hidden, false, 'NEXT keeps quizzing');
   assert.ok(window.BWQ.quiz().filled.every(f => !f), 'a fresh quiz starts unfilled');
+  assert.strictEqual(root.querySelector('[data-quiz-word]').hidden, true,
+    'the reveal line resets for the fresh quiz');
   root.querySelector('[data-quiz-back]').fire('click');
   assert.strictEqual(quizEl.hidden, true, 'BACK closes the quiz');
   assert.strictEqual(window.BWQ.state().moves, movesBefore, 'the board underneath is untouched');

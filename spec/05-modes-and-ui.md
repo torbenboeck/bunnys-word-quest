@@ -81,6 +81,15 @@ set at `d = 1`); each round shows a picture with masked letters to fill in — a
 practice/learning break. Finishing or closing returns to the interrupted level unchanged and
 never alters campaign progress. *(This supersedes the "guided 5 mini-level walkthrough" built in
 T-010 — see T-016.)*
+`[DECISION]` (revised, T-019 — human play-test call 2026-06-12) **Every press deals fresh
+rounds:** `genHelp(d, locale, nonce)` is pure per `(d, nonce, locale)`; the UI passes an
+incrementing per-session press counter as the nonce, so repeated lightbulb presses on the same
+level vary the masked letters and tap-tile sets. The **word selection stays nonce-independent**
+(the gentleness rule above — shortest eligible words, fixed set at `d = 1`); Campaign/Preset
+LEVEL generation determinism is untouched. **Reveal the solution:** when a round is completed,
+the full word gets a brief success beat — every tile lights up as one revealed word and the
+complete word is spelled out next to its picture (`ui.wordIs`, trilingual) — before NEXT
+advances; the same beat plays on the final round before the series closes.
 
 ## Visual style
 Pixel-art, calm palette, friendly. The bunny is **partly reused** from Bunny's Math Quest;

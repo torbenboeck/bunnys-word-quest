@@ -157,6 +157,7 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   quiz.appendChild(el('h2', { 'data-quiz-title': '' }));
   quiz.appendChild(el('div', { 'data-quiz-picto': '' }));
   quiz.appendChild(el('div', { 'data-quiz-strip': '' }));
+  quiz.appendChild(el('p', { 'data-quiz-word': '' })).hidden = true; // T-019 reveal line
   quiz.appendChild(el('div', { 'data-quiz-letters': '' }));
   quiz.appendChild(el('p', { 'data-quiz-text': '' }));
   quiz.appendChild(el('button', { 'data-quiz-back': '' }));

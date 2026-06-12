@@ -4,6 +4,26 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-019 [PROVISIONAL]** **Nonce varies the masks/tiles, NOT the word selection.** The
+  task mandates "a FRESH set of rounds" per press via a `genHelp` nonce but is silent on
+  whether the WORDS should also vary: chose to keep word selection nonce-independent —
+  [DECISION-H]'s gentleness rule (5 shortest eligible; HELP_FIXED at d=1) is a standing
+  spec decision the task doesn't revoke, at d=1 the fixed set can't vary anyway, and
+  per-press variation of masked letters + tap-tile sets already makes every press play
+  differently. Nonce 0 reproduces the T-016 streams byte-identically (Math.imul(0,k)=0),
+  so frozen expectations stay valid; the UI counter is in-memory per session (a reload
+  restarting at nonce 0 is fine — freshness matters within a session), and the open-
+  overlay guard sits before the bump so blocked presses never burn a nonce. Rejected:
+  nonce-seeded word draws (un-anchors gentleness, shrinks testability). Reverse: fold
+  the nonce into the `picks` selection too.
+- **T-019** **Reveal beat = all tiles lit uniformly + "Ordet er HAT" line; copy =
+  ui.wordIs.** The task asks for "all tiles uncovered, e.g. brief success beat ...
+  together with its picture": on solve every slot (given + filled alike) gets a lit
+  `.reveal` style with a small pop, and the complete word is additionally spelled out
+  big under the picture — label da "Ordet er" / en "The word is" / de "Das Wort ist"
+  (trilingual `ui.wordIs`; present tense reads child-friendlier than "was"). Animations
+  are decorative only and disabled under prefers-reduced-motion. NEXT still only
+  advances on tap, so the beat is always seen, including on the final round.
 - **T-021** **Splash hold = 2.8s (reduced-motion 1.2s); flash fixed by killing the
   fade-IN, not by JS re-ordering.** The task asks for "~2.5–3s": 2.8s sits in the calm
   upper-middle without feeling stuck; reduced-motion keeps a shorter static hold
