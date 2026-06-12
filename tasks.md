@@ -10,17 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-014 **Full letter grid (core mechanic fix).** The board must be FILLED with letters on
-      every cell except the bunny's single empty start cell (+ any walls); the solution is one
-      gap-free adjacent walk with words back-to-back (no floor/travel cells). Per the revised
-      `spec/01-mechanics.md`: (a) generator fills all non-start, non-wall cells with letters
-      (path letters + decoys), start adjacent to w1[0], each w(i+1)[0] adjacent to wi's last cell;
-      (b) `applyStep`/`solveLevel` drop floor-travel — a step is legal only onto the next needed
-      letter (current word, or next word's first letter once current completes); (c) regenerate
-      the frozen oracle cases (`levels.json`) and reconcile `spec/03` + `spec/oracle/README.md`
-      wording; (d) UI renders a letter on every cell. Decoys must not create a trivial shortcut;
-      keep determinism + child-readable catalog words. Supersedes the sparse-board parts of
-      T-003/T-005/T-007.
 - [ ] T-015 **Polish parity with Bunny's Math Quest.** Bring the look/shell up to the math game's
       standard: (a) a proper mode-hub MENU screen styled like the math game (not the current bare
       hub); (b) use the Bluestar studio **logo** (`assets/bluestar-logo-on-dark*.png`) on a cold-load
@@ -38,6 +27,27 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-014 **Full letter grid (core mechanic fix).** The board must be FILLED with letters on
+      every cell except the bunny's single empty start cell (+ any walls); the solution is one
+      gap-free adjacent walk with words back-to-back (no floor/travel cells), per the revised
+      `spec/01-mechanics.md`. Supersedes the sparse-board parts of T-003/T-005/T-007.
+      *(Done: applyStep drops floor-travel (a step is legal ONLY onto the next needed
+      letter; travel/reset retired); new pure `applyMove` adds [DECISION-C]
+      backtracking — step onto the cell you came from to undo the last spelling step
+      (one move, un-completes words across boundaries, forward match wins) — required
+      because dead-end decoy branches would otherwise hard-fail and monotonic forward
+      progress (minMoves = Σ word lengths, now an invariant) would make the T-013
+      stars vacuous; oracle stays forward-only with the cancellation proof pinned in
+      tests. carveRoute carves start-adjacent back-to-back runs; fillBoard letters
+      EVERY off-route cell (own-word letters at decoyDensity, else locale alphabet)
+      under the binding no-duplicate-next-letter-beside-the-route rule ("no trivial
+      shortcut"); reachableCleanup retired, L7 = full-grid invariant. UI: move() via
+      applyMove + history, lit cells repaint from state.visited. Hand oracle cases
+      re-authored (new unsolvable pin: start not adjacent to w1[0]), gen-* refrozen,
+      spec examples now forced full grids; spec/01/03/04 + README + schema reconciled;
+      [PROVISIONAL] backtracking + fill rule and the "screenshot note" logged in
+      docs/decisions.md. All suites + build + 360-level sweep + 3 e2e suites green;
+      review PASS cycle 1, its five doc-wording notes folded in.)*
 - [x] T-013 Star rating: replace the 2-star scheme (shipped in T-007) with the **3-star** scheme
       per `spec/01-mechanics.md` [DECISION-C].
       *(Done: `PAR_TIERS` in the UI region is the single tunable spot — tight (⭐⭐⭐)
