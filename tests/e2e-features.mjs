@@ -32,7 +32,7 @@ async function fresh(initScript, { splash = false, firstRun = false } = {}) {
   }
   if (initScript) await p.addInitScript(initScript);
   // splash run: return at domcontentloaded (ms after the boot script parses), so the
-  // first evaluate can never lose the race against the splash's 1.3s dismissal timer
+  // first evaluate can never lose the race against the splash's 2.8s dismissal timer
   await p.goto(URL, splash ? { waitUntil: 'domcontentloaded' } : undefined);
   return { ctx, p, errs };
 }
@@ -310,12 +310,49 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
+/* ---- 8a. T-021 boot ordering: opaque splash from first paint, ~2.8s hold, then
+        the rules overlay (T-020 sequencing) — cold storage, real timers ---- */
+{
+  console.log('[8a] T-021 splash first-paint + hold + sequencing');
+  const { ctx, p, errs } = await fresh(null, { splash: true, firstRun: true });
+  const t0 = Date.now(); // domcontentloaded — boot (and the splash timer) just ran
+  const paint = await p.evaluate(() => {
+    const el = document.querySelector('[data-splash]');
+    const cs = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    return {
+      visible: window.BWQ.splashVisible(),
+      opacity: parseFloat(cs.opacity),
+      covers: box.width >= window.innerWidth && box.height >= window.innerHeight,
+      zSplash: parseInt(cs.zIndex, 10) || 0,
+      zOverlay: parseInt(getComputedStyle(document.querySelector('[data-rules-overlay]')).zIndex, 10) || 0,
+      bg: cs.backgroundColor
+    };
+  });
+  ok(paint.visible, 'cold boot: splash is up at domcontentloaded');
+  ok(paint.opacity >= 0.99,
+    `splash is OPAQUE from the first paint — no fade-in window, no board flash (opacity ${paint.opacity})`);
+  ok(paint.covers && !/rgba\(.*,\s*0\)/.test(paint.bg),
+    'splash covers the full viewport with an opaque background (board hidden underneath)');
+  ok(paint.zSplash > paint.zOverlay, 'splash stacks above the rules overlay (splash → rules → game)');
+  // T-021(b): untouched, the splash holds a calm ~2.8s (was 1.3s) before auto-dismiss
+  await p.waitForFunction(() => !window.BWQ.splashVisible(), null, { timeout: 8000 });
+  const held = Date.now() - t0;
+  ok(held >= 2400 && held <= 4000,
+    `splash auto-dismisses after the ~2.8s hold (measured ${held}ms past domcontentloaded; ` +
+    'the >=2400 floor pins the spec\'s 2.5-3s range — the timer arms ms before DCL)');
+  ok(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden),
+    'the rules overlay is what the player sees once the splash clears (T-020 sequencing)');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
 /* ---- 8. T-015 polish shell: launch splash, hub mode cards, studio mark + version ---- */
 {
   console.log('[8] T-015 splash + menu polish');
   const { ctx, p, errs } = await fresh(null, { splash: true });
   // visibility + click-dismissal probed in ONE evaluate: the splash auto-dismisses
-  // on a 1.3s timer, so a separate Playwright click could lose the race and flake
+  // on a timer (2.8s, T-021), so a separate Playwright click could lose the race and flake
   const cold = await p.evaluate(() => {
     const visible = window.BWQ.splashVisible();
     const img = !!document.querySelector('[data-splash] img');
@@ -351,7 +388,7 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
-/* ---- 9. T-016 rules explainer: first-run gate + reopen from the book icon ---- */
+/* ---- 9. T-020 rules explainer: every-boot auto-show, opt-out, reopen ---- */
 {
   console.log('[9] T-020 rules explainer (every boot + opt-out + migration)');
   const { ctx, p, errs } = await fresh(null, { firstRun: true });

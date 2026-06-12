@@ -4,6 +4,18 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-021** **Splash hold = 2.8s (reduced-motion 1.2s); flash fixed by killing the
+  fade-IN, not by JS re-ordering.** The task asks for "~2.5–3s": 2.8s sits in the calm
+  upper-middle without feeling stuck; reduced-motion keeps a shorter static hold
+  (600→1200ms, scaled with the same ×~2 feel). Root cause of the board flash was NOT
+  late-JS mounting — the splash already sat first in <body> — but the splashFade
+  keyframes starting at opacity:0 (a ~230ms fade-in during which the board behind showed
+  through). Fix: the animation now starts AND holds at opacity 1 (fade-out only, last
+  ~16%), so the static markup is opaque from the very first paint; the dismissal timer
+  matches the animation length. Rejected: visibility-gating <main> until dismissal
+  (redundant under an opaque full-viewport cover, and a stuck-hidden board if JS dies
+  between paint and boot). Tap/key skip kept. Reverse: retune the keyframes + the two
+  setTimeout constants.
 - **T-020** **Opt-out persists on CHANGE (not on dismissal), and unticking REMOVES the
   key.** The task fixes the key name and default but not the write timing: persisting on
   the checkbox `change` event (rather than batching into close) means a crash/reload right

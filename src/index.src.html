@@ -299,15 +299,19 @@
   .rules-optout input{ width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
 
   /* --- T-015: Bluestar launch splash — cold load only, above everything (overlays are
-         z-10). Click/key/timer dismiss; tests skip via window.BWQ_SKIP_SPLASH. --- */
+         z-10). Click/key/timer dismiss; tests skip via window.BWQ_SKIP_SPLASH.
+         T-021: the splash is OPAQUE from the very first paint — it lives in the static
+         markup and the outro animation never dips below opacity 1 until the end (the
+         old fade-IN left a ~230ms window where the board showed through: the reported
+         board-flash-before-splash bug). Hold ≈2.8s (docs/decisions.md), fade-out only. --- */
   .splash{
     position:fixed; inset:0; z-index:60; background:var(--bg);
     display:flex; align-items:center; justify-content:center; cursor:pointer;
   }
   .splash[hidden]{ display:none; }
   .splash img{ width:min(420px, 70vw); height:auto; }
-  .splash.animate{ animation:splashFade 1.3s ease forwards; }
-  @keyframes splashFade{ 0%{ opacity:0; } 18%{ opacity:1; } 78%{ opacity:1; } 100%{ opacity:0; } }
+  .splash.animate{ animation:splashFade 2.8s ease forwards; }
+  @keyframes splashFade{ 0%{ opacity:1; } 84%{ opacity:1; } 100%{ opacity:0; } }
   @media (prefers-reduced-motion: reduce){ .splash.animate{ animation:none; } }
 </style>
 </head>
@@ -315,7 +319,9 @@
 <!-- T-015: Bluestar Games launch splash — cold load only (in-memory flag, never re-shown
      on in-app navigation), skippable by tap/click/any key + a hard timer. It lives
      OUTSIDE <main>, so the fake-dom harness (which mirrors <main>) exercises the
-     no-splash path; e2e covers the real one. Tests skip via window.BWQ_SKIP_SPLASH. -->
+     no-splash path; e2e covers the real one. Tests skip via window.BWQ_SKIP_SPLASH.
+     T-021: it MUST stay first in <body> and visible-by-default (no hidden attribute) —
+     being part of the initial render is what guarantees no board paint before it. -->
 <div class="splash" data-splash role="img" aria-label="Bluestar Games">
   <img src="assets/bluestar-logo-on-dark-splash.png" alt="">
 </div>
@@ -2084,7 +2090,9 @@ function showSplash() {
   if (!reduced) splash.el.classList.add('animate');
   splash.el.addEventListener('click', dismissSplash);
   document.addEventListener('keydown', splashKeydown, true);
-  splash.timer = setTimeout(dismissSplash, reduced ? 600 : 1300);
+  // T-021: a calm ~2.8s hold (was 1.3s — human play-test wanted noticeably longer;
+  // docs/decisions.md). The timer matches the CSS splashFade duration; tap/key skips.
+  splash.timer = setTimeout(dismissSplash, reduced ? 1200 : 2800);
 }
 
 (function boot() {
