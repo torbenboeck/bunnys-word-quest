@@ -61,9 +61,10 @@ test('a route past the generous par still WINS, with one star (T-013, no-fail [D
   BWQ.loadLevel(1);
   const route = BWQ.solved().route;
   const min = BWQ.solved().minMoves;
-  // Waste moves past the generous par by bouncing start <-> route[1] (a floor step
-  // resets the word attempt at no cost, so every bounce is legal), then finish on the
-  // oracle route from the start cell as normal.
+  // Waste moves past the generous par by bouncing start <-> route[1]: the forward
+  // step spells the first letter, the step back onto the start cell is a BACKTRACK
+  // ([DECISION-C] — floor is not enterable, so the engine undoes the letter instead),
+  // then finish on the oracle route from the start cell as normal.
   const bounces = Math.ceil((BWQ.parFor(min, 'generous') - min + 1) / 2);
   for (let i = 0; i < bounces; i++) {
     let s = BWQ.state();
@@ -132,17 +133,16 @@ test('tap input: adjacent cell moves, non-adjacent tap is ignored (spec/01 Movem
   assert.ok(far, 'expected a non-adjacent cell on a d=4 board');
   board.fire('click', { target: far });
   assert.strictEqual(BWQ.state().moves, 0, 'non-adjacent tap is ignored');
-  const adj = cells.find(c => {
-    const dr = Number(c.dataset.r) - st.r, dc = Number(c.dataset.c) - st.c;
-    return (dr !== 0 || dc !== 0) && Math.abs(dr) <= 1 && Math.abs(dc) <= 1 && c.matches('.floor');
-  });
-  if (adj) {
-    board.fire('click', { target: adj });
-    assert.strictEqual(BWQ.state().moves, 1, 'adjacent floor tap moves the bunny');
-  }
+  // The marker cell (the active word's first letter) is adjacent to the start by
+  // construction — tapping it must move the bunny.
+  const m = BWQ.solved().wordPaths[0][0];
+  const marker = cells.find(c => Number(c.dataset.r) === m.r && Number(c.dataset.c) === m.c);
+  assert.ok(marker, 'expected the word-start cell on the board');
+  board.fire('click', { target: marker });
+  assert.strictEqual(BWQ.state().moves, 1, 'adjacent next-letter tap moves the bunny');
 });
 
-test('per-letter strip fills as letters match and empties on a mid-word reset', () => {
+test('per-letter strip fills as letters match and empties one slot on a back-step', () => {
   const { window, root } = fresh();
   const BWQ = window.BWQ;
   // Walk the oracle route only up to the FIRST letter of word 1, then check the strip.
@@ -156,10 +156,45 @@ test('per-letter strip fills as letters match and empties on a mid-word reset', 
   assert.strictEqual(BWQ.state().matched, 1, 'reached the first letter');
   const filled = () => root.querySelectorAll('.slot').filter(s => s.classList.contains('filled')).length;
   assert.strictEqual(filled(), 1, 'one slot filled after one letter');
-  // Step back to floor: contiguity reset (spec/01) must empty the strip again.
+  // Step back onto the start cell: a BACKTRACK ([DECISION-C]) un-fills the letter
+  // and costs one move.
   const s = BWQ.state();
   const prev = route[route.indexOf(route.find(p => p.r === s.r && p.c === s.c)) - 1];
   BWQ.move(prev.r - s.r, prev.c - s.c);
-  assert.strictEqual(BWQ.state().matched, 0, 'floor step reset the word attempt');
-  assert.strictEqual(filled(), 0, 'strip emptied on reset');
+  assert.strictEqual(BWQ.state().matched, 0, 'the back-step undid the letter');
+  assert.strictEqual(BWQ.state().moves, 2, 'backtracking costs a move');
+  assert.strictEqual(filled(), 0, 'strip emptied on the back-step');
+});
+
+test('a back-step across a word boundary re-opens the word in the HUD (multi-word level)', () => {
+  const { window, root } = fresh();
+  const BWQ = window.BWQ;
+  // Find a small d whose level chains >= 2 words, then complete word 1 on the route.
+  let d = 2;
+  for (; d <= 8; d++) { BWQ.loadLevel(d); if (BWQ.level().words.length >= 2) break; }
+  const words = BWQ.level().words;
+  assert.ok(words.length >= 2, 'expected a multi-word level by d=8');
+  const route = BWQ.solved().route;
+  let i = 1;
+  for (; i < route.length; i++) {
+    const s = BWQ.state();
+    BWQ.move(route[i].r - s.r, route[i].c - s.c);
+    if (BWQ.state().wordIndex === 1) break;
+  }
+  assert.strictEqual(BWQ.state().wordIndex, 1, 'word 1 completed');
+  const len1 = [...words[0].word].length;
+  const badge = () => root.querySelector('[data-word-count]').textContent;
+  assert.ok(badge().includes(' 2 '), 'HUD advanced to word 2');
+  // Step back onto the previous route cell: the engine re-opens word 1 (unless that
+  // cell legally starts word 2 — the oracle route guarantees it does not here only
+  // when letters differ, so accept either a back or a fresh letter event).
+  const s = BWQ.state();
+  BWQ.move(route[i - 1].r - s.r, route[i - 1].c - s.c);
+  const st = BWQ.state();
+  if (st.wordIndex === 0) {
+    assert.strictEqual(st.matched, len1 - 1, 'word 1 re-opened one letter short');
+    assert.ok(badge().includes(' 1 '), 'HUD reverted to word 1');
+  } else {
+    assert.strictEqual(st.matched, 1, 'the previous cell legally started word 2 instead');
+  }
 });

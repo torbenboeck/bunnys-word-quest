@@ -22,6 +22,17 @@ see the screenshot note in `docs/decisions.md`.)
 - 8 directions (orthogonal + diagonal). One cell per step. Walls and out-of-bounds block.
 - Input: tap an adjacent cell (mobile) or arrows/WASD/diagonal keys (desktop).
 
+`[DECISION]` **Backtracking** *(T-014 provisional — see `docs/decisions.md`)*: stepping onto
+the cell the bunny **came from** undoes the last spelling step — the letter un-fills, and a
+back-step across a word boundary re-opens the completed word. A back-step costs one move like
+any other (wandering costs stars, never the level — `[DECISION-C]`). This makes "they can
+always backtrack and retry letters" literally true on a full letter grid: a wrong decoy branch
+can dead-end (no adjacent cell carries the next needed letter), and the back-step is the
+escape. A forward match always wins over the undo: if the previous cell happens to carry the
+next needed letter, stepping onto it spells. The oracle searches forward steps only — a
+back-step can never shorten a winning route (cancel each step/back pair and a strictly shorter
+forward-only walk remains).
+
 ## The chained route (the heart of the design)
 A level defines an **ordered list of target words** `[w1, w2, … wN]`. The intended solution is a
 **single continuous, gap-free walk** over adjacent cells:

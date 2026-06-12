@@ -4,14 +4,14 @@
   "seed": 7,
   "locale": "en-US",
   "grid": { "rows": 6, "cols": 6 },
-  "start": { "r": 0, "c": 0 },
+  "start": { "r": 2, "c": 0 },
   "cells": [
-    "......",
-    "..#...",
-    ".CAT..",
-    "......",
-    "...B..",
-    "......"
+    "BMKPST",
+    "D#RNEL",
+    ".CATOG",
+    "FHUBKM",
+    "PRNDAW",
+    "SEGHIN"
   ],
   "words": [
     { "concept": "cat", "word": "CAT" }

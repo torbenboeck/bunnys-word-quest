@@ -58,15 +58,19 @@ test('genHelp: 5 gentle, solvable, deterministic single-word boards across d × 
         const concept = CATALOG.find(c => c.id === level.words[0].concept);
         assert.ok(concept, `concept "${level.words[0].concept}" is in the catalog`);
         assert.strictEqual(level.words[0].word, concept.words[locale], 'word matches the catalog');
-        // gentle by design: no walls, no decoys — every letter cell is a route cell
+        // gentle by design: no walls, no TEMPTING decoys — the full-grid fill
+        // (spec/01: every cell but the start carries a letter) never duplicates a
+        // needed letter next to the route, so the highlighted route stays the one
+        // walkable line.
         const board = level.cells.join('');
         assert.ok(!board.includes('#'), 'help boards have no walls');
-        const letterCells = [...board].filter(ch => ch !== '.').length;
-        assert.strictEqual(letterCells, [...level.words[0].word].length,
-          'no decoy letters: letter-cell count equals the word length');
+        assert.strictEqual([...board].filter(ch => ch === '.').length, 1,
+          'full letter grid: only the start cell is empty');
         const res = solveLevel(level);
         assert.strictEqual(res.solvable, true, 'every help board is oracle-solvable');
         assert.ok(res.minMoves <= level.maxMoves, 'within the move bound');
+        assert.strictEqual(res.minMoves, [...level.words[0].word].length,
+          'gap-free: minMoves = word length');
       }
       // [DECISION-H] word source: fixed easy set at d=1, else the 5 SHORTEST words
       // the player can meet at this d (the level generator's exact window).

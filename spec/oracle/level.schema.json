@@ -38,13 +38,13 @@
     },
     "start": {
       "$ref": "#/$defs/cellRef",
-      "description": "The bunny's start cell. Must be a floor cell ('.') — the bunny starts on floor and walks to the first letter of word 1 (spec/01 mixed-board [DECISION])."
+      "description": "The bunny's start cell. Must be the floor cell ('.') — the single empty cell of the full letter grid, adjacent to the first letter of word 1 (spec/01 full-letter-grid [DECISION])."
     },
     "cells": {
       "type": "array",
       "minItems": 3,
       "maxItems": 12,
-      "description": "Row-major board, one string per row, one character per cell: '.' floor (passable, no letter), '#' wall (impassable), or one uppercase letter tile (target-word letter or decoy). Diacritic letters (Æ Ø Å, Ä Ö Ü) are first-class tiles; ß never appears — words with ß are stored with SS ([DECISION-D] spec/02). Must measure exactly grid.rows x grid.cols (loader-checked).",
+      "description": "Row-major board, one string per row, one character per cell: '.' floor (the empty start cell — never enterable, no letter), '#' wall (impassable), or one uppercase letter tile (target-word letter or decoy). Diacritic letters (Æ Ø Å, Ä Ö Ü) are first-class tiles; ß never appears — words with ß are stored with SS ([DECISION-D] spec/02). Must measure exactly grid.rows x grid.cols (loader-checked).",
       "items": {
         "type": "string",
         "minLength": 3,

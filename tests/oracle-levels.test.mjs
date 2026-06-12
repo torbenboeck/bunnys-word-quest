@@ -119,7 +119,6 @@ for (const c of cases) {
           replayedPaths.push(current);
           current = [];
         }
-        if (step.event === 'reset') current = []; // abandoned partial word never counts
         s = step.state;
       }
       assert.strictEqual(s.won, true);

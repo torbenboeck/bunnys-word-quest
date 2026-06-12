@@ -29,9 +29,9 @@ output, never an independent source of levels.
 
 `cells` is row-major, one string per row, one character per cell:
 
-| Char | Cell | Semantics (spec/01) |
-|------|------|---------------------|
-| `.` | Floor | Passable, no letter. The start cell and all travel-between-words cells are floor. |
+| Char | Cell | Semantics (spec/01, full letter grid) |
+|------|------|---------------------------------------|
+| `.` | Floor (empty) | **Never enterable** — there is no travel. The bunny's start cell is the one floor cell of every shippable level; hand-authored solver pins in `levels.json` may additionally use floor as inert filler to keep hand-verification tractable. |
 | `#` | Wall | Impassable, always. |
 | `A`–`Z`, `Æ Ø Å` (da), `Ä Ö Ü` (de) | Letter tile | Part of a target word, or a decoy. Diacritics are first-class tiles ([DECISION-D]); **ß never appears** — ß-words are stored with `SS`. |
 
@@ -40,15 +40,19 @@ da-DK `A–Z Æ Ø Å`, en-US `A–Z`, de-DE `A–Z Ä Ö Ü`.
 
 ## Route semantics the shape relies on (spec/01, binding)
 
-- The solution is **one continuous walk**: `start(floor) → travel → w1 → travel → w2 → … → wN`,
-  8-direction steps, one cell per step; walls and out-of-bounds always block.
-- A letter cell is **enterable only when it carries the next needed letter of the
-  active word** ([DECISION-A]: wrong letters are rejected with soft feedback); floor
-  cells are **always** walkable (travel); spelling happens on letter cells, travel on
-  floor cells (mixed-board `[DECISION]`).
-- Word `i+1` begins when the bunny steps onto its (visibly marked) first-letter cell
-  after completing word `i` ([DECISION-B]); that cell must be reachable from word
-  `i`'s last cell over floor cells.
+- The solution is **one continuous, gap-free walk**:
+  `start(empty) → w1[0] … w1[k1] → w2[0] … → wN[kN]`, 8-direction steps, one cell per
+  step; walls and out-of-bounds always block; words run **back-to-back** (`w(i+1)[0]`
+  adjacent to `wi`'s last cell), so on a solvable board `minMoves` always equals the
+  words' total letter count.
+- A step is **legal only onto the next needed letter** — the next letter of the active
+  word, or, once it completes, the next word's (visibly marked, [DECISION-B]) first
+  letter ([DECISION-A]: everything else is rejected with soft feedback). Floor is never
+  enterable — there is **no travel**.
+- The runtime additionally allows **backtracking** (spec/01 [DECISION]): stepping onto
+  the cell the bunny came from undoes the last spelling step at the cost of one move.
+  The oracle stays forward-only — a back-step can never shorten a winning route, so
+  `{solvable, minMoves, wordPaths, routeCount}` are unaffected.
 - Within a single word, no letter cell is reused (Boggle rule). **Across words there is no
   runtime reuse restriction** — a cell may be re-entered for a later word; the oracle state
   tracks the current word only. "Distinct letter cells across words" is a **generator placement
@@ -92,7 +96,12 @@ oracle-behaviour pin — see "One shape, three uses" above):
   `bear` — concepts the binding tier table excludes because their word lengths do not
   fit one tier in all three locales); their words still respect the locale alphabet
   and the 3–7 length bounds.
-- **L7** No stranded letter cells after `reachableCleanup` (spec/03).
+- **L7** **Full letter grid** (generator-emitted levels, spec/01/03): exactly one floor
+  cell — the start; every other cell is a letter in the locale alphabet or one of at
+  most `wallCount` walls, and the fill never duplicates a next-needed letter in the
+  bunny's neighbourhood along the intended route. (Replaces the retired stranded-letter
+  cleanup: under the next-letter gate most decoys are never enterable **by design** —
+  the intended route itself stays walkable, witnessed by the carved-route replay test.)
 - **L8** Regenerating with the same `(d, seed, locale)` reproduces the level exactly.
 
 ## Examples (informative, but validated)

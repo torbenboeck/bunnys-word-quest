@@ -4,6 +4,48 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-014 (the "screenshot note" spec/01 points at)** Why the full letter grid: the user's
+  screenshot of the shipped T-007..T-013 build showed a mostly-empty board with a handful of
+  letters — a misread of the design intent. The board must read like a dense word-search: every
+  cell carries a letter except the bunny's single empty start cell and any walls; the challenge
+  is finding the route through the letters. spec/01 was revised accordingly (T-011 commit);
+  T-014 implements it.
+- **T-014 [PROVISIONAL]** **Backtracking = step-back-undo** (now in spec/01 as a [DECISION]).
+  With the strict next-letter gate every legal forward step matches a letter, so (a) a wrong
+  decoy branch can leave the bunny with ZERO legal moves — a hard fail [DECISION-C] forbids —
+  and (b) every no-mistake win would be optimal, making the T-013 3-star tiers vacuous.
+  [DECISION-C]'s own words "they can always backtrack and retry letters" resolve both: stepping
+  onto the cell the bunny came from undoes the last spelling step (engine `applyMove`; one move
+  of cost; un-completes a word across a boundary; forward match takes precedence). The oracle
+  stays forward-only — cancel each step/back pair and a strictly shorter forward walk remains,
+  so solvable/minMoves/wordPaths are provably unaffected (pinned in tests/engine.test.mjs).
+  **Why:** the only reading that keeps "no losing" true without constraining the generator to
+  provably dead-end-free boards (impossible in general — double letters self-trap). Rejected:
+  mid-level restart as the escape (loses all progress — effectively a fail for a 5-year-old);
+  generator-guaranteed no-dead-ends (state-space verification per level, still breakable by
+  Boggle self-traps). Reverse: drop the `applyMove` back-branch + the spec/01 paragraph.
+- **T-014 [PROVISIONAL]** **Decoy fill rule**: every off-route, non-wall cell gets a letter —
+  the level's own word letters with probability `decoyDensity` (the spec/04 column now measures
+  TEMPTATION, not emptiness), otherwise a locale-alphabet letter — and a cell adjacent to route
+  position p never receives the letter the walk needs next from p. So along the intended route
+  the next needed letter is unique in the bunny's neighbourhood: decoys cannot shadow the
+  [DECISION-B] marker ("no trivial shortcut", spec/01) and dead-end branches stay rare (route
+  self-coincidences remain possible; backtracking covers them). Rejected: pure own-word fill
+  (a dead-end storm on every board), unconstrained random fill (decoy duplicates of the next
+  letter beside the route make the marker cue a lie). Reverse: the `forbidden` map in
+  `fillBoard`. `reachableCleanup`/`enterableLetterCells` retired with the mechanic: under the
+  next-letter gate most decoys are never enterable BY DESIGN (scenery), so "stranded letters"
+  stopped being a defect; L7 redefined as the full-grid invariant (spec/oracle/README.md).
+- **T-014** The `gen-*` oracle cases were **deliberately refrozen** (the documented drift-alarm
+  procedure: the full-grid revision changes the generation stream) via
+  `scripts/refreeze-gen-cases.mjs`; hand-authored cases re-authored by hand for the gap-free
+  rules (minMoves = total word length; unsolvable pin = "start not adjacent to w1[0]", the new
+  failure mode that replaces the walled-off-travel one). spec examples rewritten as full grids.
+- **T-014** Trivia (logged): `maxMoves = carved-route length + gridSize` headroom kept although
+  forward walks self-terminate at Σ|word| moves — it stays the documented BFS bound and keeps
+  the schema/L5 contract unchanged. Hand-authored levels.json pins may still use floor `.` as
+  inert filler (never enterable) — only generator-emitted boards must be full grids; noted in
+  the file's $comment and README.
 - **T-013 [PROVISIONAL]** **3-star par tuning** ([DECISION-C]: both tiers from `minMoves`,
   one tunable spot = `PAR_TIERS` in the UI region): tight (⭐⭐⭐) keeps T-007's slack
   `max(2, ceil(minMoves*0.2))`; generous (⭐⭐) = `max(5, ceil(minMoves*0.6))` — roughly

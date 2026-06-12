@@ -4,14 +4,14 @@
   "seed": 42,
   "locale": "de-DE",
   "grid": { "rows": 6, "cols": 6 },
-  "start": { "r": 0, "c": 0 },
+  "start": { "r": 1, "c": 0 },
   "cells": [
-    "......",
-    ".HUT..",
-    "......",
-    "..#...",
-    ".BÄR..",
-    "......"
+    "KMENSD",
+    ".HUTOG",
+    "FLKBEM",
+    "PSÄWNE",
+    "GRDK#L",
+    "MENGST"
   ],
   "words": [
     { "concept": "hat", "word": "HUT" },

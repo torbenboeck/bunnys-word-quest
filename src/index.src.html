@@ -334,22 +334,22 @@ const INLINE_DICTS = {
 // [DECISION-T]; the state model is teleporter-ready in that a step lands on a cell,
 // which v2 may map to a non-adjacent partner cell).
 //
-// Rules implemented here (spec/01 + spec/oracle/README.md):
+// Rules implemented here (spec/01 full-letter-grid revision + spec/oracle/README.md):
 //  - 8-direction steps, one cell per step; walls and out-of-bounds always block.
-//  - Floor is always walkable (travel, [DECISION-A]). A floor step taken with a word
-//    half-spelled abandons that attempt (matched/visited reset): a word only counts
-//    when spelled as a CONTIGUOUS run of adjacent letter cells (spec/01), and the
-//    forgiving model means abandoning costs nothing ([DECISION-C]).
-//  - A letter cell is enterable only when it carries the next needed letter of the
-//    active word ([DECISION-A]: "Letter-matching is against that word only", spec/01)
-//    and was not already used in the current word attempt (Boggle rule, spec/01).
-//    There is deliberately NO memory of cells spent by completed words: spec/03
-//    normatively defines the oracle state as (cell, wordIndex, lettersMatchedInCurrent-
-//    Word, visitedCellsForCurrentWord) — current-word visited only. The spec/01 line
-//    "across different words, word paths use distinct letter cells in v1 (independent
-//    placements)" is the GENERATOR's placement guarantee (T-005 places each word on
-//    fresh cells, so intended routes never need reuse); it is not a movement rule, and
-//    enforcing it here would contradict the spec/03 state tuple.
+//  - There is NO floor travel: the board is a full grid of letters and the single
+//    empty start cell. A step is legal ONLY onto the next needed letter — the next
+//    letter of the active word, or, once it completes, the first letter of the next
+//    word ([DECISION-A]). Floor (the start cell) is never re-enterable.
+//  - The one exception is BACKTRACKING ([DECISION-C] "they can always backtrack and
+//    retry letters"): stepping onto the cell the bunny came from undoes the last
+//    spelling step (applyMove below). Without it a wrong decoy branch could strand
+//    the bunny with zero legal moves — a hard fail the forgiving model forbids.
+//  - A letter cell must also not be already used in the current word attempt (Boggle
+//    rule, spec/01). There is deliberately NO memory of cells spent by completed
+//    words: spec/03 normatively defines the oracle state as (cell, wordIndex,
+//    lettersMatchedInCurrentWord, visitedCellsForCurrentWord) — current-word visited
+//    only. "Distinct letter cells across words" is the GENERATOR's placement
+//    guarantee, not a movement rule (Option A, docs/decisions.md).
 //  - Completing word i advances to word i+1; completing the last word wins. There is
 //    no fail state ([DECISION-C]); level.maxMoves only bounds the oracle's search.
 //
@@ -381,7 +381,7 @@ class WordGrid {
     this.cells = cells;
     this.start = { r: level.start.r, c: level.start.c };
     if (!this.inBounds(this.start.r, this.start.c) || !this.isFloor(this.start.r, this.start.c)) {
-      throw new Error('WordGrid: start must be an in-bounds floor cell (spec/01 mixed-board)');
+      throw new Error('WordGrid: start must be the in-bounds empty cell (spec/01 full letter grid)');
     }
     if (!Array.isArray(level.words) || level.words.length === 0) {
       throw new Error('WordGrid: level has no words');
@@ -402,25 +402,23 @@ function initialState(grid) {
   return { r: grid.start.r, c: grid.start.c, wordIndex: 0, matched: 0, visited: [], moves: 0, won: false };
 }
 
-// Pure transition: one 8-dir step by (dr, dc). Returns null when the move is rejected
-// (the runtime shows the soft "illegal move" cue, [DECISION-A]) or { state, event }:
-//   'travel'  floor step with no word in progress
-//   'reset'   floor step that abandoned a half-spelled word (contiguity, spec/01)
+// Pure FORWARD transition: one 8-dir step by (dr, dc). Returns null when the move is
+// rejected (the runtime shows the soft "illegal move" cue, [DECISION-A]) or
+// { state, event }:
 //   'letter'  matched the next needed letter
 //   'word'    completed word i (i+1 becomes active, [DECISION-B] marker moves on)
 //   'win'     completed the last word
+// The next-letter gate IS the movement rule (spec/01 full letter grid): floor (the
+// start cell) and every letter that is not the next needed one reject. Backtracking
+// is a separate runtime affordance — see applyMove.
 function applyStep(grid, state, dr, dc) {
   if (state.won) return null;
   // One cell per step, 8 directions only (spec/01 Movement) — guard the shared
   // transition itself so no caller can jump cells or "move" in place.
   if (dr < -1 || dr > 1 || dc < -1 || dc > 1 || (dr === 0 && dc === 0)) return null;
   const r = state.r + dr, c = state.c + dc;
-  if (!grid.inBounds(r, c) || grid.isWall(r, c)) return null;
+  if (!grid.inBounds(r, c) || grid.isWall(r, c) || grid.isFloor(r, c)) return null;
   const moves = state.moves + 1;
-  if (grid.isFloor(r, c)) {
-    const event = state.matched > 0 ? 'reset' : 'travel';
-    return { state: { r, c, wordIndex: state.wordIndex, matched: 0, visited: [], moves, won: false }, event };
-  }
   const word = grid.words[state.wordIndex];
   if (grid.at(r, c) !== word.letters[state.matched]) return null;
   const key = r + ',' + c;
@@ -437,15 +435,43 @@ function applyStep(grid, state, dr, dc) {
   };
 }
 
+// The runtime transition: applyStep plus BACKTRACKING ([DECISION-C], spec/01).
+// `history` is the walk so far (states in order, last = current). A forward step
+// pushes; when applyStep rejects AND the target is the cell the bunny came from, the
+// last spelling step is undone instead (event 'back'): the previous state returns
+// with the move counter bumped — backtracking costs a move (wandering costs stars,
+// never the level) and naturally un-completes a word when it crosses a word boundary.
+// Returns null (rejected) or { history, event }.
+//
+// The BFS oracle deliberately searches applyStep only: any winning walk containing a
+// back-step contains a strictly shorter winning walk without it (cancel each
+// step/back pair), so backtracking can never change solvable/minMoves/wordPaths —
+// runtime and oracle agree on every forward rule by sharing applyStep, and on
+// backtracking by this argument (pinned in tests/engine.test.mjs).
+function applyMove(grid, history, dr, dc) {
+  const state = history[history.length - 1];
+  const fwd = applyStep(grid, state, dr, dc);
+  if (fwd) return { history: history.concat([fwd.state]), event: fwd.event };
+  if (state.won || history.length < 2) return null;
+  const prev = history[history.length - 2];
+  if (prev.r !== state.r + dr || prev.c !== state.c + dc) return null;
+  const undone = {
+    r: prev.r, c: prev.c, wordIndex: prev.wordIndex, matched: prev.matched,
+    visited: prev.visited, moves: state.moves + 1, won: false
+  };
+  return { history: history.slice(0, -2).concat([undone]), event: 'back' };
+}
+
 // BFS oracle (spec/03): exhaustive layered search over applyStep, depth <= level.maxMoves.
 // Returns { solvable, minMoves, wordPaths, routeCount, route }:
 //   minMoves   length of the shortest winning walk (-1 when unsolvable); defines the
 //              3-star par tiers ([DECISION-C]), never a fail threshold.
 //   wordPaths  for ONE shortest walk: each word's letter cells [{r,c},...] in spelling order.
 //   routeCount distinct shortest winning walks, saturating at ROUTE_CAP (= 64).
-//   route      that walk's full cell sequence incl. start and travel cells — additive
-//              beyond the spec'd four fields; tests replay it through applyStep to pin
-//              oracle/runtime agreement.
+//   route      that walk's full cell sequence incl. the start cell — additive beyond
+//              the spec'd four fields; tests replay it through applyStep to pin
+//              oracle/runtime agreement. On a gap-free full-letter board every step
+//              matches a letter, so minMoves always equals the words' total length.
 function solveLevel(level) {
   const grid = new WordGrid(level);
   const start = initialState(grid);
@@ -647,13 +673,14 @@ const CATALOG = [
   { id: 'hammer',  image: 'art/concepts/hammer.png',  difficulty: 9, tags: ['tool'], words: { 'da-DK': 'HAMMER', 'en-US': 'HAMMER', 'de-DE': 'HAMMER' } },
 ];
 
-// Carve ONE self-avoiding chained route (spec/03 step 2): start floor cell, optional
-// travel floors, then each word as a contiguous 8-dir run of FRESH cells, with >= 1
-// travel floor between words ([DECISION-B]: the bunny travels over floor to the next
-// word's marked start). Self-avoidance IS the "distinct letter cells per/across words"
-// placement guarantee (spec/01). Greedy random walk with a one-step lookahead (a
-// non-final cell must keep an exit); returns null on dead-end — the caller rerolls
-// (construct-and-verify, spec/03 step 5).
+// Carve ONE self-avoiding GAP-FREE chained route (spec/03 step 2, full-letter-grid
+// revision): the empty start cell, then every word as a contiguous 8-dir run of FRESH
+// cells, back-to-back — start adjacent to w1[0], each w(i+1)[0] adjacent to wi's last
+// cell, NO travel cells between ([DECISION-B]: the next word's marked first letter is
+// always an adjacent cell). Self-avoidance IS the "distinct letter cells per/across
+// words" placement guarantee (spec/01). Greedy random walk with a one-step lookahead
+// (a non-final cell must keep an exit); returns null on dead-end — the caller rerolls
+// (construct-and-verify, spec/03 step 4).
 function carveRoute(rng, n, words) {
   const key = (r, c) => r + ',' + c;
   const taken = new Set();
@@ -684,30 +711,37 @@ function carveRoute(rng, n, words) {
     cur = next;
     return next;
   };
-  const segments = [];
-  words.forEach((w, i) => {
-    // 0-1 extra floors before word 1 (the start cell is already floor), 1-2 between words.
-    segments.push({ floor: true, len: i === 0 ? randInt(rng, 2) : 1 + randInt(rng, 2) });
-    segments.push({ floor: false, letters: [...w.word] });
-  });
-  let remaining = segments.reduce((s, g) => s + (g.floor ? g.len : g.letters.length), 0);
-  for (const g of segments) {
-    const len = g.floor ? g.len : g.letters.length;
-    for (let j = 0; j < len; j++) {
-      remaining--;
-      const cell = extend(remaining > 0);
-      if (!cell) return null;
-      if (!g.floor) letterAt.set(key(cell.r, cell.c), g.letters[j]);
-    }
+  const letters = [];
+  for (const w of words) letters.push(...w.word); // gap-free: one cell per letter, nothing between
+  let remaining = letters.length;
+  for (const letter of letters) {
+    remaining--;
+    const cell = extend(remaining > 0);
+    if (!cell) return null;
+    letterAt.set(key(cell.r, cell.c), letter);
   }
   return { start, route, letterAt, taken };
 }
 
-// Stamp the carved route onto a full board, then fill the OFF-ROUTE cells only:
-// walls first, then decoy letters drawn from the level's own word letters (tempting
-// but off-route, spec/03), rest floor. Because fill never touches a route cell it can
-// never break the carved walk — it only adds temptation and detours.
-function fillBoard(rng, carved, n, params, words) {
+// Per-locale tile alphabets (spec/oracle/level.schema.json conditionals): decoy fill
+// draws from these. ß never appears ([DECISION-D]: ß-words are stored with SS).
+const ALPHABETS = {
+  'da-DK': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ'],
+  'en-US': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
+  'de-DE': [...'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ']
+};
+
+// Stamp the carved route onto the board, then fill EVERY off-route cell (spec/01 full
+// letter grid: no empty cells besides the start): a few walls first, then a letter on
+// each remaining cell — the level's own word letters ("tempting", spec/03) at
+// params.decoyDensity, otherwise a locale-alphabet letter. The one binding fill rule:
+// a cell adjacent to route position p never receives the letter the walk needs NEXT
+// from p, so along the intended route the next needed letter never appears twice in
+// the bunny's neighbourhood — decoys cannot shadow the marked route ("no trivial
+// shortcut" around the start and beyond, spec/01) and wrong-branch dead ends stay
+// rare (backtracking covers the rest). Fill never touches a route cell, so it can
+// never break the carved walk.
+function fillBoard(rng, carved, n, params, words, locale) {
   const key = (r, c) => r + ',' + c;
   const cells = [];
   for (let r = 0; r < n; r++) {
@@ -717,6 +751,19 @@ function fillBoard(rng, carved, n, params, words) {
     }
     cells.push(row);
   }
+  // forbidden(r,c) = the next-needed letters of all adjacent route positions.
+  const forbidden = new Map();
+  for (let i = 0; i + 1 < carved.route.length; i++) {
+    const p = carved.route[i];
+    const next = carved.letterAt.get(key(carved.route[i + 1].r, carved.route[i + 1].c));
+    for (const d of DIRS8) {
+      const r = p.r + d[0], c = p.c + d[1];
+      if (r < 0 || r >= n || c < 0 || c >= n) continue;
+      const k = key(r, c);
+      if (!forbidden.has(k)) forbidden.set(k, new Set());
+      forbidden.get(k).add(next);
+    }
+  }
   const free = [];
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (cells[r][c] === null) free.push({ r, c });
   for (const w of pickDistinct(rng, free, Math.min(params.wallCount, free.length))) cells[w.r][w.c] = '#';
@@ -724,52 +771,15 @@ function fillBoard(rng, carved, n, params, words) {
   for (const w of words) letterPool.push(...w.word);
   for (const f of free) {
     if (cells[f.r][f.c] !== null) continue; // became a wall
-    cells[f.r][f.c] = (letterPool.length > 0 && rng() < params.decoyDensity)
-      ? letterPool[randInt(rng, letterPool.length)]
-      : '.';
+    const banned = forbidden.get(key(f.r, f.c));
+    const ok = (ch) => !banned || !banned.has(ch);
+    const tempting = letterPool.filter(ok);
+    const pool = (tempting.length > 0 && rng() < params.decoyDensity)
+      ? tempting
+      : ALPHABETS[locale].filter(ok); // >= 26 letters, banned <= 8: never empty
+    cells[f.r][f.c] = pool[randInt(rng, pool.length)];
   }
   return cells.map(row => row.join(''));
-}
-
-// Every letter cell the bunny can EVER enter: a full BFS over applyStep states (the
-// SAME transition as the runtime and the oracle), depth <= maxMoves — the exact
-// reading of spec/03's "can't participate in a valid route": a letter cell
-// participates iff some legal walk enters it within the level's search bound.
-function enterableLetterCells(level) {
-  const grid = new WordGrid(level);
-  const keyOf = s => s.r + ',' + s.c + '|' + s.wordIndex + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
-  let frontier = [initialState(grid)];
-  const seen = new Set([keyOf(frontier[0])]);
-  const entered = new Set();
-  for (let depth = 1; depth <= grid.maxMoves && frontier.length > 0; depth++) {
-    const next = [];
-    for (const s of frontier) {
-      for (const d of DIRS8) {
-        const res = applyStep(grid, s, d[0], d[1]);
-        if (!res) continue;
-        if (grid.isLetter(res.state.r, res.state.c)) entered.add(res.state.r + ',' + res.state.c);
-        if (res.state.won) continue; // terminal — no steps after the win
-        const k = keyOf(res.state);
-        if (seen.has(k)) continue;
-        seen.add(k);
-        next.push(res.state);
-      }
-    }
-    frontier = next;
-  }
-  return entered;
-}
-
-// reachableCleanup (spec/03 step 4): demote every never-enterable letter cell to
-// floor — no stranded letters (L7), exactly like the math game removes stranded
-// operators. Letter -> floor only ADDS reachability (floor is unconditionally
-// walkable, a letter cell is conditionally enterable), so one simultaneous pass is
-// sound: every kept letter cell stays enterable on the cleaned board.
-function reachableCleanup(level) {
-  const entered = enterableLetterCells(level);
-  level.cells = level.cells.map((row, r) => [...row].map((ch, c) =>
-    (ch !== '.' && ch !== '#' && !entered.has(r + ',' + c)) ? '.' : ch).join(''));
-  return level;
 }
 
 // The shared catalog window for a difficulty: concepts that exist in the locale, have
@@ -811,12 +821,11 @@ function generateCore(params, seed, locale) {
         locale,
         grid: { rows: n, cols: n },
         start: { r: carved.start.r, c: carved.start.c },
-        cells: fillBoard(rng, carved, n, params, words),
+        cells: fillBoard(rng, carved, n, params, words, locale),
         words,
-        maxMoves: (carved.route.length - 1) + n // carved walk + headroom for detours
+        maxMoves: (carved.route.length - 1) + n // carved walk + search headroom
       };
-      reachableCleanup(level);
-      const res = solveLevel(level); // spec/03 step 5: verify with the independent oracle
+      const res = solveLevel(level); // spec/03 step 4: verify with the independent oracle
       if (res.solvable && res.minMoves <= level.maxMoves) return { level, route: carved.route };
     }
   }
@@ -886,10 +895,11 @@ const HELP_FIXED = ['hat', 'bus', 'arm', 'ear', 'car'];
 // (d, locale) — help draws no runtime seed, so it is deterministic like Campaign/
 // Preset. [DECISION-H]: the words come from the player's CURRENT difficulty window —
 // the HELP_WORDS shortest eligible words (ties keep catalog order; sort is stable) —
-// falling back to the fixed easy set at d = 1. Boards are deliberately bare (no
-// walls, no decoys: every letter cell belongs to the carved route) because the UI
-// highlights the oracle route and the child spells along it; temptation is the
-// game's job, not the tutorial's.
+// falling back to the fixed easy set at d = 1. Boards are deliberately gentle: no
+// walls and ZERO tempting decoys (the full-grid fill is plain alphabet letters that
+// never duplicate a needed letter next to the route) because the UI highlights the
+// oracle route and the child spells along it; temptation is the game's job, not the
+// tutorial's.
 function genHelp(d, locale) {
   const params = difficultyParams(d);
   params.d = d;
@@ -913,7 +923,7 @@ function genHelp(d, locale) {
         locale,
         grid: { rows: HELP_GRID, cols: HELP_GRID },
         start: { r: carved.start.r, c: carved.start.c },
-        cells: fillBoard(rng, carved, HELP_GRID, { wallCount: 0, decoyDensity: 0 }, words),
+        cells: fillBoard(rng, carved, HELP_GRID, { wallCount: 0, decoyDensity: 0 }, words, locale),
         words,
         maxMoves: (carved.route.length - 1) + HELP_GRID
       };
@@ -1145,6 +1155,7 @@ function starsFor(moves, minMoves) {
 const game = {
   d: 1, seed: 0,       // seed of the LIVE level (detSeed(d) or Random's drawn seed)
   level: null, grid: null, state: null, solved: null,
+  history: null,       // the walk so far (applyMove's stack); state === its last entry
   cellEls: [],         // [r][c] -> board cell element
   hubView: 'main',     // which hub panel is showing: 'main' | 'preset' | 'random'
   facing: 'F',         // sprite pose (T-012): 'L' | 'R' | 'F'(ront) — cosmetic only
@@ -1292,6 +1303,18 @@ function clearLit() {
   for (const row of game.cellEls) for (const el of row) el.classList.remove('lit');
 }
 
+// Repaint the current word's walked cells from the engine state itself (visited holds
+// their keys) — the one source that stays correct through backtracks, including a
+// back-step that re-opens a just-completed word.
+function repaintLit() {
+  clearLit();
+  if (!game.state || game.state.won) return;
+  for (const key of game.state.visited) {
+    const rc = key.split(',');
+    game.cellEls[Number(rc[0])][Number(rc[1])].classList.add('lit');
+  }
+}
+
 // Soft rejected-move cue ([DECISION-A]): shake the tapped cell, no penalty.
 function rejectCue(r, c) {
   if (r < 0 || r >= game.grid.rows || c < 0 || c >= game.grid.cols) return;
@@ -1307,26 +1330,27 @@ function showOverlay() {
   $('[data-overlay]').hidden = false;
 }
 
-// The runtime move: applyStep decides EVERYTHING (legality, word progress, win); this
-// function only paints the outcome.
+// The runtime move: applyMove decides EVERYTHING (legality, word progress, win,
+// backtracking [DECISION-C]); this function only paints the outcome.
 function move(dr, dc) {
   if (!game.state || game.state.won) return;
-  const res = applyStep(game.grid, game.state, dr, dc);
+  const res = applyMove(game.grid, game.history, dr, dc);
   if (!res) {
     rejectCue(game.state.r + dr, game.state.c + dc);
     return;
   }
-  game.state = res.state;
-  // Sprite pose only (T-012) — rules came from applyStep above; vertical steps keep
+  game.history = res.history;
+  game.state = res.history[res.history.length - 1];
+  // Sprite pose only (T-012) — rules came from applyMove above; vertical steps keep
   // the front pose like the math game.
   if (dc !== 0) game.facing = dc < 0 ? 'L' : 'R'; else game.facing = 'F';
   placeBunny(true);
-  if (res.event === 'reset') clearLit();
-  if (res.event === 'letter') game.cellEls[res.state.r][res.state.c].classList.add('lit');
+  if (res.event === 'letter' || res.event === 'back') repaintLit();
   if (res.event === 'word' || res.event === 'win') {
-    game.cellEls[res.state.r][res.state.c].classList.add('lit');
-    // brief flash of the completed word, then the board calms down again
-    setTimeout(clearLit, 350);
+    game.cellEls[game.state.r][game.state.c].classList.add('lit');
+    // brief flash of the completed word, then repaint from the live state (calm
+    // board — unless a back-step re-opened the word in the meantime)
+    setTimeout(repaintLit, 350);
   }
   renderHud();
   setMarker();
@@ -1350,6 +1374,7 @@ function presentLevel(level) {
   game.level = level;
   game.grid = new WordGrid(level);
   game.state = initialState(game.grid);
+  game.history = [game.state];
   game.solved = solveLevel(level);
   game.facing = 'F';
   game.hopping = false;
@@ -1477,9 +1502,9 @@ function startHelp() {
   loadHelpStep();
 }
 
-// Light the oracle's optimal walk ("highlighted route", spec/05): travel floors get a
-// tint, letter tiles an accent edge. buildBoard recreates the cells, so each step
-// starts with a clean board.
+// Light the oracle's optimal walk ("highlighted route", spec/05): every route tile
+// gets an accent edge. buildBoard recreates the cells, so each step starts with a
+// clean board.
 function paintGuide() {
   for (const cell of game.solved.route) {
     game.cellEls[cell.r][cell.c].classList.add('guide');
@@ -1795,6 +1820,7 @@ window.BWQ = {
   move,
   level: () => game.level,
   state: () => game.state,
+  history: () => game.history,
   solved: () => game.solved,
   startQuiz, closeQuiz, quizSeed,
   quiz: () => quiz,

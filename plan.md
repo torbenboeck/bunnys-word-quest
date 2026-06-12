@@ -31,8 +31,10 @@ acceptable until the pixel-art set is frozen.
 
 ## Key decisions (see spec/ for detail)
 - `[DECISION]` Fork the math codebase; no shared library until both games are real.
-- `[DECISION]` Mixed board: letter cells (word + decoy) + floor (start/travel) + walls + (later) teleporters.
-- `[DECISION]` One continuous chained route; words are contiguous 8-dir sub-paths; travel over floor cells.
+- `[DECISION]` Full letter grid (supersedes the early "mixed board" sketch): every cell carries
+  a letter except the single empty start cell and any walls + (later) teleporters.
+- `[DECISION]` One continuous gap-free chained route; words are contiguous 8-dir sub-paths,
+  back-to-back; a step is legal only onto the next needed letter; stepping back undoes.
 - `[DECISION]` Image is shared across locales; the puzzle is generated **per locale** (word length differs).
 - `[DECISION]` Difficulty scales on word count + board size; targets stay child-readable.
 - **No `[OPEN]` items remain** — the spec is feature-complete; Ralph can run the queue end to end.

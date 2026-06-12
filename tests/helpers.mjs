@@ -28,9 +28,9 @@ export function engineSource() {
 // Evaluate the engine region (node-side, DOM-free by construction) and hand back its API.
 export function extractEngine() {
   return new Function(engineSource() +
-    '\nreturn { DIRS8, ROUTE_CAP, WordGrid, initialState, applyStep, solveLevel,' +
-    ' mulberry32, detSeed, difficultyParams, CATALOG, carveRoute, fillBoard,' +
-    ' enterableLetterCells, reachableCleanup, generateCore, genLevel,' +
+    '\nreturn { DIRS8, ROUTE_CAP, WordGrid, initialState, applyStep, applyMove, solveLevel,' +
+    ' mulberry32, detSeed, difficultyParams, CATALOG, ALPHABETS, carveRoute, fillBoard,' +
+    ' generateCore, genLevel,' +
     ' eligibleConcepts, genQuiz, QUIZ_DISTRACTORS,' +
     ' genHelp, HELP_WORDS, HELP_GRID, HELP_FIXED };')();
 }

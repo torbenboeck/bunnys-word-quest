@@ -21,10 +21,13 @@ const { INLINE_DICTS } = extractDicts();
 const { CATALOG } = extractEngine();
 const pageScript = fs.readFileSync(SRC_PATH, 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 
-test('runtime move() delegates to the shared applyStep transition', () => {
-  // The wrapper pattern: exactly the engine transition decides each step.
-  assert.match(ui, /applyStep\(game\.grid,\s*game\.state,\s*dr,\s*dc\)/,
-    'move() must call applyStep on the live grid/state');
+test('runtime move() delegates to the shared applyMove transition', () => {
+  // The wrapper pattern: exactly the engine transition (applyStep + backtracking)
+  // decides each step — the UI never reimplements legality.
+  assert.match(ui, /applyMove\(game\.grid,\s*game\.history,\s*dr,\s*dc\)/,
+    'move() must call applyMove on the live grid/history');
+  assert.doesNotMatch(ui, /applyStep\(/,
+    'the UI goes through applyMove only — applyStep is the engine-internal forward rule');
 });
 
 test('UI layer never reimplements rules or mutates engine state', () => {

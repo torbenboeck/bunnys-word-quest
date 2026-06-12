@@ -64,8 +64,8 @@ for (const c of genCases) {
   c.level = level;
   c.expected = { solvable: res.solvable, minMoves: res.minMoves, wordPaths: res.wordPaths };
   const words = level.words.map((w) => w.word).join(', ');
-  c.notes = `Freeze of genLevel(${d}, detSeed(${d}), '${locale}') against the BINDING T-006 catalog `
-    + `(deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). `
+  c.notes = `Freeze of genLevel(${d}, detSeed(${d}), '${locale}') under the T-014 full-letter-grid `
+    + `rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). `
     + `${level.grid.rows}x${level.grid.cols}, word chain: ${words}; oracle minMoves ${res.minMoves} `
     + `<= maxMoves ${level.maxMoves}.`;
   console.log(`${c.name}: ${level.grid.rows}x${level.grid.cols} [${words}] minMoves=${res.minMoves} maxMoves=${level.maxMoves}`);

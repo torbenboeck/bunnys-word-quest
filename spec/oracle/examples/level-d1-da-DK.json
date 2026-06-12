@@ -4,13 +4,13 @@
   "seed": 1,
   "locale": "da-DK",
   "grid": { "rows": 5, "cols": 5 },
-  "start": { "r": 0, "c": 0 },
+  "start": { "r": 1, "c": 0 },
   "cells": [
-    ".....",
-    ".SOL.",
-    ".....",
-    "..K..",
-    "....."
+    "KMTPE",
+    ".SOLD",
+    "BRNGF",
+    "HUKMT",
+    "ABDEG"
   ],
   "words": [
     { "concept": "sun", "word": "SOL" }

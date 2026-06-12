@@ -114,7 +114,11 @@ const SEMANTIC_REJECTED = [
     l.teleporters = [{ a: { r: 1, c: 1 }, b: { r: 0, c: 4 } }];
   }],
   ["fewer letter cells than word letters", (l) => {
-    l.words.push({ concept: "moon", word: "MÅNE" });
+    // the full-grid baseline has plenty of letters — demand more than the board holds
+    const cap = [...l.cells.join("")].filter((ch) => ch !== "." && ch !== "#").length;
+    while (l.words.reduce((n, w) => n + [...w.word].length, 0) <= cap) {
+      l.words.push({ concept: "moon", word: "MÅNE" });
+    }
   }]
 ];
 

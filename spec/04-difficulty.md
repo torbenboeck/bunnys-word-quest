@@ -15,12 +15,15 @@ U+221E, not a digit) drives everything, as in the math game. Difficulty scales o
 | 11+ | →12×12 (cap) | 4–6    | 4–7         | many  | high   | (v2) |
 
 `difficultyParams(d)` returns `{ gridSize, wordCount, maxWordLen, wallCount, decoyDensity,
-teleporters }`. Growth is gentle and monotonic; `d=1` is trivially easy (one short word, no
-walls, no decoys) so a 5-year-old succeeds immediately.
+teleporters }`. The board is always a **full letter grid** (spec/01), so "decoys" measures
+**temptation**, not emptiness: `decoyDensity` is the share of fill letters drawn from the
+level's own words (the rest are plain alphabet letters, and no fill letter ever duplicates a
+needed letter next to the route — spec/03). Growth is gentle and monotonic; `d=1` is trivially
+easy (one short word, no walls, zero tempting decoys) so a 5-year-old succeeds immediately.
 
 ## Constraints
 - **Board size cap 12×12** (mobile readability), same spirit as the math game's target cap.
-- Word length must fit the board with room for the other words' paths + travel; the generator
+- Word length must fit the board with room for the other words' paths; the generator
   rejects combinations that don't fit and reduces word count/length before growing the grid.
 - `[DECISION-F]` **Tile sizing on mobile.** Tiles shrink to fit the viewport **down to a
   minimum legible size of 32 CSS px**. If a board at minimum tile size exceeds the viewport

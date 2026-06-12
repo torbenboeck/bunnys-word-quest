@@ -1,17 +1,17 @@
 {
-  "$comment": "T-004: frozen executable-oracle cases (spec/03 'Executable oracle file'). Each case maps a (d, seed, locale)-keyed level (validating against level.schema.json) to its expected solveLevel result {solvable, minMoves, wordPaths} — HAND-COMPUTED on the printed grids so the oracle is checked against the spec, not against itself. tests/oracle-levels.test.mjs loads this file, so spec and tests cannot drift. source: 'hand-authored' cases pin solveLevel/applyStep semantics; T-005 appends source: 'generator' cases frozen from genLevel output (for those the test additionally asserts genLevel(d, seed, locale) reproduces the level exactly, invariant L8). oracleBehaviourPin: true marks a case as a NON-SHIPPABLE solver-contract pin (spec/oracle/README.md 'One shape, three uses'): exempt from the shippable-level invariants L5-L8 — the test enforces L5 on every case WITHOUT the flag. Every hand-authored case's wordPaths are FORCED (unique across all shortest routes), so those expectations never depend on BFS tie-breaking. Generator cases instead freeze genLevel's output AND solveLevel's deterministic result verbatim — campaign levels are a pure function of (d, seed=detSeed(d), locale), so any engine change that alters generation or BFS tie-breaking fails the freeze loudly (the drift alarm working as intended: refreeze deliberately or fix the regression). See spec/oracle/README.md.",
+  "$comment": "T-004 (revised by T-014, full letter grid): frozen executable-oracle cases (spec/03 'Executable oracle file'). Each case maps a (d, seed, locale)-keyed level (validating against level.schema.json) to its expected solveLevel result {solvable, minMoves, wordPaths} — HAND-COMPUTED on the printed grids so the oracle is checked against the spec, not against itself. tests/oracle-levels.test.mjs loads this file, so spec and tests cannot drift. source: 'hand-authored' cases pin solveLevel/applyStep semantics under the full-letter-grid rules (a step is legal ONLY onto the next needed letter; words run back-to-back; NO floor travel — minMoves always equals the words' total letter count); they may use floor '.' as INERT filler beyond the start cell to keep hand-verification tractable (floor is never enterable; only generator-emitted boards must be full letter grids). source: 'generator' cases are frozen from genLevel output (for those the test additionally asserts genLevel(d, seed, locale) reproduces the level exactly, invariant L8). oracleBehaviourPin: true marks a case as a NON-SHIPPABLE solver-contract pin (spec/oracle/README.md 'One shape, three uses'): exempt from the shippable-level invariants L5-L8 — the test enforces L5 on every case WITHOUT the flag. Every hand-authored case's wordPaths are FORCED (unique across all shortest routes: along each route the next needed letter appears exactly once in the bunny's neighbourhood), so those expectations never depend on BFS tie-breaking. Generator cases instead freeze genLevel's output AND solveLevel's deterministic result verbatim — campaign levels are a pure function of (d, seed=detSeed(d), locale), so any engine change that alters generation or BFS tie-breaking fails the freeze loudly (the drift alarm working as intended: refreeze deliberately or fix the regression). See spec/oracle/README.md.",
   "cases": [
     {
-      "name": "d1-da-straight-word",
+      "name": "d1-da-straight-word-maxmoves-exact",
       "source": "hand-authored",
-      "notes": "Smallest shape: one 3-letter word, one decoy, no walls. Diagonal opener (0,0)->S(1,1) then O, L: minMoves 3.",
+      "notes": "Smallest shape under the full-grid rules: start (1,0) adjacent to S, then O, L — gap-free, minMoves 3 = word length. maxMoves is EXACTLY 3: pins that maxMoves is an inclusive search bound, not headroom (spec/oracle/README.md). The decoy K is inert filler.",
       "level": {
         "schemaVersion": 1,
         "d": 1,
         "seed": 2,
         "locale": "da-DK",
         "grid": { "rows": 5, "cols": 5 },
-        "start": { "r": 0, "c": 0 },
+        "start": { "r": 1, "c": 0 },
         "cells": [
           ".....",
           ".SOL.",
@@ -20,7 +20,7 @@
           "....."
         ],
         "words": [{ "concept": "sun", "word": "SOL" }],
-        "maxMoves": 20
+        "maxMoves": 3
       },
       "expected": {
         "solvable": true,
@@ -31,45 +31,45 @@
       }
     },
     {
-      "name": "d1-en-travel-then-word-maxmoves-exact",
+      "name": "d1-en-full-grid-dead-end-decoy",
       "source": "hand-authored",
-      "notes": "Start far from the word: 3 forced diagonal travel steps (4,4)->(3,3)->(2,2)->S(1,1), then U, N. minMoves 5 and maxMoves is EXACTLY 5: pins that maxMoves is an inclusive search bound, not headroom (spec/oracle/README.md).",
+      "notes": "A FULL letter grid (every cell but the start carries a letter, spec/01). From S two U's are adjacent; the decoy U(1,1) has no adjacent N, so it is a dead-end branch the runtime escapes by backtracking ([DECISION-C]) — the forward-only oracle is unaffected: the single winning walk is S(2,1) U(2,2) N(2,3), minMoves 3.",
       "level": {
         "schemaVersion": 1,
         "d": 1,
         "seed": 3,
         "locale": "en-US",
         "grid": { "rows": 5, "cols": 5 },
-        "start": { "r": 4, "c": 4 },
+        "start": { "r": 2, "c": 0 },
         "cells": [
-          ".....",
-          ".SUN.",
-          ".....",
-          ".....",
-          "....."
+          "BTKPM",
+          "DUREL",
+          ".SUNG",
+          "FHKBT",
+          "MEDRW"
         ],
         "words": [{ "concept": "sun", "word": "SUN" }],
-        "maxMoves": 5
+        "maxMoves": 8
       },
       "expected": {
         "solvable": true,
-        "minMoves": 5,
+        "minMoves": 3,
         "wordPaths": [
-          [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }]
+          [{ "r": 2, "c": 1 }, { "r": 2, "c": 2 }, { "r": 2, "c": 3 }]
         ]
       }
     },
     {
       "name": "d1-de-diacritic-tile",
       "source": "hand-authored",
-      "notes": "German Ü is a first-class single tile ([DECISION-D] spec/02): TÜR is three cells. minMoves 3.",
+      "notes": "German Ü is a first-class single tile ([DECISION-D] spec/02): TÜR is three cells, entered directly from the adjacent start. minMoves 3.",
       "level": {
         "schemaVersion": 1,
         "d": 1,
         "seed": 4,
         "locale": "de-DE",
         "grid": { "rows": 5, "cols": 5 },
-        "start": { "r": 0, "c": 0 },
+        "start": { "r": 1, "c": 0 },
         "cells": [
           ".....",
           ".TÜR.",
@@ -91,14 +91,14 @@
     {
       "name": "d2-en-double-letter",
       "source": "hand-authored",
-      "notes": "MOON needs TWO distinct O tiles (Boggle rule: no reuse within a word, spec/01). Laid in a straight line so the path is forced: from M(1,1) only O(1,2) is adjacent, then O(1,3), N(1,4). minMoves 4.",
+      "notes": "MOON needs TWO distinct O tiles (Boggle rule: no reuse within a word, spec/01). Laid in a straight line from the adjacent start so the path is forced: from M(1,1) only O(1,2) is adjacent, then O(1,3), N(1,4). minMoves 4.",
       "level": {
         "schemaVersion": 1,
         "d": 2,
         "seed": 8,
         "locale": "en-US",
         "grid": { "rows": 6, "cols": 6 },
-        "start": { "r": 0, "c": 0 },
+        "start": { "r": 1, "c": 0 },
         "cells": [
           "......",
           ".MOON.",
@@ -119,10 +119,10 @@
       }
     },
     {
-      "name": "d2-en-unsolvable-walled-word",
+      "name": "d2-en-unsolvable-unreachable-word",
       "source": "hand-authored",
       "oracleBehaviourPin": true,
-      "notes": "ORACLE-BEHAVIOUR pin, not a shippable level (the T-005 generator rejects-and-rerolls exactly this): CAT is sealed behind walls, so no chained route exists. Expected contract when unsolvable: solvable false, minMoves -1, wordPaths [].",
+      "notes": "ORACLE-BEHAVIOUR pin, not a shippable level (the generator rejects-and-rerolls exactly this): CAT is intact but no C is adjacent to the start — under the retired mixed-board rules the bunny would have travelled over floor; the full-letter-grid rules ([DECISION-A]: a step is legal only onto the next needed letter) have no travel, so no chained route exists. Expected contract when unsolvable: solvable false, minMoves -1, wordPaths [].",
       "level": {
         "schemaVersion": 1,
         "d": 2,
@@ -132,9 +132,9 @@
         "start": { "r": 0, "c": 0 },
         "cells": [
           "......",
-          "#####.",
-          "#CAT##",
-          "######",
+          "......",
+          "...CAT",
+          "......",
           "......",
           "......"
         ],
@@ -148,54 +148,24 @@
       }
     },
     {
-      "name": "d3-en-wall-detour",
+      "name": "d4-da-two-words-back-to-back-diacritic",
       "source": "hand-authored",
-      "notes": "A wall row with a single gap at (1,5) forces a detour: 5 travel steps to the gap (Chebyshev((0,0),(1,5)) = 5), 4 more to C(3,1) (Chebyshev((1,5),(3,1)) = 4 over floor), then A, T. minMoves 11.",
-      "level": {
-        "schemaVersion": 1,
-        "d": 3,
-        "seed": 9,
-        "locale": "en-US",
-        "grid": { "rows": 6, "cols": 6 },
-        "start": { "r": 0, "c": 0 },
-        "cells": [
-          "......",
-          "#####.",
-          "......",
-          ".CAT..",
-          "......",
-          "....B."
-        ],
-        "words": [{ "concept": "cat", "word": "CAT" }],
-        "maxMoves": 20
-      },
-      "expected": {
-        "solvable": true,
-        "minMoves": 11,
-        "wordPaths": [
-          [{ "r": 3, "c": 1 }, { "r": 3, "c": 2 }, { "r": 3, "c": 3 }]
-        ]
-      }
-    },
-    {
-      "name": "d4-da-two-words-diacritic",
-      "source": "hand-authored",
-      "notes": "Two-word chain with a Danish Æ tile. ÆBLE: 4 moves from start. Travel E(1,4)->S(4,2): Chebyshev 3 over floor. SOL: +2. minMoves 9. SOL's L is forced to (4,4) — ÆBLE's L(1,3) is not adjacent to O(4,3).",
+      "notes": "Two-word chain with a Danish Æ tile, words BACK-TO-BACK (spec/01: w2[0] adjacent to w1's last cell, no travel gap): ÆBLE from the start, then S(2,5) diagonal from E(1,4), O(3,4), L(4,3). Every next needed letter is unique in its neighbourhood, so the walk is forced. minMoves 7 = 4 + 3.",
       "level": {
         "schemaVersion": 1,
         "d": 4,
         "seed": 21,
         "locale": "da-DK",
         "grid": { "rows": 7, "cols": 7 },
-        "start": { "r": 0, "c": 0 },
+        "start": { "r": 1, "c": 0 },
         "cells": [
           ".......",
           ".ÆBLE..",
-          "......K",
-          ".......",
-          "..SOL..",
-          ".......",
-          "....#.."
+          "..K..S.",
+          "....O..",
+          "...L...",
+          ".....#.",
+          "......."
         ],
         "words": [
           { "concept": "apple", "word": "ÆBLE" },
@@ -205,31 +175,31 @@
       },
       "expected": {
         "solvable": true,
-        "minMoves": 9,
+        "minMoves": 7,
         "wordPaths": [
           [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }, { "r": 1, "c": 4 }],
-          [{ "r": 4, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 4 }]
+          [{ "r": 2, "c": 5 }, { "r": 3, "c": 4 }, { "r": 4, "c": 3 }]
         ]
       }
     },
     {
       "name": "d5-de-two-words-ss-normalised",
       "source": "hand-authored",
-      "notes": "German Fuß is stored as FUSS ([DECISION-D]: ß never appears; the double S takes two distinct tiles). BÄR: 3 moves. Travel R(1,3)->F(4,2): Chebyshev 3 over floor around the (3,3) wall. FUSS: +3. minMoves 9.",
+      "notes": "German Fuß is stored as FUSS ([DECISION-D]: ß never appears; the double S takes two distinct tiles). BÄR from the start, then back-to-back F(2,4) diagonal from R(1,3), U, S, S straight down. minMoves 7 = 3 + 4.",
       "level": {
         "schemaVersion": 1,
         "d": 5,
         "seed": 14,
         "locale": "de-DE",
         "grid": { "rows": 7, "cols": 7 },
-        "start": { "r": 0, "c": 0 },
+        "start": { "r": 1, "c": 0 },
         "cells": [
           ".......",
           ".BÄR...",
-          ".......",
-          "...#...",
-          "..FUSS.",
-          ".......",
+          "....F..",
+          "..#.U..",
+          "....S..",
+          "....S..",
           "......."
         ],
         "words": [
@@ -240,68 +210,66 @@
       },
       "expected": {
         "solvable": true,
-        "minMoves": 9,
+        "minMoves": 7,
         "wordPaths": [
           [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }],
-          [{ "r": 4, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 4 }, { "r": 4, "c": 5 }]
+          [{ "r": 2, "c": 4 }, { "r": 3, "c": 4 }, { "r": 4, "c": 4 }, { "r": 5, "c": 4 }]
         ]
       }
     },
     {
-      "name": "d6-da-cross-word-reuse-option-a",
+      "name": "d6-en-cross-word-reuse-option-a",
       "source": "hand-authored",
-      "oracleBehaviourPin": true,
-      "notes": "ORACLE-BEHAVIOUR pin for Option A (docs/decisions.md, spec/01): the runtime imposes no cross-word reuse restriction. LAMPE's only usable L is SOL's final L(1,3) (the decoy L(6,6) has no adjacent A), so the route must step off to floor and back onto the just-used cell: SOL 3 + off/on 2 + AMPE 4 = minMoves 9. Generated levels never NEED this (distinct-cells placement guarantee) — the oracle must still allow it.",
+      "notes": "Pin for Option A (docs/decisions.md, spec/01): the runtime imposes no cross-word reuse restriction. NET, then PEN starts on the fresh P(0,3) adjacent to T and MUST re-enter the same E(1,2) and N(1,1) cells word 1 used (each is the only one on the board). Generated levels never NEED this (distinct-cells placement guarantee) — the oracle must still allow it. minMoves 6 = 3 + 3; the decoys K, M keep L4 honest.",
       "level": {
         "schemaVersion": 1,
         "d": 6,
         "seed": 33,
-        "locale": "da-DK",
-        "grid": { "rows": 7, "cols": 7 },
+        "locale": "en-US",
+        "grid": { "rows": 6, "cols": 6 },
         "start": { "r": 0, "c": 0 },
         "cells": [
-          ".......",
-          ".SOL...",
-          "...A...",
-          "...M...",
-          "...P...",
-          "...E...",
-          "......L"
+          "...P..",
+          ".NET..",
+          ".....M",
+          "..K...",
+          "......",
+          "......"
         ],
         "words": [
-          { "concept": "sun", "word": "SOL" },
-          { "concept": "lamp", "word": "LAMPE" }
+          { "concept": "net", "word": "NET" },
+          { "concept": "pen", "word": "PEN" }
         ],
         "maxMoves": 30
       },
       "expected": {
         "solvable": true,
-        "minMoves": 9,
+        "minMoves": 6,
         "wordPaths": [
           [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }],
-          [{ "r": 1, "c": 3 }, { "r": 2, "c": 3 }, { "r": 3, "c": 3 }, { "r": 4, "c": 3 }, { "r": 5, "c": 3 }]
+          [{ "r": 0, "c": 3 }, { "r": 1, "c": 2 }, { "r": 1, "c": 1 }]
         ]
       }
     },
     {
       "name": "d7-en-three-word-chain",
       "source": "hand-authored",
-      "notes": "Three-word chain, the level shape at full stretch. STAR 4 + travel Chebyshev((1,4),(3,3)) 2 + OON 3 + travel Chebyshev((3,6),(6,2)) 4 over floor past the (5,1) wall + HIP 3 = minMoves 16. Both S tiles are disambiguated by adjacency: only S(1,1) touches T(1,2), only S(6,2) touches H(6,3).",
+      "notes": "Three-word chain at full stretch, gap-free: STAR from the start, MOON from M(2,5) diagonal off R(1,4), SHIP from S(6,4) diagonal off N(5,5) — spelled right-to-left over a row reading PIHS (word order beats board order). Every junction letter is unique in its neighbourhood, so the walk is forced. minMoves 12 = 4 + 4 + 4.",
       "level": {
         "schemaVersion": 1,
         "d": 7,
         "seed": 40,
         "locale": "en-US",
         "grid": { "rows": 8, "cols": 8 },
-        "start": { "r": 0, "c": 0 },
+        "start": { "r": 1, "c": 0 },
         "cells": [
-          "........",
-          ".STAR.B.",
-          "........",
-          "...MOON.",
-          "........",
-          ".#......",
-          "..SHIP..",
+          "......B.",
+          ".STAR...",
+          ".....M..",
+          ".....O..",
+          ".#...O..",
+          ".....N..",
+          ".PIHS...",
           "K......."
         ],
         "words": [
@@ -313,18 +281,18 @@
       },
       "expected": {
         "solvable": true,
-        "minMoves": 16,
+        "minMoves": 12,
         "wordPaths": [
           [{ "r": 1, "c": 1 }, { "r": 1, "c": 2 }, { "r": 1, "c": 3 }, { "r": 1, "c": 4 }],
-          [{ "r": 3, "c": 3 }, { "r": 3, "c": 4 }, { "r": 3, "c": 5 }, { "r": 3, "c": 6 }],
-          [{ "r": 6, "c": 2 }, { "r": 6, "c": 3 }, { "r": 6, "c": 4 }, { "r": 6, "c": 5 }]
+          [{ "r": 2, "c": 5 }, { "r": 3, "c": 5 }, { "r": 4, "c": 5 }, { "r": 5, "c": 5 }],
+          [{ "r": 6, "c": 4 }, { "r": 6, "c": 3 }, { "r": 6, "c": 2 }, { "r": 6, "c": 1 }]
         ]
       }
     },
     {
       "name": "gen-d1-da-campaign",
       "source": "generator",
-      "notes": "Freeze of genLevel(1, detSeed(1), 'da-DK') against the BINDING T-006 catalog (deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). 5x5, word chain: ARM; oracle minMoves 3 <= maxMoves 8.",
+      "notes": "Freeze of genLevel(1, detSeed(1), 'da-DK') under the T-014 full-letter-grid rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). 5x5, word chain: ARM; oracle minMoves 3 <= maxMoves 8.",
       "level": {
         "schemaVersion": 1,
         "d": 1,
@@ -333,11 +301,11 @@
         "grid": { "rows": 5, "cols": 5 },
         "start": { "r": 4, "c": 0 },
         "cells": [
-          ".....",
-          ".....",
-          ".....",
-          "..M..",
-          ".AR.."
+          "BRDFL",
+          "FIOCZ",
+          "GPWIW",
+          "AXUÆX",
+          ".RMJB"
         ],
         "words": [{ "concept": "arm", "word": "ARM" }],
         "maxMoves": 8
@@ -346,14 +314,14 @@
         "solvable": true,
         "minMoves": 3,
         "wordPaths": [
-          [{ "r": 4, "c": 1 }, { "r": 4, "c": 2 }, { "r": 3, "c": 2 }]
+          [{ "r": 3, "c": 0 }, { "r": 4, "c": 1 }, { "r": 4, "c": 2 }]
         ]
       }
     },
     {
       "name": "gen-d4-en-campaign",
       "source": "generator",
-      "notes": "Freeze of genLevel(4, detSeed(4), 'en-US') against the BINDING T-006 catalog (deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). 7x7, word chain: MILK, SOUP; oracle minMoves 10 <= maxMoves 18.",
+      "notes": "Freeze of genLevel(4, detSeed(4), 'en-US') under the T-014 full-letter-grid rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). 7x7, word chain: MILK, SOUP; oracle minMoves 8 <= maxMoves 15.",
       "level": {
         "schemaVersion": 1,
         "d": 4,
@@ -362,33 +330,33 @@
         "grid": { "rows": 7, "cols": 7 },
         "start": { "r": 2, "c": 0 },
         "cells": [
-          ".......",
-          "S..#..P",
-          "..M#L.U",
-          "...IK.O",
-          "..#...S",
-          "...#...",
-          "......."
+          "TF#FIOK",
+          "A#UYSQV",
+          ".EM#FMZ",
+          "MEQNSCK",
+          "LIRMKVP",
+          "TKOJYCM",
+          "RWSUPR#"
         ],
         "words": [
           { "concept": "milk", "word": "MILK" },
           { "concept": "soup", "word": "SOUP" }
         ],
-        "maxMoves": 18
+        "maxMoves": 15
       },
       "expected": {
         "solvable": true,
-        "minMoves": 10,
+        "minMoves": 8,
         "wordPaths": [
-          [{ "r": 2, "c": 2 }, { "r": 3, "c": 3 }, { "r": 2, "c": 4 }, { "r": 3, "c": 4 }],
-          [{ "r": 4, "c": 6 }, { "r": 3, "c": 6 }, { "r": 2, "c": 6 }, { "r": 1, "c": 6 }]
+          [{ "r": 3, "c": 0 }, { "r": 4, "c": 1 }, { "r": 4, "c": 0 }, { "r": 5, "c": 1 }],
+          [{ "r": 6, "c": 2 }, { "r": 5, "c": 2 }, { "r": 6, "c": 3 }, { "r": 6, "c": 4 }]
         ]
       }
     },
     {
       "name": "gen-d9-de-campaign",
       "source": "generator",
-      "notes": "Freeze of genLevel(9, detSeed(9), 'de-DE') against the BINDING T-006 catalog (deliberate refreeze — the catalog change altered the generation stream; docs/decisions.md). 9x9, word chain: MILCH, WOLF, BALLON, ENTE; oracle minMoves 19 <= maxMoves 32.",
+      "notes": "Freeze of genLevel(9, detSeed(9), 'de-DE') under the T-014 full-letter-grid rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). 9x9, word chain: MILCH, WOLF, BALLON, ENTE; oracle minMoves 19 <= maxMoves 28.",
       "level": {
         "schemaVersion": 1,
         "d": 9,
@@ -397,15 +365,15 @@
         "grid": { "rows": 9, "cols": 9 },
         "start": { "r": 1, "c": 4 },
         "cells": [
-          "...M#....",
-          "CLI......",
-          "HO.F#....",
-          "W.LB#....",
-          "..A...M..",
-          "OL.....#.",
-          "LN.E#....",
-          ".NE......",
-          "ET...#..#"
+          "IWCLOÜÄQB",
+          "ZHOI.E#EA",
+          "XLFMEAYÜS",
+          "QÄBLNNCFE",
+          "ÄTLAOTL#J",
+          "EM#XEÖLRS",
+          "ÜKM#BF#L#",
+          "#HKRJRHET",
+          "VITEXNÄMH"
         ],
         "words": [
           { "concept": "milk", "word": "MILCH" },
@@ -413,16 +381,16 @@
           { "concept": "balloon", "word": "BALLON" },
           { "concept": "duck", "word": "ENTE" }
         ],
-        "maxMoves": 32
+        "maxMoves": 28
       },
       "expected": {
         "solvable": true,
         "minMoves": 19,
         "wordPaths": [
-          [{ "r": 0, "c": 3 }, { "r": 1, "c": 2 }, { "r": 1, "c": 1 }, { "r": 1, "c": 0 }, { "r": 2, "c": 0 }],
-          [{ "r": 3, "c": 0 }, { "r": 2, "c": 1 }, { "r": 3, "c": 2 }, { "r": 2, "c": 3 }],
-          [{ "r": 3, "c": 3 }, { "r": 4, "c": 2 }, { "r": 5, "c": 1 }, { "r": 6, "c": 0 }, { "r": 5, "c": 0 }, { "r": 6, "c": 1 }],
-          [{ "r": 7, "c": 2 }, { "r": 7, "c": 1 }, { "r": 8, "c": 1 }, { "r": 8, "c": 0 }]
+          [{ "r": 2, "c": 3 }, { "r": 1, "c": 3 }, { "r": 0, "c": 3 }, { "r": 0, "c": 2 }, { "r": 1, "c": 1 }],
+          [{ "r": 0, "c": 1 }, { "r": 1, "c": 2 }, { "r": 2, "c": 1 }, { "r": 2, "c": 2 }],
+          [{ "r": 3, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 2 }, { "r": 3, "c": 3 }, { "r": 4, "c": 4 }, { "r": 3, "c": 4 }],
+          [{ "r": 2, "c": 4 }, { "r": 3, "c": 4 }, { "r": 4, "c": 5 }, { "r": 5, "c": 4 }]
         ]
       }
     }
