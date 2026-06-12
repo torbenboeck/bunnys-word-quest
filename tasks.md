@@ -10,7 +10,11 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-016 **Top-bar icons, Rules explainer, and Help-as-hangman** (per revised `spec/05`):
+_(empty — all queued tasks are done; run /verify for the DONE signal)_
+
+## Done
+
+- [x] T-016 **Top-bar icons, Rules explainer, and Help-as-hangman** (per revised `spec/05`):
       (a) replace the text MENU/Hjælp buttons with **icon buttons** like the math game — Help is a
       **lightbulb** icon, plus a **Rules** icon; all with per-locale aria-labels; (b) add a
       **Rules explainer overlay** (illustrated, trilingual, first-run gated by
@@ -18,9 +22,26 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
       (c) **rework the Help flow** so it launches a short series of **hangman rounds** (reuse the
       T-009 quiz), NOT the mini-level walkthrough shipped in T-010. Returns to the interrupted
       level unchanged; no campaign-progress change.
-
-## Done
-
+      *(Done: top bar = three .icon-btn buttons (home/lightbulb/book svgs copied from the
+      math game's hudIcon set) with per-locale aria-label/title applied in localize() —
+      attributes only, never textContent (unit-pinned: would wipe the svg). Rules
+      explainer overlay: five legend-style rows (hat sprite -> picture-word idea, the
+      locale's 3-letter hat word as mini tiles, bunny-on-start-cell, wall, ⭐⭐⭐) each
+      beside a child-short sentence; 7 new ui.* keys in INLINE_DICTS ⇄ all three
+      dict-*.md; first-run gated by bunnys-word-quest-tutorial-seen written on
+      DISMISSAL, re-openable from the book icon, keyboard-guarded while open. Help
+      rework: genHelp now returns 5 deterministic hangman rounds (detSeed(d)^HELP_SALT
+      scheme kept; 5 shortest eligible words, HELP_FIXED at d=1) via quizRound — the
+      mask/distractor core factored out of genQuiz with its rng stream unchanged; the
+      quiz overlay gains series state (title = "Hjælp · i AF 5"), NEXT advances, BACK or
+      finishing uncovers the interrupted level literally untouched (no regeneration),
+      campaign progress unreachable. T-010 walkthrough (mini-level genHelp, .guide CSS,
+      help badges/branches) removed — superseded by the revised spec/05, recoverable in
+      git. ui-help tests rewritten, new ui-rules suite, fake-dom grew the rules overlay
+      + first-run seam, e2e suites pre-seed tutorial-seen like the splash skip, new
+      e2e-features [9] first-boot section, [data-rules] in the 44px tap-target check.
+      All suites + build + 360-level sweep green; review PASS cycle 1, three
+      non-blocking observations noted in the review file.)*
 - [x] T-015 **Polish parity with Bunny's Math Quest.** Bring the look/shell up to the math game's
       standard: (a) a proper mode-hub MENU screen styled like the math game (not the current bare
       hub); (b) use the Bluestar studio **logo** (`assets/bluestar-logo-on-dark*.png`) on a cold-load
