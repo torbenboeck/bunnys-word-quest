@@ -1,12 +1,13 @@
-// T-010: help flow (spec/05 [DECISION-H]). Two layers:
-//   1. genHelp (engine region): a pure function of (d, locale) returning 5 gentle
-//      single-word teaching levels — words drawn from the player's current difficulty
-//      window (the 5 shortest eligible), falling back to a fixed easy set at d = 1;
-//      boards carry no walls and no decoys, and every level is oracle-verified.
-//   2. The walkthrough UI under the fake DOM: the Help button, the highlighted oracle
-//      route, step-by-step play through the normal move(), no campaign unlock from
-//      help wins, retry-replays-the-step, return to the interrupted level, and the
-//      discard-on-explicit-load rule.
+// T-016: help flow (spec/05 [DECISION-H] revised — supersedes the T-010 walkthrough).
+// Two layers:
+//   1. genHelp (engine region): a pure function of (d, locale) returning 5 hangman
+//      rounds (the quizRound shape genQuiz also emits) — words drawn from the player's
+//      current difficulty window (the 5 shortest eligible), falling back to a fixed
+//      easy set at d = 1; every round obeys the [DECISION-G] mask/choices rules.
+//   2. The help-series UI under the fake DOM: the lightbulb opens the quiz overlay on
+//      round 1, NEXT advances through all 5 rounds, finishing or closing uncovers the
+//      interrupted level UNCHANGED (no regeneration, no progress change), explicit
+//      level loads discard the series, and the open-overlay guard holds.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -15,8 +16,8 @@ import { bootPage, fakeStorage } from './lib/fake-dom.mjs';
 
 const html = fs.readFileSync(SRC_PATH, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const { CATALOG, genHelp, HELP_WORDS, HELP_GRID, HELP_FIXED, difficultyParams,
-        eligibleConcepts, solveLevel } = extractEngine();
+const { CATALOG, genHelp, HELP_ROUNDS, HELP_FIXED, difficultyParams,
+        eligibleConcepts, QUIZ_DISTRACTORS } = extractEngine();
 const LOCALES = ['da-DK', 'en-US', 'de-DE'];
 
 // Deterministic stand-in for the one sanctioned Math.random (drawSeed) — same
@@ -36,55 +37,77 @@ function winLevel(BWQ) {
   assert.strictEqual(BWQ.state().won, true, 'oracle route wins through the runtime');
 }
 
-function cellAt(board, r, c) {
-  return board.children.find(el => el.dataset.r === String(r) && el.dataset.c === String(c));
+// Tap the needed letters until every masked slot is filled (tiles re-render per tap).
+function solveQuizRound(root, window) {
+  const q = window.BWQ.quiz();
+  const letters = [...q.data.word];
+  for (let guard = 0; guard < 20 && !q.filled.every(f => f); guard++) {
+    const m = q.filled.findIndex(f => !f);
+    const needed = letters[q.data.masked[m]];
+    const tile = root.querySelector('[data-quiz-letters]').children
+      .find((b, i) => b.textContent === needed && !q.used[i]);
+    assert.ok(tile, `an unused tile carries the needed letter "${needed}"`);
+    tile.fire('click');
+  }
+  assert.ok(q.filled.every(f => f), 'all masked slots filled');
 }
 
 /* ===== genHelp (engine) ===== */
 
-test('genHelp: 5 gentle, solvable, deterministic single-word boards across d × locales', () => {
+test('genHelp: 5 well-formed, deterministic hangman rounds across d × locales', () => {
   for (const locale of LOCALES) {
     for (const d of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 36]) {
-      const steps = genHelp(d, locale);
-      assert.deepStrictEqual(genHelp(d, locale), steps,
+      const rounds = genHelp(d, locale);
+      assert.deepStrictEqual(genHelp(d, locale), rounds,
         'genHelp is a pure function of (d, locale)');
-      assert.strictEqual(steps.length, HELP_WORDS, `d=${d} ${locale}: exactly 5 words`);
+      assert.strictEqual(rounds.length, HELP_ROUNDS, `d=${d} ${locale}: exactly 5 rounds`);
       const params = difficultyParams(d);
       params.d = d;
-      for (const level of steps) {
-        assert.strictEqual(level.words.length, 1, 'each step teaches ONE word');
-        assert.strictEqual(level.grid.rows, HELP_GRID);
-        assert.strictEqual(level.grid.cols, HELP_GRID);
-        const concept = CATALOG.find(c => c.id === level.words[0].concept);
-        assert.ok(concept, `concept "${level.words[0].concept}" is in the catalog`);
-        assert.strictEqual(level.words[0].word, concept.words[locale], 'word matches the catalog');
-        // gentle by design: no walls, no TEMPTING decoys — the full-grid fill
-        // (spec/01: every cell but the start carries a letter) never duplicates a
-        // needed letter next to the route, so the highlighted route stays the one
-        // walkable line.
-        const board = level.cells.join('');
-        assert.ok(!board.includes('#'), 'help boards have no walls');
-        assert.strictEqual([...board].filter(ch => ch === '.').length, 1,
-          'full letter grid: only the start cell is empty');
-        const res = solveLevel(level);
-        assert.strictEqual(res.solvable, true, 'every help board is oracle-solvable');
-        assert.ok(res.minMoves <= level.maxMoves, 'within the move bound');
-        assert.strictEqual(res.minMoves, [...level.words[0].word].length,
-          'gap-free: minMoves = word length');
+      const pool = eligibleConcepts(params, locale);
+      for (const round of rounds) {
+        const concept = CATALOG.find(c => c.id === round.concept);
+        assert.ok(concept, `concept "${round.concept}" is in the catalog`);
+        assert.strictEqual(round.word, concept.words[locale], 'word matches the catalog');
+        const letters = [...round.word];
+        // [DECISION-G] mask rules, identical to genQuiz: scaled count, >= 1 letter
+        // always visible, ascending distinct indices.
+        const expectMask = Math.min(letters.length - 1, 1 + Math.floor((d - 1) / 3));
+        assert.strictEqual(round.masked.length, expectMask, 'mask count follows the d scaling');
+        assert.ok(round.masked.length >= 1 && round.masked.length < letters.length,
+          'some letters masked, at least one visible');
+        for (let m = 1; m < round.masked.length; m++) {
+          assert.ok(round.masked[m] > round.masked[m - 1], 'masked indices ascend, distinct');
+        }
+        // choices = masked letters (multiset) + distractors that equal NO needed letter
+        const tiles = [...round.choices];
+        for (const pos of round.masked) {
+          const i = tiles.indexOf(letters[pos]);
+          assert.ok(i >= 0, `choices carry the masked letter "${letters[pos]}" (multiset)`);
+          tiles.splice(i, 1);
+        }
+        const needed = new Set(round.masked.map(pos => letters[pos]));
+        assert.strictEqual(tiles.length,
+          round.choices.length - round.masked.length, 'leftovers are the distractors');
+        assert.ok(tiles.length <= QUIZ_DISTRACTORS, 'at most QUIZ_DISTRACTORS distractors');
+        for (const ch of tiles) {
+          assert.ok(!needed.has(ch), `distractor "${ch}" never equals a needed letter`);
+        }
       }
       // [DECISION-H] word source: fixed easy set at d=1, else the 5 SHORTEST words
       // the player can meet at this d (the level generator's exact window).
       if (d === 1) {
-        assert.deepStrictEqual(steps.map(s => s.words[0].concept), HELP_FIXED,
-          'd=1 uses the fixed easy set');
+        assert.deepStrictEqual(rounds.map(r => r.concept), HELP_FIXED,
+          'd=1 uses the fixed easy set, in order');
       } else {
-        const pool = eligibleConcepts(params, locale);
         const poolLens = pool.map(c => [...c.words[locale]].length).sort((a, b) => a - b);
-        const pickedLens = steps.map(s => [...s.words[0].word].length);
-        assert.deepStrictEqual([...pickedLens].sort((a, b) => a - b), poolLens.slice(0, HELP_WORDS),
+        const pickedLens = rounds.map(r => [...r.word].length);
+        assert.deepStrictEqual([...pickedLens].sort((a, b) => a - b),
+          poolLens.slice(0, HELP_ROUNDS),
           `d=${d} ${locale}: help words are the 5 shortest eligible at this d`);
-        for (const level of steps) {
-          const concept = CATALOG.find(c => c.id === level.words[0].concept);
+        assert.strictEqual(new Set(rounds.map(r => r.concept)).size, HELP_ROUNDS,
+          'rounds use 5 distinct concepts');
+        for (const round of rounds) {
+          const concept = CATALOG.find(c => c.id === round.concept);
           assert.ok(concept.difficulty <= d, 'concept has unlocked at this difficulty');
         }
       }
@@ -104,78 +127,71 @@ test('genHelp: the d=1 fixed easy set is short in EVERY locale', () => {
   }
 });
 
-/* ===== walkthrough UI (fake DOM) ===== */
+/* ===== help-series UI (fake DOM) ===== */
 
-test('Help button: 5-step guided walkthrough, highlighted route, returns to the interrupted level', () => {
+test('lightbulb: a 5-round hangman series over the UNTOUCHED interrupted level', () => {
   const storage = fakeStorage();
-  const { window, root, board, overlay, nextBtn, helpBtn } = bootPage(script, storage);
+  const { window, root, helpBtn } = bootPage(script, storage);
   const BWQ = window.BWQ;
   const levelBefore = JSON.stringify(BWQ.level());
-  assert.strictEqual(helpBtn.textContent, 'Hjælp', 'the HUD shows the Help button');
-  // walk one step first — help must restore the level afterwards, not this progress
+  // walk one step first — the board must keep this progress through the whole series
   const route0 = BWQ.solved().route;
   BWQ.move(route0[1].r - route0[0].r, route0[1].c - route0[0].c);
+  const movesBefore = BWQ.state().moves;
   helpBtn.fire('click');
   const expected = BWQ.genHelp(1, 'da-DK');
-  assert.deepStrictEqual(BWQ.level(), expected[0], 'step 1 is genHelp(d, locale)[0]');
-  assert.strictEqual(root.querySelector('[data-level]').textContent, 'Hjælp',
-    'the level badge shows the help label');
-  assert.strictEqual(root.querySelector('[data-word-count]').textContent, 'ORD 1 AF 5',
-    'the word badge counts the walkthrough steps');
-  // the oracle route is highlighted — every route cell carries the guide class
-  for (const { r, c } of BWQ.solved().route) {
-    assert.ok(cellAt(board, r, c).classList.contains('guide'),
-      `route cell ${r},${c} is highlighted`);
-  }
-  // play all 5 steps through the normal runtime; wins never unlock campaign progress
-  for (let step = 0; step < 5; step++) {
-    assert.deepStrictEqual(BWQ.level(), expected[step], `step ${step + 1} board`);
-    winLevel(BWQ);
-    assert.strictEqual(overlay.hidden, false, 'the win overlay appears after a step');
+  const quizEl = root.querySelector('[data-quiz]');
+  assert.strictEqual(quizEl.hidden, false, 'the quiz overlay opens');
+  assert.deepStrictEqual(BWQ.quiz().data, expected[0], 'round 1 is genHelp(d, locale)[0]');
+  assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Hjælp · 1 AF 5',
+    'the title doubles as the series counter');
+  for (let round = 0; round < 5; round++) {
+    assert.deepStrictEqual(BWQ.quiz().data, expected[round], `round ${round + 1} data`);
+    assert.strictEqual(root.querySelector('[data-quiz-title]').textContent,
+      `Hjælp · ${round + 1} AF 5`, `round ${round + 1} counter`);
+    solveQuizRound(root, window);
+    assert.strictEqual(root.querySelector('[data-quiz-next]').hidden, false,
+      'solving a round reveals NEXT');
     assert.strictEqual(BWQ.progress().campaignReached, 1,
-      'a help win never unlocks campaign levels');
-    nextBtn.fire('click');
+      'a help round never unlocks campaign levels');
+    root.querySelector('[data-quiz-next]').fire('click');
   }
-  // after the 5th step the interrupted level is back, regenerated from (d, seed)
-  assert.strictEqual(BWQ.help().steps, null, 'the walkthrough ended');
-  assert.strictEqual(JSON.stringify(BWQ.level()), levelBefore, 'the interrupted level returns');
-  assert.strictEqual(BWQ.state().moves, 0, 'the restored level starts fresh');
+  // after the 5th round the overlay closes and the level underneath was never touched
+  assert.strictEqual(quizEl.hidden, true, 'the series ended');
+  assert.strictEqual(BWQ.quiz().series, null, 'no series state lingers');
+  assert.strictEqual(JSON.stringify(BWQ.level()), levelBefore, 'the interrupted level is back');
+  assert.strictEqual(BWQ.state().moves, movesBefore,
+    'the board kept its progress — help never reloads the level');
   assert.strictEqual(root.querySelector('[data-level]').textContent, 'BANE 1',
-    'the level badge is back to normal');
-  assert.strictEqual(root.querySelector('[data-quiz]').hidden, true,
-    'no quiz interleaved with the walkthrough');
-  for (const cell of board.children) {
-    assert.ok(!cell.classList.contains('guide'), 'no guide highlight outside help');
-  }
+    'the level badge never left normal play');
 });
 
-test('retry replays the SAME help step', () => {
-  const { window, retryBtn, root } = bootPage(script, fakeStorage());
+test('BACK mid-series closes the whole series; the board underneath is untouched', () => {
+  const { window, root, helpBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
-  root.querySelector('[data-help]').fire('click');
-  const step1 = JSON.stringify(BWQ.level());
-  winLevel(BWQ);
-  retryBtn.fire('click');
-  assert.strictEqual(JSON.stringify(BWQ.level()), step1, 'retry reloads the same step');
-  assert.strictEqual(BWQ.state().moves, 0, 'the step starts fresh');
-  assert.strictEqual(root.querySelector('[data-word-count]').textContent, 'ORD 1 AF 5',
-    'still on walkthrough step 1');
+  const levelBefore = JSON.stringify(BWQ.level());
+  helpBtn.fire('click');
+  solveQuizRound(root, window);
+  root.querySelector('[data-quiz-next]').fire('click'); // into round 2
+  root.querySelector('[data-quiz-back]').fire('click'); // bail out
+  assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'overlay closed');
+  assert.strictEqual(BWQ.quiz().series, null, 'series discarded');
+  assert.strictEqual(JSON.stringify(BWQ.level()), levelBefore, 'level untouched');
+  assert.strictEqual(BWQ.state().moves, 0, 'board state untouched');
 });
 
-test('an explicit level load mid-walkthrough discards the help flow', () => {
-  const { window, root, board, menuBtn, nextBtn, overlay } = bootPage(script, fakeStorage());
+test('an explicit level load mid-series discards the help flow', () => {
+  const { window, root, menuBtn, nextBtn, overlay } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   root.querySelector('[data-help]').fire('click');
-  assert.ok(BWQ.help().steps, 'walkthrough running');
+  assert.ok(BWQ.quiz().series, 'help series running');
   // the child opens the menu and jumps into Preset instead of finishing help
   menuBtn.fire('click');
   root.querySelector('[data-mode-preset]').fire('click');
   root.querySelector('[data-preset-grid]').children[9].fire('click'); // d=10
-  assert.strictEqual(BWQ.help().steps, null, 'help was discarded by the explicit load');
+  assert.strictEqual(BWQ.quiz().series, null, 'help was discarded by the explicit load');
+  assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'overlay closed');
   assert.strictEqual(BWQ.level().d, 10, 'preset level loaded');
-  for (const cell of board.children) {
-    assert.ok(!cell.classList.contains('guide'), 'no stale guide highlight');
-  }
   // NEXT behaves preset-normal afterwards — no help continuation survives
   winLevel(BWQ);
   assert.strictEqual(overlay.hidden, false);
@@ -183,43 +199,60 @@ test('an explicit level load mid-walkthrough discards the help flow', () => {
   assert.strictEqual(BWQ.level().d, 11, 'preset NEXT advances normally');
 });
 
-test('Help is a no-op while any overlay is open (hub / quiz / win overlay)', () => {
-  const { window, root, menuBtn, helpBtn, overlay } = bootPage(script, fakeStorage());
+test('a standalone quiz after a discarded series carries no series counter', () => {
+  const { window, root, helpBtn, menuBtn } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+  helpBtn.fire('click');
+  root.querySelector('[data-quiz-back]').fire('click'); // close the series
+  menuBtn.fire('click');
+  withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
+  assert.strictEqual(BWQ.quiz().series, null, 'hub quiz is not a series');
+  assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Quiz',
+    'standalone quiz shows the plain quiz title');
+});
+
+test('Help is a no-op while any overlay is open (hub / quiz / win / rules)', () => {
+  const { window, root, menuBtn, helpBtn, rulesBtn, overlay } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   // hub open: pointer users can't reach the HUD button underneath, but keyboard
   // focus / programmatic activation could — the guard must hold for those too
   menuBtn.fire('click');
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.help().steps, null, 'no walkthrough behind the open hub');
+  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the open hub');
   assert.strictEqual(root.querySelector('[data-hub]').hidden, false, 'the hub stays open');
   root.querySelector('[data-hub-back]').fire('click');
-  // quiz open
+  // standalone quiz open
   menuBtn.fire('click');
   withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.help().steps, null, 'no walkthrough behind the open quiz');
+  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the open quiz');
   root.querySelector('[data-quiz-back]').fire('click');
+  // rules overlay open
+  rulesBtn.fire('click');
+  helpBtn.fire('click');
+  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the rules overlay');
+  root.querySelector('[data-rules-close]').fire('click');
   // win overlay open
   winLevel(BWQ);
   assert.strictEqual(overlay.hidden, false);
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.help().steps, null, 'no walkthrough behind the win overlay');
+  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the win overlay');
   // once everything is closed, Help works again
   root.querySelector('[data-retry]').fire('click');
   helpBtn.fire('click');
-  assert.ok(BWQ.help().steps, 'Help starts normally once the overlays are closed');
+  assert.ok(BWQ.quiz().series, 'Help starts normally once the overlays are closed');
 });
 
-test('help from a Random-mode board returns to the SAME drawn level', () => {
-  const { window, root, nextBtn } = bootPage(script, fakeStorage());
+test('help from a Random-mode board leaves the SAME drawn level on screen', () => {
+  const { window, root } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   withRandom(0.5, () => BWQ.playRandom());
   const drawn = JSON.stringify(BWQ.level());
   root.querySelector('[data-help]').fire('click');
-  for (let step = 0; step < 5; step++) {
-    winLevel(BWQ);
-    nextBtn.fire('click');
+  for (let round = 0; round < 5; round++) {
+    solveQuizRound(root, window);
+    root.querySelector('[data-quiz-next]').fire('click');
   }
-  assert.strictEqual(JSON.stringify(BWQ.level()), drawn, 'the drawn board replays after help');
-  assert.strictEqual(BWQ.progress().mode, 'random', 'mode untouched by the walkthrough');
+  assert.strictEqual(JSON.stringify(BWQ.level()), drawn, 'the drawn board is still there');
+  assert.strictEqual(BWQ.progress().mode, 'random', 'mode untouched by the help series');
 });

@@ -34,3 +34,10 @@
 | ui.presetDesc | Pick any level you like |
 | ui.randomDesc | A surprise every time |
 | ui.quizDesc | Guess the picture word |
+| ui.rules | Rules |
+| ui.rulesTitle | How to play |
+| ui.ruleSpell | The picture shows a word — spell it! |
+| ui.ruleWalk | Walk to the letters in order — tap a cell next to the bunny, or use the arrow keys. |
+| ui.ruleStart | The bunny starts on the empty cell. |
+| ui.ruleWall | Dark cells are walls — you cannot walk on those. |
+| ui.ruleStars | Fewer steps, more stars. |

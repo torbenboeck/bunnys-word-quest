@@ -1,7 +1,8 @@
 /* e2e-features (T-011, verification row 9): hangman picture quiz (standalone + campaign
-   interstitial) and the Help walkthrough, plus the surrounding shell — boot/branding,
-   language switch, mode persistence across a reload, and corrupt-storage fail-soft.
-   Drives the BUILT/obfuscated index.html (rebuild first: `npm run build`). */
+   interstitial), the Help series and the rules explainer (T-016), plus the surrounding
+   shell — boot/branding, language switch, mode persistence across a reload, and
+   corrupt-storage fail-soft. Drives the BUILT/obfuscated index.html (rebuild first:
+   `npm run build`). */
 import { ensureModernNode } from './lib/e2e-node.mjs';
 ensureModernNode(); // re-execs on a Node >= 18 when the PATH node is older
 const { chromium } = await import('playwright-core');
@@ -12,7 +13,7 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; cons
 
 const b = await chromium.launch({ headless: true });
 
-async function fresh(initScript, { splash = false } = {}) {
+async function fresh(initScript, { splash = false, firstRun = false } = {}) {
   const ctx = await b.newContext();
   const p = await ctx.newPage();
   const errs = [];
@@ -21,6 +22,13 @@ async function fresh(initScript, { splash = false } = {}) {
   // T-015: the Bluestar launch splash overlays everything on a cold load — skip it
   // by default so feature tests start on the board; section [8] opts in to cover it.
   if (!splash) await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
+  // T-016: pre-dismiss the first-run rules explainer (it owns the keyboard while
+  // open); section [9] opts in to cover the real first-boot path.
+  if (!firstRun) {
+    await p.addInitScript(() => {
+      try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+    });
+  }
   if (initScript) await p.addInitScript(initScript);
   // splash run: return at domcontentloaded (ms after the boot script parses), so the
   // first evaluate can never lose the race against the splash's 1.3s dismissal timer
@@ -186,43 +194,57 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(cont.d === 4 && cont.reached >= 4 && cont.badge === 'BANE 4',
     `skipping the interstitial still advances to level 4 (badge "${cont.badge}")`);
 
-  console.log('[4] help walkthrough (5 guided words)');
+  console.log('[4] help series (lightbulb -> 5 hangman rounds, T-016)');
   await p.evaluate(() => window.BWQ.playCampaign(2));
   const reachedBefore = await p.evaluate(() => window.BWQ.progress().campaignReached);
-  await p.click('[data-help]');
-  const h0 = await p.evaluate(() => ({
-    steps: window.BWQ.help().steps.length,
-    badge: document.querySelector('[data-level]').textContent,
-    guides: document.querySelectorAll('.cell.guide').length,
-    words: window.BWQ.level().words.length
+  const boardBefore = await p.evaluate(() => ({
+    cells: JSON.stringify(window.BWQ.level().cells), moves: window.BWQ.state().moves
   }));
-  ok(h0.steps === 5, 'Help starts a 5-step walkthrough');
-  ok(h0.badge === 'Hjælp', `HUD badge flips to the help label (got "${h0.badge}")`);
-  ok(h0.guides > 0 && h0.words === 1, 'oracle route highlighted on a single-word teaching board');
-  for (let step = 0; step < 5; step++) {
-    await winLevel(p);
-    await p.click('[data-next]');
+  await p.click('[data-help]');
+  const h0 = await p.evaluate(() => {
+    const q = window.BWQ.quiz();
+    const expect = window.BWQ.genHelp(2, window.BWQ.lang());
+    return {
+      shown: !document.querySelector('[data-quiz]').hidden,
+      rounds: q.series && q.series.length,
+      title: document.querySelector('[data-quiz-title]').textContent,
+      matches: JSON.stringify(q.data) === JSON.stringify(expect[0])
+    };
+  });
+  ok(h0.shown && h0.rounds === 5, 'the lightbulb opens a 5-round hangman series');
+  ok(h0.title === 'Hjælp · 1 AF 5', `the title counts the series (got "${h0.title}")`);
+  ok(h0.matches, 'round 1 is genHelp(d, locale)[0] — deterministic, no runtime seed');
+  for (let round = 0; round < 5; round++) {
+    const solved = await solveQuiz(p);
+    ok(solved.nextShown, `round ${round + 1} solved, NEXT shown`);
+    await p.click('[data-quiz-next]');
   }
   const h1 = await p.evaluate(() => ({
-    helpOver: window.BWQ.help().steps === null,
+    quizShown: !document.querySelector('[data-quiz]').hidden,
+    series: window.BWQ.quiz().series,
     d: window.BWQ.progress().campaignCurrent,
     reached: window.BWQ.progress().campaignReached,
     badge: document.querySelector('[data-level]').textContent,
-    overlay: !document.querySelector('[data-overlay]').hidden
+    cells: JSON.stringify(window.BWQ.level().cells),
+    moves: window.BWQ.state().moves
   }));
-  ok(h1.helpOver && h1.d === 2 && h1.badge === 'BANE 2' && !h1.overlay,
-    'finishing help returns to the interrupted level 2');
-  ok(h1.reached === reachedBefore, 'help wins never unlock campaign progress');
+  ok(!h1.quizShown && h1.series === null && h1.d === 2 && h1.badge === 'BANE 2',
+    'finishing the series uncovers the interrupted level 2');
+  ok(h1.cells === boardBefore.cells && h1.moves === boardBefore.moves,
+    'the level underneath is UNCHANGED (no regeneration, progress kept)');
+  ok(h1.reached === reachedBefore, 'help rounds never unlock campaign progress');
 
   console.log('[5] language switch');
   await p.evaluate(() => window.BWQ.setLang('de-DE'));
   const de = await p.evaluate(() => ({
     title: document.title, lang: document.documentElement.lang,
-    menu: document.querySelector('[data-menu]').textContent,
+    menu: document.querySelector('[data-menu]').getAttribute('aria-label'),
+    rules: document.querySelector('[data-rules]').getAttribute('aria-label'),
     stored: localStorage.getItem('bunnys-word-quest-lang')
   }));
   ok(de.title === 'Bunnys Wortabenteuer' && de.lang === 'de' && de.menu === 'MENÜ',
-    `de-DE relabels title/menu (got "${de.title}", "${de.menu}")`);
+    `de-DE relabels title/menu aria-label (got "${de.title}", "${de.menu}")`);
+  ok(de.rules === 'Regeln', `the rules icon is localized too (got "${de.rules}")`);
   ok(de.stored === 'de-DE', 'language persisted');
   await p.evaluate(() => window.BWQ.setLang('en-US'));
   const en = await p.evaluate(() => document.title);
@@ -316,6 +338,40 @@ const solveQuiz = (p) => p.evaluate(() => {
     }, null, { timeout: 5000 }).then(() => true).catch(() => false);
   ok(markDecoded, 'hub footer studio mark decodes (the logo file really loads)');
   ok(/^v\d+\.\d+\.\d+$/.test(hub.version), `built artifact stamps the version tag (got "${hub.version}")`);
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---- 9. T-016 rules explainer: first-run gate + reopen from the book icon ---- */
+{
+  console.log('[9] T-016 rules explainer (first run + reopen)');
+  const { ctx, p, errs } = await fresh(null, { firstRun: true });
+  const first = await p.evaluate(() => ({
+    shown: !document.querySelector('[data-rules-overlay]').hidden,
+    rows: document.querySelectorAll('.rules-row').length,
+    title: document.querySelector('[data-rules-title]').textContent,
+    seen: localStorage.getItem('bunnys-word-quest-tutorial-seen')
+  }));
+  ok(first.shown && first.rows === 5,
+    `first boot opens the illustrated rules explainer (${first.rows} rows)`);
+  ok(first.title === 'Sådan spiller du', `da-DK how-to title (got "${first.title}")`);
+  ok(first.seen === null, 'tutorial-seen is written on dismissal, not on show');
+  await p.click('[data-rules-close]');
+  const closed = await p.evaluate(() => ({
+    shown: !document.querySelector('[data-rules-overlay]').hidden,
+    seen: localStorage.getItem('bunnys-word-quest-tutorial-seen')
+  }));
+  ok(!closed.shown && closed.seen === '1', 'dismissing stores bunnys-word-quest-tutorial-seen');
+  await p.reload();
+  ok(!(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden)),
+    'a reload no longer auto-shows the explainer');
+  await p.click('[data-rules]');
+  const reopened = await p.evaluate(() => ({
+    shown: !document.querySelector('[data-rules-overlay]').hidden,
+    aria: document.querySelector('[data-rules]').getAttribute('aria-label')
+  }));
+  ok(reopened.shown, 'the book icon reopens the explainer any time');
+  ok(reopened.aria === 'Regler', `the book icon carries a localized aria-label (got "${reopened.aria}")`);
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }

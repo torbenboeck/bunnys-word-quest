@@ -4,6 +4,35 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-016 [PROVISIONAL]** **Help-series word selection + determinism** (spec/05 [DECISION-H]
+  revised says "a handful of rounds (≈5) drawn from the player's current difficulty (fixed easy
+  set at d = 1)" but not which words or how seeded): exactly `HELP_ROUNDS = 5` rounds; the words
+  are the 5 SHORTEST eligible at the live d (the level generator's exact `eligibleConcepts`
+  window; ties keep catalog order) — the same selection rule the superseded T-010 walkthrough
+  used — falling back to the unchanged `HELP_FIXED` set (`hat/bus/arm/ear/car`, in order) at
+  d = 1. Deterministic via the T-010 scheme `detSeed(d) ^ HELP_SALT ^ imul(i+1, φ)` — help draws
+  NO runtime seed. Masking/distractors reuse genQuiz's rules verbatim via the shared `quizRound`
+  (engine refactor; genQuiz's own rng stream is byte-identical to before). Rejected: random
+  concepts per press (help should be stable/practiceable, and Campaign-adjacent flows stay pure
+  in (d, locale)). Reverse: re-pick inside `genHelp`. The old mini-level walkthrough (`genHelp`
+  boards, `.guide` highlight, help badges) is REMOVED, not kept dormant — spec/05 supersedes it
+  and dead code in a shipped single-file build is pure bloat; git history keeps it recoverable.
+- **T-016 [PROVISIONAL]** **Rules-explainer mechanics** (spec/05 mandates an illustrated,
+  first-run-gated, re-openable overlay but not its content/anatomy): five math-game-legend-style
+  rows — hat sprite (picture→word), the locale's word for hat as mini letter tiles (hat is
+  3 letters in all three locales, so the row always fits), bunny-on-start-cell, a wall cell,
+  ⭐⭐⭐ — each beside one child-short sentence (7 new `ui.rule*`/`ui.rules*` keys in all three
+  dicts). Icon columns are `aria-hidden` (decorative; the sentence carries the meaning); the
+  dismiss button reuses `ui.play`. `bunnys-word-quest-tutorial-seen = '1'` is written on
+  DISMISSAL (math-game pattern; a crash before dismissal re-shows — fail-open for a tutorial).
+  The overlay never stacks on an open hub/quiz/win overlay (same guard as Help) and owns the
+  keyboard while open. e2e suites pre-seed the key the way they skip the splash; e2e-features
+  [9] covers the real first boot. Reverse: it's a self-contained overlay + `openRules`/
+  `closeRules` + the boot hook.
+- **T-016** Top-bar icon SVGs (home / lightbulb / book) are copied verbatim from the math
+  game's `hudIcon` set (spec/05: "like the math game"); accessible names are per-locale
+  `aria-label`/`title` set in `localize()` — never `textContent`, which would wipe the inline
+  svg (pinned by a unit test). `ui.menu`/`ui.help` double as the labels; only `ui.rules` is new.
 - **T-015 [PROVISIONAL]** **Launch splash behaviour** (the task mandates a "cold-load splash";
   the spec is silent on its mechanics): shown once per page load from an in-memory flag (never
   persisted — in-app navigation can't re-show it, a reload shows it again like a native app

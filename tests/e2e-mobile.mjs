@@ -40,6 +40,11 @@ for (const ph of phones) {
   // T-015: skip the launch splash — it overlays the page and would intercept the
   // suite's taps until its timer fires. The splash itself is covered in e2e-features.
   await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
+  // T-016: pre-dismiss the first-run rules explainer — it would cover the board and
+  // swallow the suite's taps. The explainer itself is covered in e2e-features [9].
+  await p.addInitScript(() => {
+    try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+  });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);
 
@@ -68,7 +73,7 @@ for (const ph of phones) {
   ok(m.scrollW <= m.innerW + 1, 'still no horizontal overflow with the long-word HUD');
 
   // 3) HUD buttons are real touch targets (>=44px, spec/05 "large tap targets")
-  const btns = await p.evaluate(() => ['[data-menu]', '[data-help]'].map((sel) => {
+  const btns = await p.evaluate(() => ['[data-menu]', '[data-help]', '[data-rules]'].map((sel) => {
     const r = document.querySelector(sel).getBoundingClientRect();
     return { sel, w: r.width, h: r.height };
   }));

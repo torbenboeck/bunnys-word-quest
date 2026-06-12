@@ -126,10 +126,6 @@
       0 0 10px rgba(110,200,120,.25);
   }
   .cell.letter.marker{ animation:pulse 1.2s ease-in-out infinite; }
-  /* Help walkthrough (T-010, [DECISION-H]): the oracle route glows so the child can
-     spell along it — floors get a soft tint, letter tiles an accent edge. */
-  .cell.floor.guide{ background:#2c2c49; }
-  .cell.letter.guide{ box-shadow:inset 0 0 0 2px var(--accent); }
   .shake{ animation:shake 0.3s ease-in-out; }
   @keyframes pulse{
     0%,100%{ box-shadow:inset 0 0 0 2px var(--tile-edge), 0 0 0 0 rgba(232,200,74,0.0); }
@@ -212,6 +208,11 @@
   }
   .menu-btn:hover{ border-color:var(--card-edge-hi); }
   .menu-btn:active{ transform:scale(.96); }
+  /* T-016 icon top bar (spec/05, math-game hudIcon look): compact stroke-icon buttons —
+     the 44px box IS the touch target, the 24px svg inherits the accent via currentColor. */
+  .icon-btn{ width:44px; min-width:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  .icon-btn svg{ width:24px; height:24px; display:block; }
+  .icon-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
   .hub-panel{ width:min(92vw, 380px); max-height:84dvh; overflow:auto; }
   .hub-title{ color:var(--accent); font-size:17px; letter-spacing:1px; font-weight:800; margin:0 0 10px; }
   .hub-section-label{ color:var(--muted); font-size:12px; letter-spacing:1px; margin:10px 0 6px; }
@@ -262,6 +263,22 @@
   .studio-mark{ width:120px; max-width:40vw; height:auto; opacity:.8; }
   .version-tag{ font-size:11px; color:#4a4a5e; letter-spacing:1px; }
 
+  /* --- T-016 rules explainer (spec/05, math-game rules-legend look): illustrated rows —
+         a mini icon column (real .cell classes in miniature, --cell scoped down) beside
+         a child-friendly sentence. --- */
+  .rules-panel{ width:min(92vw, 400px); max-height:84dvh; overflow:auto; }
+  .rules-row{ display:flex; align-items:center; gap:14px; margin:12px 0; text-align:left; }
+  .rules-icon{
+    flex:0 0 auto; width:96px; display:flex; flex-wrap:wrap; gap:3px;
+    align-items:center; justify-content:center;
+    --cell:26px; /* mini board cells: .cell font-size derives from this */
+  }
+  .rules-icon .cell{ width:var(--cell); height:var(--cell); cursor:default; }
+  .rules-icon .picto{ width:48px; height:48px; font-size:30px; }
+  .rules-icon canvas{ width:80%; height:80%; image-rendering:pixelated; }
+  .rules-stars{ font-size:20px; letter-spacing:2px; line-height:1; }
+  .rules-text{ margin:0; font-size:13px; line-height:1.45; color:var(--text); }
+
   /* --- T-015: Bluestar launch splash — cold load only, above everything (overlays are
          z-10). Click/key/timer dismiss; tests skip via window.BWQ_SKIP_SPLASH. --- */
   .splash{
@@ -287,9 +304,18 @@
   <header>
     <h1 data-app-name>Bunnys Sprogeventyr</h1>
     <div class="hud-badges">
-      <button type="button" class="menu-btn" data-menu></button>
-      <!-- Help (T-010, spec/05): runs the guided 5-word walkthrough at the current d. -->
-      <button type="button" class="menu-btn" data-help></button>
+      <!-- T-016 icon top bar (spec/05): Menu (home) / Help (lightbulb -> hangman rounds)
+           / Rules (book -> explainer overlay). SVG paths mirror the math game's icon set;
+           per-locale aria-label/title land in localize(). -->
+      <button type="button" class="menu-btn icon-btn" data-menu>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="menu-btn icon-btn" data-help>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 a6 6 0 0 1 6 6 c0 2.2-1.2 3.6-2.2 4.7-.8.85-1.3 1.4-1.3 2.3 h-5 c0-.9-.5-1.45-1.3-2.3C7.2 12.6 6 11.2 6 9 a6 6 0 0 1 6-6 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 19.4 h4 M10.7 21.6 h2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="menu-btn icon-btn" data-rules>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 C6.5 4 9.5 4 12 5.5 C14.5 4 17.5 4 20 5.5 V18.5 C17.5 17 14.5 17 12 18.5 C9.5 17 6.5 17 4 18.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 5.5 V18.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
       <span class="badge" data-level></span>
       <span class="badge" data-word-count></span>
     </div>
@@ -368,6 +394,18 @@
       </div>
     </div>
   </div>
+  <!-- Rules explainer (T-016, spec/05): illustrated how-to-play rows, built per locale
+       in renderRules(). Shown automatically on first run (bunnys-word-quest-tutorial-seen,
+       set on dismiss) and re-openable from the book icon any time. Reference-only. -->
+  <div class="overlay" data-rules-overlay hidden>
+    <div class="panel rules-panel">
+      <h2 class="hub-title" data-rules-title></h2>
+      <div data-rules-list></div>
+      <div class="overlay-actions">
+        <button type="button" data-rules-close></button>
+      </div>
+    </div>
+  </div>
 </main>
 <script>
 "use strict";
@@ -390,7 +428,13 @@ const INLINE_DICTS = {
       'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'VÆLG BANE',
       'ui.random': 'TILFÆLDIG', 'ui.minLevel': 'MIN. BANE', 'ui.back': 'TILBAGE',
       'ui.campaignDesc': 'Fortsæt dit eventyr', 'ui.presetDesc': 'Vælg din egen bane',
-      'ui.randomDesc': 'En overraskelse hver gang', 'ui.quizDesc': 'Gæt ordet på billedet'
+      'ui.randomDesc': 'En overraskelse hver gang', 'ui.quizDesc': 'Gæt ordet på billedet',
+      'ui.rules': 'Regler', 'ui.rulesTitle': 'Sådan spiller du',
+      'ui.ruleSpell': 'Billedet viser et ord — det skal du stave!',
+      'ui.ruleWalk': 'Gå hen på bogstaverne i rækkefølge — tryk på et felt ved siden af kaninen, eller brug piletasterne.',
+      'ui.ruleStart': 'Kaninen starter på det tomme felt.',
+      'ui.ruleWall': 'Mørke felter er mure — dem kan du ikke gå på.',
+      'ui.ruleStars': 'Jo færre skridt, jo flere stjerner.'
     }
   },
   'en-US': {
@@ -402,7 +446,13 @@ const INLINE_DICTS = {
       'ui.quiz': 'Quiz', 'ui.campaign': 'CAMPAIGN', 'ui.preset': 'CHOOSE LEVEL',
       'ui.random': 'RANDOM', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'BACK',
       'ui.campaignDesc': 'Continue your adventure', 'ui.presetDesc': 'Pick any level you like',
-      'ui.randomDesc': 'A surprise every time', 'ui.quizDesc': 'Guess the picture word'
+      'ui.randomDesc': 'A surprise every time', 'ui.quizDesc': 'Guess the picture word',
+      'ui.rules': 'Rules', 'ui.rulesTitle': 'How to play',
+      'ui.ruleSpell': 'The picture shows a word — spell it!',
+      'ui.ruleWalk': 'Walk to the letters in order — tap a cell next to the bunny, or use the arrow keys.',
+      'ui.ruleStart': 'The bunny starts on the empty cell.',
+      'ui.ruleWall': 'Dark cells are walls — you cannot walk on those.',
+      'ui.ruleStars': 'Fewer steps, more stars.'
     }
   },
   'de-DE': {
@@ -414,7 +464,13 @@ const INLINE_DICTS = {
       'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'LEVEL WÄHLEN',
       'ui.random': 'ZUFALL', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'ZURÜCK',
       'ui.campaignDesc': 'Setze dein Abenteuer fort', 'ui.presetDesc': 'Wähle dein Level selbst',
-      'ui.randomDesc': 'Jedes Mal eine Überraschung', 'ui.quizDesc': 'Errate das Bilderwort'
+      'ui.randomDesc': 'Jedes Mal eine Überraschung', 'ui.quizDesc': 'Errate das Bilderwort',
+      'ui.rules': 'Regeln', 'ui.rulesTitle': 'So spielst du',
+      'ui.ruleSpell': 'Das Bild zeigt ein Wort — buchstabiere es!',
+      'ui.ruleWalk': 'Gehe der Reihe nach zu den Buchstaben — tippe auf ein Feld neben dem Hasen oder nutze die Pfeiltasten.',
+      'ui.ruleStart': 'Der Hase startet auf dem leeren Feld.',
+      'ui.ruleWall': 'Dunkle Felder sind Mauern — auf die kannst du nicht gehen.',
+      'ui.ruleStars': 'Weniger Schritte, mehr Sterne.'
     }
   }
 };
@@ -941,25 +997,16 @@ function genLevel(d, seed, locale) {
 
 const QUIZ_DISTRACTORS = 3; // "the missing letters plus a few distractors"
 
-// genQuiz(d, seed, locale) -> { concept, word, masked, choices }, a pure function of
-// its arguments (same determinism contract as genLevel; the UI draws the seed).
-// Uses the SAME catalog window as the level generator, so quiz words are exactly the
-// words a child at d meets on the board. Per [DECISION-G]:
+// One hangman round for a FIXED concept — the masking + tap-tile rules live exactly
+// once, shared by genQuiz (random concept) and genHelp (the T-016 help series).
+// Per [DECISION-G]:
 //   masked   ascending distinct letter indices to hide; the count scales with d and
 //            always leaves >= 1 letter visible ("SOME letters masked").
 //   choices  the on-screen letter set, shuffled: every masked letter (as a multiset —
 //            a double letter yields two tiles) plus QUIZ_DISTRACTORS letters drawn
 //            from OTHER eligible words (the board-decoy temptation source) that equal
 //            NO masked letter — so every tile is either needed or never accepted.
-function genQuiz(d, seed, locale) {
-  const params = difficultyParams(d);
-  params.d = d;
-  const pool = eligibleConcepts(params, locale);
-  if (pool.length === 0) {
-    throw new Error('genQuiz: no catalog words for d=' + d + ' ' + locale);
-  }
-  const rng = mulberry32(seed);
-  const concept = pool[randInt(rng, pool.length)];
+function quizRound(pool, concept, d, rng, locale) {
   const word = concept.words[locale];
   const letters = [...word]; // by code point: diacritic tiles are one letter each
   const maskCount = Math.min(letters.length - 1, 1 + Math.floor((d - 1) / 3));
@@ -978,55 +1025,53 @@ function genQuiz(d, seed, locale) {
   return { concept: concept.id, word, masked, choices: pickDistinct(rng, tiles, tiles.length) };
 }
 
-/* ----- help flow generation (T-010, spec/05 [DECISION-H]) ----- */
+// genQuiz(d, seed, locale) -> { concept, word, masked, choices }, a pure function of
+// its arguments (same determinism contract as genLevel; the UI draws the seed).
+// Uses the SAME catalog window as the level generator, so quiz words are exactly the
+// words a child at d meets on the board.
+function genQuiz(d, seed, locale) {
+  const params = difficultyParams(d);
+  params.d = d;
+  const pool = eligibleConcepts(params, locale);
+  if (pool.length === 0) {
+    throw new Error('genQuiz: no catalog words for d=' + d + ' ' + locale);
+  }
+  const rng = mulberry32(seed);
+  const concept = pool[randInt(rng, pool.length)];
+  return quizRound(pool, concept, d, rng, locale);
+}
 
-const HELP_WORDS = 5;       // "a guided sequence of 5 words"
-const HELP_GRID = 5;        // every walkthrough board is a small fixed grid — gentle by design
-const HELP_SALT = 0x6E1B05; // decorrelates help boards from the campaign/quiz seed streams
+/* ----- help flow generation (T-016, spec/05 [DECISION-H] revised) ----- */
+
+const HELP_ROUNDS = 5;      // "a handful of rounds (~5)"
+const HELP_SALT = 0x6E1B05; // decorrelates help rounds from the campaign/quiz seed streams
 // [DECISION-H] fixed easy set for d = 1: difficulty-1 concepts whose word is at most
-// 4 letters in EVERY locale, so the very first walkthrough is as gentle as possible.
+// 4 letters in EVERY locale, so the very first help series is as gentle as possible.
 const HELP_FIXED = ['hat', 'bus', 'arm', 'ear', 'car'];
 
-// genHelp(d, locale) -> HELP_WORDS single-word teaching levels, a pure function of
-// (d, locale) — help draws no runtime seed, so it is deterministic like Campaign/
-// Preset. [DECISION-H]: the words come from the player's CURRENT difficulty window —
-// the HELP_WORDS shortest eligible words (ties keep catalog order; sort is stable) —
-// falling back to the fixed easy set at d = 1. Boards are deliberately gentle: no
-// walls and ZERO tempting decoys (the full-grid fill is plain alphabet letters that
-// never duplicate a needed letter next to the route) because the UI highlights the
-// oracle route and the child spells along it; temptation is the game's job, not the
-// tutorial's.
+// genHelp(d, locale) -> HELP_ROUNDS hangman rounds (the quizRound shape), a pure
+// function of (d, locale) — help draws no runtime seed, so it is deterministic like
+// Campaign/Preset (the T-010 determinism scheme carried into the T-016 hangman
+// rework). [DECISION-H] word source: the player's CURRENT difficulty window — the
+// HELP_ROUNDS shortest eligible words (ties keep catalog order; sort is stable) —
+// falling back to the fixed easy set at d = 1. The eligible pool always supplies the
+// distractors, even for the fixed set (whose concepts may sit outside the d=1 length
+// window — quizRound only reads the pool for distractor letters).
 function genHelp(d, locale) {
   const params = difficultyParams(d);
   params.d = d;
+  const pool = eligibleConcepts(params, locale);
+  if (pool.length === 0) {
+    throw new Error('genHelp: no catalog words for d=' + d + ' ' + locale);
+  }
   const picks = d === 1
     ? HELP_FIXED.map(id => CATALOG.find(c => c.id === id))
-    : eligibleConcepts(params, locale)
-        .slice()
+    : pool.slice()
         .sort((a, b) => [...a.words[locale]].length - [...b.words[locale]].length)
-        .slice(0, HELP_WORDS);
+        .slice(0, HELP_ROUNDS);
   return picks.map((concept, i) => {
-    const seed = (detSeed(d) ^ HELP_SALT ^ Math.imul(i + 1, 0x9E3779B9)) >>> 0;
-    const rng = mulberry32(seed);
-    const words = [{ concept: concept.id, word: concept.words[locale] }];
-    for (let attempt = 0; attempt < GEN_ATTEMPTS; attempt++) {
-      const carved = carveRoute(rng, HELP_GRID, words);
-      if (!carved) continue;
-      const level = {
-        schemaVersion: 1,
-        d,
-        seed,
-        locale,
-        grid: { rows: HELP_GRID, cols: HELP_GRID },
-        start: { r: carved.start.r, c: carved.start.c },
-        cells: fillBoard(rng, carved, HELP_GRID, { wallCount: 0, decoyDensity: 0 }, words, locale),
-        words,
-        maxMoves: (carved.route.length - 1) + HELP_GRID
-      };
-      const res = solveLevel(level); // verify like generateCore — never ship unchecked
-      if (res.solvable && res.minMoves <= level.maxMoves) return level;
-    }
-    throw new Error('genHelp: could not construct step ' + i + ' for d=' + d + ' ' + locale);
+    const rng = mulberry32((detSeed(d) ^ HELP_SALT ^ Math.imul(i + 1, 0x9E3779B9)) >>> 0);
+    return quizRound(pool, concept, d, rng, locale);
   });
 }
 // @@ENGINE_END@@
@@ -1039,10 +1084,11 @@ function genHelp(d, locale) {
    outside the engine region; tests pin it as the only Math.random). Random mode and
    the standalone quiz both call it; campaign/preset levels AND the campaign-
    interstitial quiz stay pure functions of (d, locale).
-   Scope: the play screen, the mode hub behind MENU (Campaign / Preset 1..36 / Random /
-   Quiz), localStorage persistence + migration chain, the language menu, the hangman
-   picture quiz (T-009, spec/05 [DECISION-G]), and the guided 5-word help walkthrough
-   (T-010, spec/05 [DECISION-H]). */
+   Scope: the play screen, the icon top bar (T-016), the mode hub behind the menu icon
+   (Campaign / Preset 1..36 / Random / Quiz), localStorage persistence + migration
+   chain, the language menu, the hangman picture quiz (T-009, spec/05 [DECISION-G]) —
+   which also powers the help series behind the lightbulb (T-016, [DECISION-H]
+   revised) — and the rules explainer behind the book icon (T-016). */
 // @@UI_START@@
 
 /* Pictogram FALLBACKS (T-007, demoted in T-012): the real picture is the catalog's
@@ -1360,17 +1406,9 @@ function renderHud() {
   const words = game.grid.words;
   const wi = Math.min(game.state.wordIndex, words.length - 1);
   const word = words[wi];
-  if (help.steps) {
-    // Walkthrough badges: each step is a single word, so the meaningful counter is
-    // the step itself — "HELP" + "WORD i OF 5" (reuses existing dict keys).
-    $('[data-level]').textContent = t('ui.help');
-    $('[data-word-count]').textContent =
-      t('ui.word') + ' ' + (help.i + 1) + ' ' + t('ui.of') + ' ' + help.steps.length;
-  } else {
-    $('[data-level]').textContent = t('ui.level') + ' ' + game.d;
-    $('[data-word-count]').textContent =
-      t('ui.word') + ' ' + (wi + 1) + ' ' + t('ui.of') + ' ' + words.length;
-  }
+  $('[data-level]').textContent = t('ui.level') + ' ' + game.d;
+  $('[data-word-count]').textContent =
+    t('ui.word') + ' ' + (wi + 1) + ' ' + t('ui.of') + ' ' + words.length;
   renderPicto($('[data-picto]'), word.concept, word.word);
   const strip = $('[data-strip]');
   strip.textContent = '';
@@ -1450,9 +1488,7 @@ function move(dr, dc) {
   }
   renderHud();
   setMarker();
-  // A help-step win shows the same forgiving overlay but never touches progress —
-  // the walkthrough must not unlock campaign levels (T-010).
-  if (res.event === 'win') { if (!help.steps) onWin(); showOverlay(); }
+  if (res.event === 'win') { onWin(); showOverlay(); }
 }
 
 // Campaign unlock (spec/05: clear d → unlock d+1). Preset and Random wins change
@@ -1486,10 +1522,9 @@ function startLevel(d, seed) {
   game.seed = seed;
   // An explicit level load discards any open quiz (e.g. picking a mode from the hub
   // mid-quiz) — its pending continuation must not fire later against the new level —
-  // and any running help walkthrough (same rule, T-010).
-  quiz.data = null; quiz.after = null;
+  // and any running help series (same rule, T-016).
+  quiz.data = null; quiz.after = null; quiz.series = null; quiz.si = 0;
   $('[data-quiz]').hidden = true;
-  help.steps = null; help.ret = null;
   presentLevel(genLevel(d, seed, LANG));
 }
 
@@ -1503,33 +1538,45 @@ const QUIZ_SALT = 0x5EEDFACE; // decorrelates the interstitial quiz from the lev
 const quizSeed = (d) => (detSeed(d) ^ QUIZ_SALT) >>> 0;
 
 // quiz.filled[m] mirrors quiz.data.masked[m]; quiz.used[i] mirrors quiz.data.choices[i];
-// quiz.after is the interstitial continuation (null for the standalone quiz).
-const quiz = { data: null, filled: null, used: null, after: null };
+// quiz.after is the interstitial continuation (null for the standalone quiz);
+// quiz.series/.si carry the T-016 help series (genHelp rounds, null outside help).
+const quiz = { data: null, filled: null, used: null, after: null, series: null, si: 0 };
 
 const quizSolved = () => quiz.data !== null && quiz.filled.every(f => f);
 
-function startQuiz(d, seed, after) {
-  quiz.data = genQuiz(d, seed, LANG);
-  quiz.filled = quiz.data.masked.map(() => false);
-  quiz.used = quiz.data.choices.map(() => false);
+// Put one round's data on the overlay (shared by startQuiz and the help series).
+function openQuizRound(data, after) {
+  quiz.data = data;
+  quiz.filled = data.masked.map(() => false);
+  quiz.used = data.choices.map(() => false);
   quiz.after = after || null;
   $('[data-overlay]').hidden = true; // the quiz replaces the win overlay when interstitial
   renderQuiz();
   $('[data-quiz]').hidden = false;
 }
 
+function startQuiz(d, seed, after) {
+  quiz.series = null; quiz.si = 0; // a standalone/interstitial quiz is never a help series
+  openQuizRound(genQuiz(d, seed, LANG), after);
+}
+
 // Closing always succeeds (forgiving — the quiz never blocks): the interstitial's
-// continuation runs whether the child solved or skipped.
+// continuation runs whether the child solved or skipped, and closing mid-help-series
+// just uncovers the untouched level ([DECISION-H]: "finishing or closing returns to
+// the interrupted level unchanged").
 function closeQuiz() {
   $('[data-quiz]').hidden = true;
   const after = quiz.after;
-  quiz.data = null; quiz.after = null;
+  quiz.data = null; quiz.after = null; quiz.series = null; quiz.si = 0;
   if (after) after();
 }
 
 function renderQuiz() {
   const letters = [...quiz.data.word];
-  $('[data-quiz-title]').textContent = t('ui.quiz');
+  // In the help series the title doubles as the progress counter ("Hjælp · 1 AF 5").
+  $('[data-quiz-title]').textContent = quiz.series
+    ? t('ui.help') + ' · ' + (quiz.si + 1) + ' ' + t('ui.of') + ' ' + quiz.series.length
+    : t('ui.quiz');
   renderPicto($('[data-quiz-picto]'), quiz.data.concept, quiz.data.word);
   const strip = $('[data-quiz-strip]');
   strip.textContent = '';
@@ -1578,45 +1625,97 @@ function tapQuizLetter(i, el) {
   renderQuiz();
 }
 
-/* ----- help flow (T-010, spec/05 [DECISION-H]): the Help button runs a guided
-   sequence of 5 single-word teaching boards at the player's current d (fixed easy
-   set at d = 1) — picture, highlighted oracle route, spell along it. Movement stays
-   the normal move()/applyStep; the highlight is a CUE, never a rule. Wins never
-   touch campaign progress; finishing (or any explicit level load) returns to the
-   interrupted level, regenerated from its (d, seed). ----- */
-const help = { steps: null, i: 0, ret: null }; // ret = {d, seed} of the interrupted level
-
+/* ----- help flow (T-016, spec/05 [DECISION-H] revised): the lightbulb launches a
+   short SERIES of hangman rounds (reusing the T-009 quiz overlay) — a gentle
+   practice break, not a walkthrough. The overlay sits ABOVE the board, so the
+   interrupted level is literally untouched: finishing or closing just uncovers it,
+   and quiz rounds never call onWin, so campaign progress cannot change. ----- */
 function startHelp() {
   // Open overlays own the screen (same predicate as the keyboard guard): pointer
   // users can't reach the HUD button underneath, but keyboard-focus/programmatic
-  // activation could — a walkthrough must never start behind the hub/quiz/win
-  // overlay.
+  // activation could — help must never start behind the hub/quiz/win/rules overlay.
+  if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
+      !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return;
+  quiz.series = genHelp(game.d, LANG);
+  quiz.si = 0;
+  openQuizRound(quiz.series[0], null);
+}
+
+/* ----- rules explainer (T-016, spec/05): the book icon opens an illustrated,
+   trilingual how-to-play overlay — picture→word, walking the letters, the empty
+   start cell, walls, the star rating. Shown automatically on the very first run
+   (gated by bunnys-word-quest-tutorial-seen, written when the child dismisses it)
+   and re-openable any time. Reference-only: it changes no game state. ----- */
+const TUTORIAL_KEY = STORE + 'tutorial-seen';
+
+function tutorialSeen() {
+  try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch (e) { return false; }
+}
+
+function markTutorialSeen() {
+  try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch (e) {}
+}
+
+// One illustrated row: a decorative icon column (mini board cells / picto / stars —
+// real in-game classes in miniature, like the math game's legend) beside the sentence.
+function ruleRow(list, icons, text) {
+  const row = document.createElement('div');
+  row.className = 'rules-row';
+  const ic = document.createElement('div');
+  ic.className = 'rules-icon';
+  ic.setAttribute('aria-hidden', 'true'); // decorative; the sentence carries the meaning
+  for (const el of icons) ic.appendChild(el);
+  const tx = document.createElement('p');
+  tx.className = 'rules-text';
+  tx.textContent = text;
+  row.appendChild(ic);
+  row.appendChild(tx);
+  list.appendChild(row);
+}
+
+function miniCell(cls, ch) {
+  const el = document.createElement('div');
+  el.className = 'cell ' + cls;
+  if (ch) el.textContent = ch;
+  return el;
+}
+
+function renderRules() {
+  $('[data-rules-title]').textContent = t('ui.rulesTitle');
+  const list = $('[data-rules-list]');
+  list.textContent = '';
+  // The worked example is the hat concept: its sprite, then this locale's word as
+  // letter tiles — hat is 3 letters in every locale, so the tile row always fits.
+  const hat = CATALOG.find(c => c.id === 'hat');
+  const picto = document.createElement('div');
+  picto.className = 'picto';
+  renderPicto(picto, hat.id, hat.words[LANG]);
+  ruleRow(list, [picto], t('ui.ruleSpell'));
+  ruleRow(list, [...hat.words[LANG]].map(ch => miniCell('letter', ch)), t('ui.ruleWalk'));
+  const start = miniCell('floor');
+  const bunny = document.createElement('canvas');
+  bunny.width = 16; bunny.height = 16;
+  drawPixmap(bunny, BUNNY_PIXELS, BUNNY_PALETTE);
+  start.appendChild(bunny);
+  ruleRow(list, [start], t('ui.ruleStart'));
+  ruleRow(list, [miniCell('wall')], t('ui.ruleWall'));
+  const stars = document.createElement('div');
+  stars.className = 'rules-stars';
+  stars.textContent = '⭐⭐⭐';
+  ruleRow(list, [stars], t('ui.ruleStars'));
+  $('[data-rules-close]').textContent = t('ui.play');
+}
+
+function openRules() {
+  // Same open-overlay guard as startHelp: the explainer never stacks on another modal.
   if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden || !$('[data-quiz]').hidden) return;
-  help.ret = { d: game.d, seed: game.seed };
-  help.steps = genHelp(game.d, LANG);
-  help.i = 0;
-  loadHelpStep();
+  renderRules();
+  $('[data-rules-overlay]').hidden = false;
 }
 
-// Light the oracle's optimal walk ("highlighted route", spec/05): every route tile
-// gets an accent edge. buildBoard recreates the cells, so each step starts with a
-// clean board.
-function paintGuide() {
-  for (const cell of game.solved.route) {
-    game.cellEls[cell.r][cell.c].classList.add('guide');
-  }
-}
-
-function loadHelpStep() {
-  presentLevel(help.steps[help.i]);
-  paintGuide();
-}
-
-// Returns to the level the child interrupted; startLevel clears the help state.
-function endHelp() {
-  const ret = help.ret;
-  help.steps = null; help.ret = null;
-  startLevel(ret.d, ret.seed);
+function closeRules() {
+  $('[data-rules-overlay]').hidden = true;
+  markTutorialSeen(); // dismissal IS the "seen" signal — a crash before it re-shows
 }
 
 /* ----- the three modes (T-008, spec/05): each loader persists mode + position, so
@@ -1741,8 +1840,14 @@ function localize() {
   if (document.documentElement) document.documentElement.lang = LANG.slice(0, 2);
   $('[data-app-name]').textContent = appName;
   $('[data-overlay-brand]').textContent = appName; // T-015 overlay brand line
-  $('[data-menu]').textContent = t('ui.menu');
-  $('[data-help]').textContent = t('ui.help');
+  // T-016 icon buttons: the accessible name is the per-locale aria-label/title —
+  // never textContent, which would wipe the inline svg.
+  for (const [sel, key] of [['[data-menu]', 'ui.menu'], ['[data-help]', 'ui.help'],
+                            ['[data-rules]', 'ui.rules']]) {
+    const btn = $(sel);
+    btn.setAttribute('aria-label', t(key));
+    btn.setAttribute('title', t(key));
+  }
   $('[data-retry]').textContent = t('ui.tryAgain');
   $('[data-next]').textContent = t('ui.nextLevel');
 }
@@ -1755,8 +1860,9 @@ function bindInput() {
     q: [-1, -1], e: [-1, 1], z: [1, -1], c: [1, 1]
   };
   window.addEventListener('keydown', (ev) => {
-    // the win overlay's / the hub's / the quiz's buttons own the keyboard while open
-    if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden || !$('[data-quiz]').hidden) return;
+    // the win overlay's / the hub's / the quiz's / the rules' buttons own the keyboard
+    if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
+        !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return;
     const dir = KEYMAP[ev.key.toLowerCase()];
     if (!dir) return;
     ev.preventDefault();
@@ -1776,20 +1882,11 @@ function bindInput() {
     move(dr, dc);
   });
   // Retry replays the SAME board in every mode (Random included — game.seed is the
-  // drawn seed) and the SAME step inside the help walkthrough. NEXT is mode-aware:
-  // help advances the walkthrough (then restores the interrupted level), campaign
-  // advances + persists position, preset advances within the 1..36 grid, random
-  // draws a fresh level at the chosen minimum.
-  $('[data-retry]').addEventListener('click', () => {
-    if (help.steps) loadHelpStep();
-    else startLevel(game.d, game.seed);
-  });
+  // drawn seed). NEXT is mode-aware: campaign advances + persists position, preset
+  // advances within the 1..36 grid, random draws a fresh level at the chosen minimum.
+  $('[data-retry]').addEventListener('click', () => startLevel(game.d, game.seed));
   $('[data-next]').addEventListener('click', () => {
-    if (help.steps) {
-      help.i++;
-      if (help.i >= help.steps.length) endHelp(); else loadHelpStep();
-    }
-    else if (progress.mode === 'random') playRandom();
+    if (progress.mode === 'random') playRandom();
     else if (progress.mode === 'preset') playPreset(Math.min(game.d + 1, PRESET_MAX));
     else {
       // [DECISION-G] interstitial: a short quiz after every QUIZ_EVERY-th campaign
@@ -1803,8 +1900,11 @@ function bindInput() {
     }
   });
   $('[data-menu]').addEventListener('click', openHub);
-  // Help (T-010): start (or restart) the guided walkthrough at the live difficulty.
+  // Help (T-016): the lightbulb starts (or restarts) the hangman help series at the
+  // live difficulty; the book icon opens the rules explainer.
   $('[data-help]').addEventListener('click', startHelp);
+  $('[data-rules]').addEventListener('click', openRules);
+  $('[data-rules-close]').addEventListener('click', closeRules);
   $('[data-hub-back]').addEventListener('click', () => {
     if (game.hubView === 'main') closeHub(); else hubView('main');
   });
@@ -1822,7 +1922,13 @@ function bindInput() {
   });
   $('[data-quiz-back]').addEventListener('click', closeQuiz);
   $('[data-quiz-next]').addEventListener('click', () => {
-    if (quiz.after) closeQuiz();                    // interstitial: continue the campaign
+    if (quiz.series) {
+      // help series (T-016): advance; after the last round, uncover the level
+      quiz.si++;
+      if (quiz.si < quiz.series.length) openQuizRound(quiz.series[quiz.si], null);
+      else closeQuiz();
+    }
+    else if (quiz.after) closeQuiz();               // interstitial: continue the campaign
     else startQuiz(game.d, drawSeed(), null);       // standalone: another quiz
   });
   $('[data-min-dec]').addEventListener('click', () => {
@@ -1957,6 +2063,9 @@ function showSplash() {
     } else {
       playCampaign(progress.campaignCurrent);
     }
+    // T-016 first run: the rules explainer opens over the fresh level (under the
+    // splash, which sits at z-60) until the child dismisses it once.
+    if (!tutorialSeen()) openRules();
   } catch (e) {
     const status = $('[data-status]');
     status.hidden = false;
@@ -1980,7 +2089,7 @@ window.BWQ = {
   startQuiz, closeQuiz, quizSeed,
   quiz: () => quiz,
   startHelp,
-  help: () => help,
+  openRules, closeRules,
   splashVisible: () => !!(splash.el && !splash.el.hidden),
   dismissSplash,
   parFor, starsFor,

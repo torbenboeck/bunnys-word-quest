@@ -34,3 +34,10 @@
 | ui.presetDesc | Wähle dein Level selbst |
 | ui.randomDesc | Jedes Mal eine Überraschung |
 | ui.quizDesc | Errate das Bilderwort |
+| ui.rules | Regeln |
+| ui.rulesTitle | So spielst du |
+| ui.ruleSpell | Das Bild zeigt ein Wort — buchstabiere es! |
+| ui.ruleWalk | Gehe der Reihe nach zu den Buchstaben — tippe auf ein Feld neben dem Hasen oder nutze die Pfeiltasten. |
+| ui.ruleStart | Der Hase startet auf dem leeren Feld. |
+| ui.ruleWall | Dunkle Felder sind Mauern — auf die kannst du nicht gehen. |
+| ui.ruleStars | Weniger Schritte, mehr Sterne. |

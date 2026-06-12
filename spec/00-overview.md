@@ -22,7 +22,8 @@ stands** to the next word — until the level's whole word chain is spelled.
 - The solution is **one continuous chained route** through several words, not a single target.
 - **Content is language-specific.** A shared *picture* maps to different words per locale
   (hat / hat / Hut), so the generated puzzle differs per locale even though the image is shared.
-- A **hangman-style picture quiz** and a **5-word help flow**.
+- A **hangman-style picture quiz**, which also powers the **Help flow** (a short series of
+  practice rounds behind the lightbulb icon — `05-modes-and-ui.md` [DECISION-H]).
 
 ## Normative vs informative
 Prose in `spec/` is binding. `[DECISION]` marks a resolved choice (with rationale).
