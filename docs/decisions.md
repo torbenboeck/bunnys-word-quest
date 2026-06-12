@@ -4,6 +4,16 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-013 [PROVISIONAL]** **3-star par tuning** ([DECISION-C]: both tiers from `minMoves`,
+  one tunable spot = `PAR_TIERS` in the UI region): tight (⭐⭐⭐) keeps T-007's slack
+  `max(2, ceil(minMoves*0.2))`; generous (⭐⭐) = `max(5, ceil(minMoves*0.6))` — roughly
+  "you may wander half again the optimal route and still get two stars", strictly above
+  tight for every minMoves ≥ 1. Rejected: multiplier-only tiers (1.2×/1.6×) — too tight
+  on the short d=1 boards where slack must absorb a few exploratory taps. Reverse: edit
+  the two `PAR_TIERS` rows; the spec leaves exact values as tuning. Stars are NOT
+  persisted — the normative `bunnys-word-quest-progress` shape (spec/05) has no star
+  field, so the T-013 task line's "any persisted best-star" is vacuous (nothing existed
+  to migrate); adding best-star tracking would be a spec change, left out deliberately.
 - **T-012 [PROVISIONAL]** **Assets ship as external relative paths, not inlined base64.**
   The built `index.html` references `art/concepts/<id>.png` (the paths the catalog already
   stores per spec/02) and `assets/bunny-spritesheet.png`, exactly like Bunny's Math Quest

@@ -439,8 +439,8 @@ function applyStep(grid, state, dr, dc) {
 
 // BFS oracle (spec/03): exhaustive layered search over applyStep, depth <= level.maxMoves.
 // Returns { solvable, minMoves, wordPaths, routeCount, route }:
-//   minMoves   length of the shortest winning walk (-1 when unsolvable); defines par
-//              for the "neat route" star ([DECISION-C]), never a fail threshold.
+//   minMoves   length of the shortest winning walk (-1 when unsolvable); defines the
+//              3-star par tiers ([DECISION-C]), never a fail threshold.
 //   wordPaths  for ONE shortest walk: each word's letter cells [{r,c},...] in spelling order.
 //   routeCount distinct shortest winning walks, saturating at ROUTE_CAP (= 64).
 //   route      that walk's full cell sequence incl. start and travel cells — additive
@@ -1124,10 +1124,23 @@ function loadLang() {
 // Campaign/Preset stay a pure function of (d, locale) via detSeed.
 function drawSeed() { return Math.floor(Math.random() * 4294967296) >>> 0; }
 
-// PAR_SLACK: the "neat route" star is forgiving too — par = oracle minMoves plus a
-// small slack ([DECISION-C] "minMoves + a small slack"; exact value is provisional
-// tuning, see docs/decisions.md). Missing par never costs anything.
-const parFor = (minMoves) => minMoves + Math.max(2, Math.ceil(minMoves * 0.2));
+// [DECISION-C] 3-star pars (T-013) — PAR_TIERS is the ONE tunable spot. Both tiers
+// derive from the oracle's minMoves: par = minMoves + max(min, ceil(minMoves * frac)).
+// ⭐⭐⭐ within the tight par (near minMoves — T-007's original slack), ⭐⭐ within the
+// generous par, ⭐ for completing at all. Missing a tier never costs anything (no fail).
+// Slack values are provisional tuning — see docs/decisions.md.
+const PAR_TIERS = {
+  tight:    { min: 2, frac: 0.2 },   // ⭐⭐⭐
+  generous: { min: 5, frac: 0.6 }    // ⭐⭐
+};
+function parFor(minMoves, tier = 'tight') {
+  const s = PAR_TIERS[tier];
+  return minMoves + Math.max(s.min, Math.ceil(minMoves * s.frac));
+}
+function starsFor(moves, minMoves) {
+  return moves <= parFor(minMoves, 'tight') ? 3
+       : moves <= parFor(minMoves, 'generous') ? 2 : 1;
+}
 
 const game = {
   d: 1, seed: 0,       // seed of the LIVE level (detSeed(d) or Random's drawn seed)
@@ -1289,8 +1302,7 @@ function rejectCue(r, c) {
 }
 
 function showOverlay() {
-  const stars = game.state.moves <= parFor(game.solved.minMoves) ? '⭐⭐' : '⭐';
-  $('[data-stars]').textContent = stars;
+  $('[data-stars]').textContent = '⭐'.repeat(starsFor(game.state.moves, game.solved.minMoves));
   $('[data-overlay-text]').textContent = t('ui.wellDone');
   $('[data-overlay]').hidden = false;
 }
@@ -1788,6 +1800,7 @@ window.BWQ = {
   quiz: () => quiz,
   startHelp,
   help: () => help,
+  parFor, starsFor,
   genLevel, solveLevel, detSeed, genQuiz, genHelp
 };
 // @@UI_END@@

@@ -10,10 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-013 Star rating: replace the 2-star scheme (shipped in T-007) with the **3-star** scheme
-      per `spec/01-mechanics.md` [DECISION-C] — ⭐ on completion, ⭐⭐ within a generous par,
-      ⭐⭐⭐ within a tight par (near `minMoves`). Two par tiers from **one tunable spot**
-      (generalize `parFor`); update the win overlay, any persisted best-star, and the tests.
 - [ ] T-014 **Full letter grid (core mechanic fix).** The board must be FILLED with letters on
       every cell except the bunny's single empty start cell (+ any walls); the solution is one
       gap-free adjacent walk with words back-to-back (no floor/travel cells). Per the revised
@@ -42,6 +38,21 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-013 Star rating: replace the 2-star scheme (shipped in T-007) with the **3-star** scheme
+      per `spec/01-mechanics.md` [DECISION-C].
+      *(Done: `PAR_TIERS` in the UI region is the single tunable spot — tight (⭐⭐⭐)
+      keeps T-007's slack `max(2, ceil(0.2·minMoves))`, generous (⭐⭐) =
+      `max(5, ceil(0.6·minMoves))`, strictly ordered for every minMoves; `parFor(min,
+      tier)` + `starsFor(moves, min)` drive `showOverlay` via `'⭐'.repeat(...)`; both
+      exported on `window.BWQ`. No persisted best-star existed to migrate — the
+      normative spec/05 progress shape has no star field ([PROVISIONAL] in
+      docs/decisions.md: omission is deliberate, adding one would be a spec change).
+      Tests: optimal-route pins flipped ⭐⭐→⭐⭐⭐ (ui-playthrough, e2e-play,
+      e2e-mobile); new tier-boundary unit test (ordering + inclusive boundaries +
+      never-a-fail at sampled minMoves) and a wandering-route fake-DOM test proving a
+      past-generous-par win still WINS with exactly ⭐. Reviewer-endorsed one-line doc
+      touch-ups: spec/01 "tuned in T-012" → T-013, oracle README "neat route star" →
+      3-star tiers. All suites + build + 360-level sweep green; review PASS cycle 1.)*
 - [x] T-012 Art: freeze bunny style; one sprite per catalog concept (1:1), validate +
       wire into the UI in place of the emoji/pixel-map placeholders; spritesheet bunny.
       *(Done: the 80 out-of-loop Codex sprites + shared assets were already present and

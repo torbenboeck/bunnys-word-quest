@@ -54,8 +54,8 @@ for (let d = 1; d <= 8; d++) {
   const r = await snapshot();
   ok(r.won && r.moves === r.minMoves && r.moves <= r.maxMoves,
     `campaign d=${d} won in ${r.moves}/${r.maxMoves} moves (oracle ${r.minMoves})`);
-  ok(r.overlayShown && r.stars === '⭐⭐',
-    `campaign d=${d} win overlay shown with the par star (got "${r.stars}")`);
+  ok(r.overlayShown && r.stars === '⭐⭐⭐',
+    `campaign d=${d} win overlay shown with 3 stars for the optimal route (got "${r.stars}")`);
 }
 
 /* ---- 2. breadth: preset + campaign depth, replayed through the runtime move() ---- */

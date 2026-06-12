@@ -35,9 +35,51 @@ test('the oracle route wins through the runtime move() — d=1..3 (agreement, [D
     }
     assert.strictEqual(BWQ.state().won, true, `d=${d}: oracle route wins through the UI`);
     assert.strictEqual(overlay.hidden, false, `d=${d}: win overlay shown`);
-    assert.strictEqual(overlay.querySelector('[data-stars]').textContent, '⭐⭐',
-      `d=${d}: the optimal route earns the par star`);
+    assert.strictEqual(overlay.querySelector('[data-stars]').textContent, '⭐⭐⭐',
+      `d=${d}: the optimal route earns all 3 stars (tight par, T-013)`);
   }
+});
+
+test('3-star tiers ([DECISION-C], T-013): pars ordered, boundaries inclusive, never a fail', () => {
+  const { window } = fresh();
+  const { parFor, starsFor } = window.BWQ;
+  for (const m of [4, 7, 12, 25, 60]) {
+    const tight = parFor(m, 'tight');
+    const generous = parFor(m, 'generous');
+    assert.ok(m <= tight && tight < generous, `minMoves=${m}: minMoves <= tight < generous`);
+    assert.strictEqual(starsFor(m, m), 3, `minMoves=${m}: the optimal route earns 3 stars`);
+    assert.strictEqual(starsFor(tight, m), 3, `minMoves=${m}: tight par is inclusive`);
+    assert.strictEqual(starsFor(tight + 1, m), 2, `minMoves=${m}: just past tight par drops to 2`);
+    assert.strictEqual(starsFor(generous, m), 2, `minMoves=${m}: generous par is inclusive`);
+    assert.strictEqual(starsFor(generous + 1, m), 1, `minMoves=${m}: past generous par still wins 1 star`);
+  }
+});
+
+test('a route past the generous par still WINS, with one star (T-013, no-fail [DECISION-C])', () => {
+  const { window, overlay } = fresh();
+  const BWQ = window.BWQ;
+  BWQ.loadLevel(1);
+  const route = BWQ.solved().route;
+  const min = BWQ.solved().minMoves;
+  // Waste moves past the generous par by bouncing start <-> route[1] (a floor step
+  // resets the word attempt at no cost, so every bounce is legal), then finish on the
+  // oracle route from the start cell as normal.
+  const bounces = Math.ceil((BWQ.parFor(min, 'generous') - min + 1) / 2);
+  for (let i = 0; i < bounces; i++) {
+    let s = BWQ.state();
+    BWQ.move(route[1].r - s.r, route[1].c - s.c);
+    s = BWQ.state();
+    BWQ.move(route[0].r - s.r, route[0].c - s.c);
+  }
+  assert.strictEqual(BWQ.state().moves, bounces * 2, 'every bounce step was accepted');
+  for (let i = 1; i < route.length; i++) {
+    const s = BWQ.state();
+    BWQ.move(route[i].r - s.r, route[i].c - s.c);
+  }
+  assert.strictEqual(BWQ.state().won, true, 'the wandering route still wins');
+  assert.strictEqual(overlay.hidden, false, 'win overlay shown');
+  assert.strictEqual(overlay.querySelector('[data-stars]').textContent, '⭐',
+    'past the generous par the win shows exactly one star');
 });
 
 test('a rejected move leaves the state untouched and never throws ([DECISION-A])', () => {

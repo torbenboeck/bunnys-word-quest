@@ -59,7 +59,7 @@ da-DK `A–Z Æ Ø Å`, en-US `A–Z`, de-DE `A–Z Ä Ö Ü`.
 The runtime is forgiving — **the child cannot lose, there is no move budget**
 ([DECISION-C]). `maxMoves` exists so the BFS oracle's search and `routeCount` stay
 finite and so generation can sanity-cap route length (`minMoves ≤ maxMoves` for every
-shipped level). Par for the "neat route" star is `minMoves + slack` from the oracle,
+shipped level). The 3-star par tiers are each `minMoves + slack` from the oracle,
 unrelated to `maxMoves`.
 
 ## Cross-field invariants (normative, beyond JSON Schema)

@@ -87,7 +87,7 @@ for (const ph of phones) {
     stars: document.querySelector('[data-stars]').textContent
   }));
   ok(won.won && won.overlay, `tap-to-move playthrough won (${diagonals} diagonal tap(s) on the route)`);
-  ok(won.stars === '⭐⭐', `optimal tapped route earns the par star (got "${won.stars}")`);
+  ok(won.stars === '⭐⭐⭐', `optimal tapped route earns 3 stars (got "${won.stars}")`);
 
   // 5) overlay buttons are >=44px and tappable: PRØV IGEN resets the board
   const ovBtn = await p.evaluate(() => {

@@ -69,7 +69,7 @@ order **wins** the level (reuse the math game's win-pulse + score badge feel).
 - A **3-star rating** scores the route (never a fail — the child always at least completes):
   **⭐** on completing the level; **⭐⭐** for finishing within a **generous par**; **⭐⭐⭐** for
   finishing within a **tight par** (near the oracle's `minMoves`). Both par tiers derive from the
-  oracle's `minMoves` and live in **one tunable spot** (tuned in the T-012 difficulty pass).
+  oracle's `minMoves` and live in **one tunable spot** (tuning landed with T-013).
   Missing a tier costs nothing — it just awards fewer stars.
 - Oracle success condition (see `03-generation.md`) is therefore **"the chained route completes"**;
   `minMoves` defines the par tiers for the stars, not a fail threshold.
