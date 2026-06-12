@@ -10,12 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-015 **Polish parity with Bunny's Math Quest.** Bring the look/shell up to the math game's
-      standard: (a) a proper mode-hub MENU screen styled like the math game (not the current bare
-      hub); (b) use the Bluestar studio **logo** (`assets/bluestar-logo-on-dark*.png`) on a cold-load
-      splash + a discreet menu footer, as the math game does; (c) general UI/CSS polish of the play
-      screen (board tiles, HUD, picture frame, bunny) so it reads as a finished, cohesive game.
-      Reuse the math game's CSS patterns where sensible. Pure presentation — no engine/rules change.
 - [ ] T-016 **Top-bar icons, Rules explainer, and Help-as-hangman** (per revised `spec/05`):
       (a) replace the text MENU/Hjælp buttons with **icon buttons** like the math game — Help is a
       **lightbulb** icon, plus a **Rules** icon; all with per-locale aria-labels; (b) add a
@@ -27,6 +21,25 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-015 **Polish parity with Bunny's Math Quest.** Bring the look/shell up to the math game's
+      standard: (a) a proper mode-hub MENU screen styled like the math game (not the current bare
+      hub); (b) use the Bluestar studio **logo** (`assets/bluestar-logo-on-dark*.png`) on a cold-load
+      splash + a discreet menu footer, as the math game does; (c) general UI/CSS polish of the play
+      screen (board tiles, HUD, picture frame, bunny) so it reads as a finished, cohesive game.
+      Reuse the math game's CSS patterns where sensible. Pure presentation — no engine/rules change.
+      *(Done: cold-load Bluestar splash (in-memory once-per-load flag, tap/key/1.3s-timer
+      dismiss, prefers-reduced-motion variant, `BWQ_SKIP_SPLASH` e2e seam reserved in
+      build.mjs — splash mechanics [PROVISIONAL] in docs/decisions.md); hub mode tiles
+      became math-game-style cards (aria-hidden icon + title + localized one-line
+      description — 4 new `ui.*Desc` keys in INLINE_DICTS ⇄ all three dict-*.md); hub
+      footer = studio mark + build-stamped version tag (dev shows nothing); win-overlay
+      brand line; CSS polish pass (page vignette, card/tile gradients, hover/press
+      feedback, explicit transitions). Engine region untouched. fake-dom grew the new
+      elements + real-DOM child-concat textContent; new T-015 shell unit test, e2e [8]
+      splash/cards/logo/version section, splash skipped in all suites. Review cycle 1
+      FAIL on the stale HANDOFF.md sweeping into the change set → gitignored +
+      banner-marked historical; PASS cycle 2, three test-strength nits deferred to
+      docs/backlog.md.)*
 - [x] T-014 **Full letter grid (core mechanic fix).** The board must be FILLED with letters on
       every cell except the bunny's single empty start cell (+ any walls); the solution is one
       gap-free adjacent walk with words back-to-back (no floor/travel cells), per the revised
