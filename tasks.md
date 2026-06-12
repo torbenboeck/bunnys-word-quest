@@ -13,20 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
 > row 13 stays ⏸ until these land and the human re-tests.
 
-- [ ] T-022 **First deploy — cut the current build as a versioned `deploy/` folder (user
-      call, 2026-06-12).** Follow `.claude/commands/deploy.md`: this is the FIRST cut, so
-      ship the current `package.json` version verbatim (no bump) — or, if a task landed in
-      the same session without a deploy, bump patch first per the CLAUDE.md continuous-deploy
-      policy. Preflight clean working tree; build green (prebuild runs the suite — never
-      bypass); copy the runnable set — `index.html` PLUS the external runtime assets it
-      references (`art/concepts/`, `assets/`; per the T-012 decision assets are relative
-      paths, not inlined — verify the copied folder actually renders sprites when opened) —
-      into `deploy/<version>/`; write `version.txt`; re-point `deploy/latest/` as a PLAIN
-      COPY (never a junction/symlink); verify per deploy.md step 6; commit explicit paths
-      only: `chore(release): v<version> — first playable cut`. From here on the CLAUDE.md
-      continuous-deploy policy applies: EVERY landed task ends with a patch/minor deploy, so
-      the human always has a fresh `deploy/latest/` to play-test.
-
 - [ ] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
       Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
       open automatically after the splash screen on every app start — not just the first run —
@@ -68,6 +54,28 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-022 **First deploy — cut the current build as a versioned `deploy/` folder (user
+      call, 2026-06-12).** Follow `.claude/commands/deploy.md`: this is the FIRST cut, so
+      ship the current `package.json` version verbatim (no bump) — or, if a task landed in
+      the same session without a deploy, bump patch first per the CLAUDE.md continuous-deploy
+      policy. Preflight clean working tree; build green (prebuild runs the suite — never
+      bypass); copy the runnable set — `index.html` PLUS the external runtime assets it
+      references (`art/concepts/`, `assets/`; per the T-012 decision assets are relative
+      paths, not inlined — verify the copied folder actually renders sprites when opened) —
+      into `deploy/<version>/`; write `version.txt`; re-point `deploy/latest/` as a PLAIN
+      COPY (never a junction/symlink); verify per deploy.md step 6; commit explicit paths
+      only: `chore(release): v<version> — first playable cut`. From here on the CLAUDE.md
+      continuous-deploy policy applies: EVERY landed task ends with a patch/minor deploy, so
+      the human always has a fresh `deploy/latest/` to play-test.
+      *(Done: v0.1.1 — patch-bumped (T-018 landed this session without a deploy, the
+      task's own "or" branch); npm version patch → rebuild green (prebuild suite,
+      v0.1.1 stamped in the artifact); deploy/0.1.1/ = index.html + art/concepts/
+      (80 sprites) + assets/ + version.txt; deploy/latest/ = plain copy (cp -r, zero
+      120000-mode entries in the index). Verified per deploy.md step 6 (entry exists,
+      version.txt × 2 match, entries byte-equal) PLUS a headless render check on
+      deploy/latest/index.html: concept sprite naturalWidth > 0, bunny sheet frame
+      buffer live, no page errors. Committed with explicit paths as
+      chore(release): v0.1.1 — first playable cut. Review PASS cycle 1.)*
 - [x] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
       opaque luminance 56/255 — on the near-black cell background it reads as a black blob
       (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
