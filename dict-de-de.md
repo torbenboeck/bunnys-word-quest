@@ -30,3 +30,7 @@
 | ui.random | ZUFALL |
 | ui.minLevel | MIN. LEVEL |
 | ui.back | ZURÜCK |
+| ui.campaignDesc | Setze dein Abenteuer fort |
+| ui.presetDesc | Wähle dein Level selbst |
+| ui.randomDesc | Jedes Mal eine Überraschung |
+| ui.quizDesc | Errate das Bilderwort |

@@ -113,7 +113,9 @@ test('hub Quiz tile: opens the quiz, picture never the word, forgiving taps solv
   const movesBefore = window.BWQ.state().moves;
   menuBtn.fire('click');
   const tile = root.querySelector('[data-mode-quiz]');
-  assert.strictEqual(tile.textContent, 'Quiz', 'the hub shows the standalone Quiz tile');
+  // T-015 mode cards: the label moved into a .card-title child span
+  assert.strictEqual(tile.querySelector('.card-title').textContent, 'Quiz',
+    'the hub shows the standalone Quiz tile');
   withRandom(0.5, () => tile.fire('click'));
   const quizEl = root.querySelector('[data-quiz]');
   assert.strictEqual(quizEl.hidden, false, 'the quiz overlay opens');

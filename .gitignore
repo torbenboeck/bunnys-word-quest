@@ -53,3 +53,7 @@ src/.build-cache/
 # Debug evidence (videos, screenshots, comparison images) — cross-session communication only
 debug-assets/
 art/_incomming/
+
+# Session scratch — human/agent handoff notes; snapshots go stale, repo files are the
+# source of truth (CLAUDE.md: state lives in files and git), so never commit them
+HANDOFF.md

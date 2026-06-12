@@ -30,3 +30,7 @@
 | ui.random | RANDOM |
 | ui.minLevel | MIN. LEVEL |
 | ui.back | BACK |
+| ui.campaignDesc | Continue your adventure |
+| ui.presetDesc | Pick any level you like |
+| ui.randomDesc | A surprise every time |
+| ui.quizDesc | Guess the picture word |

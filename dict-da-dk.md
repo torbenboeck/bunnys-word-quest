@@ -30,3 +30,7 @@
 | ui.random | TILFÆLDIG |
 | ui.minLevel | MIN. BANE |
 | ui.back | TILBAGE |
+| ui.campaignDesc | Fortsæt dit eventyr |
+| ui.presetDesc | Vælg din egen bane |
+| ui.randomDesc | En overraskelse hver gang |
+| ui.quizDesc | Gæt ordet på billedet |

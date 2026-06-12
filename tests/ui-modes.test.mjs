@@ -223,3 +223,34 @@ test('campaign tile continues at the remembered position', () => {
   assert.strictEqual(page.window.BWQ.level().d, 2, 'campaign continues where it left off');
   assert.strictEqual(readProgress(storage).mode, 'campaign');
 });
+
+test('T-015 polish shell: localized mode cards, overlay brand line, dev-empty version tag', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn } = bootPage(script, storage);
+  menuBtn.fire('click');
+  // every mode tile is a card: decorative icon + localized title + localized description
+  const cards = [
+    ['[data-mode-campaign]', 'KAMPAGNE · BANE 1', 'Fortsæt dit eventyr'],
+    ['[data-mode-preset]', 'VÆLG BANE', 'Vælg din egen bane'],
+    ['[data-mode-random]', 'TILFÆLDIG', 'En overraskelse hver gang'],
+    ['[data-mode-quiz]', 'Quiz', 'Gæt ordet på billedet']
+  ];
+  for (const [sel, title, desc] of cards) {
+    const btn = root.querySelector(sel);
+    assert.strictEqual(btn.querySelector('.card-title').textContent, title, sel + ' title');
+    assert.strictEqual(btn.querySelector('.card-desc').textContent, desc, sel + ' description');
+    assert.strictEqual(btn.querySelector('.card-icon').getAttribute('aria-hidden'), 'true',
+      sel + ' icon is decorative');
+  }
+  // descriptions re-localize on a language switch (same change, all three locales)
+  window.BWQ.setLang('de-DE');
+  menuBtn.fire('click');
+  assert.strictEqual(
+    root.querySelector('[data-mode-quiz]').querySelector('.card-desc').textContent,
+    'Errate das Bilderwort', 'mode card description follows the locale');
+  // the version tag is stamped by build.mjs into the BUILT artifact only — empty here
+  assert.strictEqual(root.querySelector('[data-version]').textContent, '', 'no version in dev');
+  // the win overlay carries the per-locale brand line above the stars
+  assert.strictEqual(root.querySelector('[data-overlay-brand]').textContent,
+    'Bunnys Wortabenteuer', 'overlay brand line is the per-locale appName');
+});

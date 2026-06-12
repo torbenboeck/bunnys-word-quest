@@ -20,8 +20,9 @@ export class FakeEl {
   get className() { return [...this._classes].join(' '); }
   set className(v) { this._classes = new Set(v.split(/\s+/).filter(Boolean)); }
   // Real-DOM fidelity: assigning textContent REPLACES all children (the UI uses
-  // `strip.textContent = ''` to clear the strip before re-rendering).
-  get textContent() { return this._text; }
+  // `strip.textContent = ''` to clear the strip before re-rendering), and reading
+  // it CONCATENATES descendant text (the T-015 mode cards render child spans).
+  get textContent() { return this._text + this.children.map((ch) => ch.textContent).join(''); }
   set textContent(v) { this._text = v; for (const ch of this.children.slice()) ch.remove(); }
   get offsetWidth() { return 0; }
   scrollIntoView() {} // pan auto-follow is a no-op outside a real layout
@@ -110,6 +111,7 @@ export function bootPage(scriptSource, storage = fakeStorage()) {
   root.appendChild(el('p', { 'data-status': '' })).hidden = true;
   const overlay = root.appendChild(el('div', { 'data-overlay': '' }));
   overlay.hidden = true;
+  overlay.appendChild(el('div', { 'data-overlay-brand': '' })); // T-015 brand line
   overlay.appendChild(el('div', { 'data-stars': '' }));
   overlay.appendChild(el('p', { 'data-overlay-text': '' }));
   const retryBtn = overlay.appendChild(el('button', { 'data-retry': '' }));
@@ -136,6 +138,12 @@ export function bootPage(scriptSource, storage = fakeStorage()) {
   hubRandom.appendChild(el('button', { 'data-min-inc': '' }));
   hubRandom.appendChild(el('button', { 'data-random-play': '' }));
   hub.appendChild(el('button', { 'data-hub-back': '' }));
+  // T-015 hub footer: studio mark + version tag (the version is stamped by build.mjs
+  // into the BUILT artifact only, so under the fake DOM it must render empty).
+  const hubFooter = hub.appendChild(el('div'));
+  hubFooter.classList.add('hub-footer');
+  hubFooter.appendChild(el('img', { 'data-studio-mark': '' }));
+  hubFooter.appendChild(el('div', { 'data-version': '' }));
   // Hangman picture quiz (T-009): picture + masked-slot strip + tap-letter set.
   const quiz = root.appendChild(el('div', { 'data-quiz': '' }));
   quiz.hidden = true;

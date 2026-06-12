@@ -18,6 +18,9 @@ const p = await b.newPage();
 const pageErrors = [];
 p.on('pageerror', (e) => pageErrors.push(String(e)));
 p.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console.error: ' + m.text()); });
+// T-015: skip the Bluestar launch splash — its capture-phase keydown handler would
+// swallow the suite's real keyboard input. The splash itself is covered in e2e-features.
+await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
 await p.goto(URL);
 
 // The 8-dir key map mirrors bindInput(): arrows/WASD orthogonal + QEZC diagonals.

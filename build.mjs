@@ -21,6 +21,7 @@ const VERSION = PKG.version;
 // properties, which terser/obfuscator leave intact by default.
 const RESERVED = [
   'BWQ_VERSION',
+  'BWQ_SKIP_SPLASH', // e2e init seam (T-015): set before boot to skip the launch splash
   'BWQ'
 ];
 

@@ -8,20 +8,25 @@
      name when the manifest lands (spec/05 Branding). -->
 <title>Bunnys Sprogeventyr</title>
 <style>
-  /* Presentation layer (T-007). Palette seeded from Bunny's Math Quest so the sibling
-     look carries over; pixel-art feel via hard edges + image-rendering on the sprite.
+  /* Presentation layer (T-007, polish pass T-015). Palette + card/button patterns
+     ported from Bunny's Math Quest so the sibling look carries over; pixel-art feel
+     via hard edges + image-rendering on the sprite.
      Mobile-first: the cell size is driven by viewport width (and capped by height),
      tap targets are full cells, buttons are >=48px tall. */
   :root{
     --bg:#0f0f1a; --panel:#1a1a2b; --text:#e7e7f0; --muted:#9a9ab0; --accent:#e8c84a;
     --floor:#1d1d30; --floor-alt:#21213a; --wall:#0a0a12;
     --tile:#2e2e4d; --tile-edge:#46466e; --tile-lit:#3c5a3c; --tile-lit-edge:#6f9b6f;
+    --card-edge:#2e2e44; --card-edge-hi:#43436a;
     --n: 5; /* grid size; set per level on the board element */
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
   body{
     background:var(--bg); color:var(--text);
+    /* T-015: a soft top-light vignette gives the flat dark page some depth (math-game
+       A4 "warmer, more dimensional" lesson) without changing the palette. */
+    background-image:radial-gradient(1100px 700px at 50% -220px, #1a1a2e, rgba(15,15,26,0));
     font-family:'Segoe UI', Tahoma, sans-serif;
     min-height:100dvh; display:flex; align-items:flex-start; justify-content:center;
     -webkit-font-smoothing:antialiased;
@@ -30,15 +35,16 @@
     user-select:none; -webkit-user-select:none;
   }
   main{ text-align:center; padding:12px 12px 24px; }
-  h1{ letter-spacing:1px; color:var(--accent); font-size:18px; margin:4px 0 10px; }
+  h1{ letter-spacing:2px; color:var(--accent); font-size:18px; font-weight:800; margin:4px 0 10px; }
   p{ color:var(--muted); font-size:14px; }
 
   /* --- HUD --- */
   /* mobile (T-011): four badges/buttons can exceed 320px at higher d — wrap, never overflow */
   .hud-badges{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; margin-bottom:8px; }
   .badge{
-    background:var(--panel); color:var(--muted); border:1px solid var(--tile-edge);
-    border-radius:8px; padding:4px 10px; font-size:13px; letter-spacing:1px;
+    background:linear-gradient(180deg,#1f1f31,#171726); color:var(--muted);
+    border:1px solid var(--card-edge);
+    border-radius:9px; padding:4px 10px; font-size:13px; letter-spacing:1px; font-weight:600;
     display:flex; align-items:center;
   }
   .hud-target{
@@ -46,9 +52,11 @@
     min-height:64px; flex-wrap:wrap; /* mobile (T-011): wrap, never overflow the viewport */
   }
   .picto{
-    width:64px; height:64px; background:var(--panel); border:2px solid var(--accent);
-    border-radius:10px; display:flex; align-items:center; justify-content:center;
+    width:64px; height:64px; background:linear-gradient(180deg,#1c1c2c,#15151f);
+    border:2px solid var(--accent);
+    border-radius:13px; display:flex; align-items:center; justify-content:center;
     font-size:40px; line-height:1; overflow:hidden;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.3);
   }
   .picto canvas{ width:48px; height:48px; image-rendering:pixelated; }
   /* T-012 concept sprites are 1024px HD pixel art — let the browser smooth the big
@@ -57,11 +65,16 @@
   .strip{ display:flex; gap:5px; }
   .slot{
     width:30px; height:38px; border-radius:6px;
-    background:var(--panel); border-bottom:3px solid var(--muted);
+    background:linear-gradient(180deg,#1f1f31,#171726); border-bottom:3px solid var(--muted);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
     display:flex; align-items:center; justify-content:center;
     font-size:22px; font-weight:bold; color:var(--text);
   }
-  .slot.filled{ border-bottom-color:var(--accent); background:var(--tile-lit); }
+  .slot.filled{
+    border-bottom-color:var(--accent);
+    background:linear-gradient(180deg,#42664a,#35513b);
+    text-shadow:0 1px 2px rgba(0,0,0,.4);
+  }
   /* iPhone-SE-class widths (T-011): the longest catalog words (7 letters) must sit
      beside the 64px picto without horizontal overflow — shrink slots, keep them legible. */
   @media (max-width:360px){
@@ -101,13 +114,16 @@
     box-shadow:inset 0 0 0 2px #181826;
   }
   .cell.letter{
-    background:var(--tile); border-radius:8px;
-    box-shadow:inset 0 0 0 2px var(--tile-edge);
+    background:linear-gradient(180deg,#34345a,#29294a); border-radius:8px;
+    box-shadow:inset 0 0 0 2px var(--tile-edge), inset 0 3px 0 rgba(255,255,255,.05);
     font-size:calc(var(--cell) * 0.5); font-weight:bold; color:var(--text);
+    text-shadow:0 2px 2px rgba(0,0,0,.35);
     cursor:pointer;
   }
   .cell.letter.lit{
-    background:var(--tile-lit); box-shadow:inset 0 0 0 2px var(--tile-lit-edge);
+    background:linear-gradient(180deg,#436a47,#35543a);
+    box-shadow:inset 0 0 0 2px var(--tile-lit-edge), inset 0 3px 0 rgba(255,255,255,.06),
+      0 0 10px rgba(110,200,120,.25);
   }
   .cell.letter.marker{ animation:pulse 1.2s ease-in-out infinite; }
   /* Help walkthrough (T-010, [DECISION-H]): the oracle route glows so the child can
@@ -142,9 +158,13 @@
   }
   .overlay[hidden]{ display:none; }
   .panel{
-    background:var(--panel); border:2px solid var(--accent); border-radius:14px;
+    background:linear-gradient(180deg,#202033,#181826);
+    border:2px solid var(--accent); border-radius:16px;
     padding:24px 28px; min-width:240px;
+    box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
   }
+  /* T-015: discreet brand line over the stars, like the math game's overlay brand */
+  .overlay-brand{ font-size:11px; letter-spacing:2px; color:var(--muted); font-weight:800; margin-bottom:6px; }
   .stars{ font-size:40px; min-height:48px; }
   .overlay-text{ color:var(--text); font-size:18px; margin:8px 0 16px; }
   .overlay-actions{ display:flex; gap:10px; justify-content:center; }
@@ -152,9 +172,14 @@
     min-height:48px; padding:0 18px; font-size:15px; font-weight:bold; letter-spacing:1px;
     background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
     border-radius:10px; cursor:pointer; font-family:inherit;
+    transition:background .15s, border-color .15s, transform .1s; /* explicit, never transition:all */
   }
+  .overlay-actions button:hover{ background:#3a3a5e; }
+  .overlay-actions button:active{ transform:scale(.96); } /* tactile press (math-game A5) */
   .overlay-actions button[data-next],
   .overlay-actions button[data-quiz-next]{ background:var(--accent); color:#1a1a2b; border-color:var(--accent); }
+  .overlay-actions button[data-next]:hover,
+  .overlay-actions button[data-quiz-next]:hover{ background:#f2d563; border-color:#f2d563; }
 
   /* --- hangman picture quiz (T-009, spec/05 [DECISION-G]) --- */
   .quiz-panel{ width:min(92vw, 340px); }
@@ -164,41 +189,100 @@
   .quiz-letters{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:10px; }
   .quiz-letters button{
     width:48px; height:48px; font-size:22px; font-weight:bold;
-    background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
+    background:linear-gradient(180deg,#34345a,#29294a); color:var(--text);
+    border:2px solid var(--tile-edge);
     border-radius:10px; cursor:pointer; font-family:inherit;
+    text-shadow:0 2px 2px rgba(0,0,0,.35);
+    transition:border-color .15s, transform .1s;
   }
+  .quiz-letters button:hover{ border-color:var(--card-edge-hi); }
+  .quiz-letters button:active{ transform:scale(.96); }
   .quiz-letters button.used{ opacity:0.35; cursor:default; }
 
-  /* --- mode hub (T-008): behind the MENU button, mirroring the math game's hub --- */
+  /* --- mode hub (T-008, restyled T-015): behind the MENU button, the math game's
+         card-menu look — warm dimensional mode cards, soft top-light + drop shadow. --- */
   /* min-height 44px (T-011 mobile pass): HUD buttons are real touch targets (spec/05
      "large tap targets"); 32px letter CELLS are exempt per [DECISION-F]. */
   .menu-btn{
-    background:var(--panel); color:var(--accent); border:1px solid var(--tile-edge);
-    border-radius:8px; padding:4px 12px; font-size:13px; letter-spacing:1px;
+    background:linear-gradient(180deg,#23233a,#191928); color:var(--accent);
+    border:1px solid var(--card-edge);
+    border-radius:9px; padding:4px 12px; font-size:13px; letter-spacing:1px;
     cursor:pointer; font-family:inherit; font-weight:bold; min-height:44px;
+    transition:border-color .15s, transform .1s;
   }
-  .hub-panel{ width:min(92vw, 340px); max-height:84dvh; overflow:auto; }
-  .hub-title{ color:var(--accent); font-size:16px; letter-spacing:1px; margin:0 0 10px; }
+  .menu-btn:hover{ border-color:var(--card-edge-hi); }
+  .menu-btn:active{ transform:scale(.96); }
+  .hub-panel{ width:min(92vw, 380px); max-height:84dvh; overflow:auto; }
+  .hub-title{ color:var(--accent); font-size:17px; letter-spacing:1px; font-weight:800; margin:0 0 10px; }
   .hub-section-label{ color:var(--muted); font-size:12px; letter-spacing:1px; margin:10px 0 6px; }
   .hub-panel button{
     background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
     border-radius:10px; cursor:pointer; font-family:inherit; font-weight:bold;
     letter-spacing:1px; font-size:14px;
+    transition:background .15s, border-color .15s, transform .1s;
   }
+  .hub-panel button:hover{ background:#3a3a5e; }
+  .hub-panel button:active{ transform:scale(.96); }
   .hub-panel button.sel{ background:var(--tile-lit); border-color:var(--tile-lit-edge); }
   .lang-row{ display:flex; gap:8px; justify-content:center; }
   .lang-row button{ flex:1; min-height:44px; }
-  .mode-list{ display:flex; flex-direction:column; gap:10px; margin-top:12px; }
-  .mode-list button{ min-height:48px; }
+  .mode-list{ display:flex; flex-direction:column; gap:12px; margin-top:12px; }
+  /* T-015 mode cards (math-game .modeCard pattern): icon box + title + description in
+     a two-row grid. Declared AFTER .hub-panel button so the card look wins. */
+  .mode-list button{
+    min-height:64px; padding:12px 16px; text-align:left;
+    display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto;
+    column-gap:14px; row-gap:2px; align-items:center;
+    background:linear-gradient(180deg,#23233a,#191928);
+    border:1px solid var(--card-edge); border-radius:16px;
+    box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+    transition:background .15s, border-color .15s, box-shadow .15s, transform .1s;
+  }
+  .mode-list button:hover{
+    background:linear-gradient(180deg,#28283f,#1d1d2e); border-color:var(--card-edge-hi);
+    box-shadow:0 10px 24px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .mode-list button:active{ transform:scale(.96); }
+  .card-icon{
+    grid-row:1 / span 2; width:48px; height:48px; font-size:26px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    background:#0f101b; border-radius:12px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.3);
+  }
+  .card-title{ font-size:17px; font-weight:800; letter-spacing:.5px; color:var(--text); }
+  .card-desc{ font-size:12px; font-weight:600; letter-spacing:.3px; color:var(--muted); }
   .picker-grid{ display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-top:10px; }
   .picker-grid button{ min-height:44px; font-size:16px; }
   .stepper{ display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0; }
   .stepper button{ width:48px; height:48px; font-size:22px; }
   .stepper span{ font-size:22px; font-weight:bold; min-width:48px; }
   .hub-wide{ margin-top:14px; min-height:48px; width:100%; }
+  /* T-015: discreet studio mark + version in the hub footer (math-game iter-17 look) */
+  .hub-footer{ margin-top:14px; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .studio-mark{ width:120px; max-width:40vw; height:auto; opacity:.8; }
+  .version-tag{ font-size:11px; color:#4a4a5e; letter-spacing:1px; }
+
+  /* --- T-015: Bluestar launch splash — cold load only, above everything (overlays are
+         z-10). Click/key/timer dismiss; tests skip via window.BWQ_SKIP_SPLASH. --- */
+  .splash{
+    position:fixed; inset:0; z-index:60; background:var(--bg);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .splash[hidden]{ display:none; }
+  .splash img{ width:min(420px, 70vw); height:auto; }
+  .splash.animate{ animation:splashFade 1.3s ease forwards; }
+  @keyframes splashFade{ 0%{ opacity:0; } 18%{ opacity:1; } 78%{ opacity:1; } 100%{ opacity:0; } }
+  @media (prefers-reduced-motion: reduce){ .splash.animate{ animation:none; } }
 </style>
 </head>
 <body>
+<!-- T-015: Bluestar Games launch splash — cold load only (in-memory flag, never re-shown
+     on in-app navigation), skippable by tap/click/any key + a hard timer. It lives
+     OUTSIDE <main>, so the fake-dom harness (which mirrors <main>) exercises the
+     no-splash path; e2e covers the real one. Tests skip via window.BWQ_SKIP_SPLASH. -->
+<div class="splash" data-splash role="img" aria-label="Bluestar Games">
+  <img src="assets/bluestar-logo-on-dark-splash.png" alt="">
+</div>
 <main id="game">
   <header>
     <h1 data-app-name>Bunnys Sprogeventyr</h1>
@@ -225,6 +309,7 @@
   <p data-status hidden></p>
   <div class="overlay" data-overlay hidden>
     <div class="panel">
+      <div class="overlay-brand" data-overlay-brand></div>
       <div class="stars" data-stars aria-hidden="true"></div>
       <p class="overlay-text" data-overlay-text></p>
       <div class="overlay-actions">
@@ -259,6 +344,11 @@
         <button type="button" class="hub-wide" data-random-play></button>
       </div>
       <button type="button" class="hub-wide" data-hub-back></button>
+      <!-- T-015: discreet studio mark (brand name is a proper noun — no i18n needed) -->
+      <div class="hub-footer">
+        <img class="studio-mark" data-studio-mark src="assets/bluestar-logo-on-dark-menu.png" alt="Bluestar Games">
+        <div class="version-tag" data-version></div>
+      </div>
     </div>
   </div>
   <!-- Hangman picture quiz (T-009, spec/05 [DECISION-G]): a standalone Quiz tile in the
@@ -298,7 +388,9 @@ const INLINE_DICTS = {
       'ui.of': 'AF', 'ui.tryAgain': 'PRØV IGEN', 'ui.nextLevel': 'NÆSTE',
       'ui.language': 'SPROG', 'ui.wellDone': 'Flot klaret', 'ui.help': 'Hjælp',
       'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'VÆLG BANE',
-      'ui.random': 'TILFÆLDIG', 'ui.minLevel': 'MIN. BANE', 'ui.back': 'TILBAGE'
+      'ui.random': 'TILFÆLDIG', 'ui.minLevel': 'MIN. BANE', 'ui.back': 'TILBAGE',
+      'ui.campaignDesc': 'Fortsæt dit eventyr', 'ui.presetDesc': 'Vælg din egen bane',
+      'ui.randomDesc': 'En overraskelse hver gang', 'ui.quizDesc': 'Gæt ordet på billedet'
     }
   },
   'en-US': {
@@ -308,7 +400,9 @@ const INLINE_DICTS = {
       'ui.of': 'OF', 'ui.tryAgain': 'TRY AGAIN', 'ui.nextLevel': 'NEXT',
       'ui.language': 'LANGUAGE', 'ui.wellDone': 'Well done', 'ui.help': 'Help',
       'ui.quiz': 'Quiz', 'ui.campaign': 'CAMPAIGN', 'ui.preset': 'CHOOSE LEVEL',
-      'ui.random': 'RANDOM', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'BACK'
+      'ui.random': 'RANDOM', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'BACK',
+      'ui.campaignDesc': 'Continue your adventure', 'ui.presetDesc': 'Pick any level you like',
+      'ui.randomDesc': 'A surprise every time', 'ui.quizDesc': 'Guess the picture word'
     }
   },
   'de-DE': {
@@ -318,7 +412,9 @@ const INLINE_DICTS = {
       'ui.of': 'VON', 'ui.tryAgain': 'NOCHMAL', 'ui.nextLevel': 'WEITER',
       'ui.language': 'SPRACHE', 'ui.wellDone': 'Gut gemacht', 'ui.help': 'Hilfe',
       'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'LEVEL WÄHLEN',
-      'ui.random': 'ZUFALL', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'ZURÜCK'
+      'ui.random': 'ZUFALL', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'ZURÜCK',
+      'ui.campaignDesc': 'Setze dein Abenteuer fort', 'ui.presetDesc': 'Wähle dein Level selbst',
+      'ui.randomDesc': 'Jedes Mal eine Überraschung', 'ui.quizDesc': 'Errate das Bilderwort'
     }
   }
 };
@@ -1562,14 +1658,38 @@ function hubView(view) {
 function openHub() { hubView('main'); $('[data-hub]').hidden = false; }
 function closeHub() { $('[data-hub]').hidden = true; }
 
+// T-015: a hub mode tile in the math game's card layout — icon box + title + one-line
+// description. The icon is decorative (aria-hidden); the button's accessible name is
+// the visible title + description text.
+function modeCard(sel, icon, title, desc) {
+  const btn = $(sel);
+  btn.textContent = ''; // clears the previous render's children
+  const ic = document.createElement('span');
+  ic.className = 'card-icon';
+  ic.setAttribute('aria-hidden', 'true');
+  ic.textContent = icon;
+  const ti = document.createElement('span');
+  ti.className = 'card-title';
+  ti.textContent = title;
+  const de = document.createElement('span');
+  de.className = 'card-desc';
+  de.textContent = desc;
+  btn.appendChild(ic);
+  btn.appendChild(ti);
+  btn.appendChild(de);
+}
+
 function renderHub() {
   $('[data-hub-title]').textContent = INLINE_DICTS[LANG].meta.appName;
   $('[data-lang-label]').textContent = t('ui.language');
-  $('[data-mode-campaign]').textContent =
-    t('ui.campaign') + ' · ' + t('ui.level') + ' ' + progress.campaignCurrent;
-  $('[data-mode-preset]').textContent = t('ui.preset');
-  $('[data-mode-random]').textContent = t('ui.random');
-  $('[data-mode-quiz]').textContent = t('ui.quiz');
+  modeCard('[data-mode-campaign]', '🗺️',
+    t('ui.campaign') + ' · ' + t('ui.level') + ' ' + progress.campaignCurrent,
+    t('ui.campaignDesc'));
+  modeCard('[data-mode-preset]', '🧩', t('ui.preset'), t('ui.presetDesc'));
+  modeCard('[data-mode-random]', '🎲', t('ui.random'), t('ui.randomDesc'));
+  modeCard('[data-mode-quiz]', '🖼️', t('ui.quiz'), t('ui.quizDesc'));
+  // version tag (build.mjs stamps window.BWQ_VERSION into the built artifact only)
+  $('[data-version]').textContent = window.BWQ_VERSION ? 'v' + window.BWQ_VERSION : '';
   $('[data-random-label]').textContent = t('ui.minLevel');
   $('[data-min-val]').textContent = String(progress.randomMin);
   $('[data-random-play]').textContent = t('ui.play');
@@ -1620,6 +1740,7 @@ function localize() {
   document.title = appName; // spec/05: meta.appName drives the title
   if (document.documentElement) document.documentElement.lang = LANG.slice(0, 2);
   $('[data-app-name]').textContent = appName;
+  $('[data-overlay-brand]').textContent = appName; // T-015 overlay brand line
   $('[data-menu]').textContent = t('ui.menu');
   $('[data-help]').textContent = t('ui.help');
   $('[data-retry]').textContent = t('ui.tryAgain');
@@ -1780,7 +1901,41 @@ function loadBunnySprite() {
   img.src = 'assets/bunny-spritesheet.png';
 }
 
+/* ----- Bluestar launch splash (T-015, math-game iter-17 pattern): COLD LOAD ONLY —
+   the flag is in-memory, so in-app navigation can never re-show it. Dismissed by
+   tap/click/any key or a hard timer, so it can never trap the player. Tests skip it
+   via window.BWQ_SKIP_SPLASH (e2e init seam); under the fake-dom harness the element
+   is outside <main> and therefore absent, which exercises the same skip path. ----- */
+const splash = { el: $('[data-splash]'), timer: null, done: false };
+
+function splashKeydown(ev) {
+  ev.preventDefault();
+  ev.stopPropagation(); // capture-phase: the game's window keydown never sees this key
+  dismissSplash();
+}
+
+function dismissSplash() {
+  if (splash.done) return;
+  splash.done = true;
+  if (splash.timer) { clearTimeout(splash.timer); splash.timer = null; }
+  if (!splash.el) return; // skip path never attached listeners
+  splash.el.hidden = true;
+  document.removeEventListener('keydown', splashKeydown, true);
+}
+
+function showSplash() {
+  if (!splash.el || window.BWQ_SKIP_SPLASH) { dismissSplash(); return; }
+  // reduced motion: static logo, shorter hold, no fade
+  const reduced = typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced) splash.el.classList.add('animate');
+  splash.el.addEventListener('click', dismissSplash);
+  document.addEventListener('keydown', splashKeydown, true);
+  splash.timer = setTimeout(dismissSplash, reduced ? 600 : 1300);
+}
+
 (function boot() {
+  showSplash(); // brand splash overlays the resume flow; the level renders behind it
   migrateLocalStorage();
   loadLang();
   loadProgress();
@@ -1826,6 +1981,8 @@ window.BWQ = {
   quiz: () => quiz,
   startHelp,
   help: () => help,
+  splashVisible: () => !!(splash.el && !splash.el.hidden),
+  dismissSplash,
   parFor, starsFor,
   genLevel, solveLevel, detSeed, genQuiz, genHelp
 };

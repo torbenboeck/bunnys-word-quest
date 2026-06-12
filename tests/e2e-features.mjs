@@ -12,14 +12,19 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; cons
 
 const b = await chromium.launch({ headless: true });
 
-async function fresh(initScript) {
+async function fresh(initScript, { splash = false } = {}) {
   const ctx = await b.newContext();
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push('console.error: ' + m.text()); });
+  // T-015: the Bluestar launch splash overlays everything on a cold load — skip it
+  // by default so feature tests start on the board; section [8] opts in to cover it.
+  if (!splash) await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
   if (initScript) await p.addInitScript(initScript);
-  await p.goto(URL);
+  // splash run: return at domcontentloaded (ms after the boot script parses), so the
+  // first evaluate can never lose the race against the splash's 1.3s dismissal timer
+  await p.goto(URL, splash ? { waitUntil: 'domcontentloaded' } : undefined);
   return { ctx, p, errs };
 }
 
@@ -270,6 +275,47 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(st.mode === 'campaign' && st.badge === 'BANE 1', 'hostile progress value -> default campaign 1');
   ok(st.lang === 'da-DK', 'unknown stored locale -> default da-DK');
   ok(st.statusHidden, 'no boot-failure glyph');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+/* ---- 8. T-015 polish shell: launch splash, hub mode cards, studio mark + version ---- */
+{
+  console.log('[8] T-015 splash + menu polish');
+  const { ctx, p, errs } = await fresh(null, { splash: true });
+  // visibility + click-dismissal probed in ONE evaluate: the splash auto-dismisses
+  // on a 1.3s timer, so a separate Playwright click could lose the race and flake
+  const cold = await p.evaluate(() => {
+    const visible = window.BWQ.splashVisible();
+    const img = !!document.querySelector('[data-splash] img');
+    document.querySelector('[data-splash]').click();
+    return { visible, img, afterClick: window.BWQ.splashVisible() };
+  });
+  ok(cold.visible && cold.img, 'cold load shows the Bluestar splash');
+  ok(!cold.afterClick, 'a click dismisses the splash');
+  // the splash is cold-load-only: in-app navigation never re-shows it
+  await p.evaluate(() => window.BWQ.playCampaign(2));
+  ok(!(await p.evaluate(() => window.BWQ.splashVisible())), 'in-app navigation never re-shows it');
+  // hub: mode cards carry localized title + description; footer has the studio mark
+  await p.evaluate(() => window.BWQ.openHub());
+  const hub = await p.evaluate(() => {
+    const card = document.querySelector('[data-mode-campaign]');
+    return {
+      title: card.querySelector('.card-title').textContent,
+      desc: card.querySelector('.card-desc').textContent,
+      version: document.querySelector('[data-version]').textContent
+    };
+  });
+  ok(hub.title.startsWith('KAMPAGNE'), `campaign mode card titled (got "${hub.title}")`);
+  ok(hub.desc === 'Fortsæt dit eventyr', `mode card carries the da-DK description (got "${hub.desc}")`);
+  // waitForFunction, not a one-shot probe: domcontentloaded returns before images decode
+  const markDecoded = await p
+    .waitForFunction(() => {
+      const mark = document.querySelector('[data-studio-mark]');
+      return mark && mark.naturalWidth > 0;
+    }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+  ok(markDecoded, 'hub footer studio mark decodes (the logo file really loads)');
+  ok(/^v\d+\.\d+\.\d+$/.test(hub.version), `built artifact stamps the version tag (got "${hub.version}")`);
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }

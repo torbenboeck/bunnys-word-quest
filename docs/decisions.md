@@ -4,6 +4,23 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-015 [PROVISIONAL]** **Launch splash behaviour** (the task mandates a "cold-load splash";
+  the spec is silent on its mechanics): shown once per page load from an in-memory flag (never
+  persisted — in-app navigation can't re-show it, a reload shows it again like a native app
+  launch), dismissed by tap/click/any key or a 1.3s timer so it can never trap the player;
+  `prefers-reduced-motion` gets a static logo with a shorter hold. Tests skip it via the
+  `window.BWQ_SKIP_SPLASH` init seam (reserved in build.mjs); one e2e section covers the real
+  thing. Rejected: a localStorage once-ever splash (hides the brand from returning players,
+  the math game re-shows per launch) and a press-to-continue gate (blocks a child who doesn't
+  read). Reverse: delete the `.splash` block + `showSplash`/`dismissSplash`.
+- **T-015 [PROVISIONAL]** **Mode-hub cards**: the bare hub tiles became math-game-style cards —
+  decorative emoji icon (aria-hidden; the accessible name is the visible title + description)
+  + localized one-line description via four new `ui.*Desc` keys added to all three dicts in
+  the same change (dict-sync). The version tag in the hub footer renders only in the BUILT
+  artifact (`window.BWQ_VERSION` is build-stamped; dev shows nothing). The Bluestar logo files
+  live under `assets/` next to the bunny spritesheet (shared shell art, math-game pattern) —
+  NOT in `art/assets.json`, which catalogs concept sprites; `alt="Bluestar Games"` is a proper
+  noun, not localised. Pure presentation: engine region untouched, no progress-shape change.
 - **T-014 (the "screenshot note" spec/01 points at)** Why the full letter grid: the user's
   screenshot of the shipped T-007..T-013 build showed a mostly-empty board with a handful of
   letters — a misread of the design intent. The board must read like a dense word-search: every

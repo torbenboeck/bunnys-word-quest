@@ -37,6 +37,9 @@ for (const ph of phones) {
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push('console.error: ' + m.text()); });
+  // T-015: skip the launch splash — it overlays the page and would intercept the
+  // suite's taps until its timer fires. The splash itself is covered in e2e-features.
+  await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);
 
