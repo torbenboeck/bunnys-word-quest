@@ -27,16 +27,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
       continuous-deploy policy applies: EVERY landed task ends with a patch/minor deploy, so
       the human always has a fresh `deploy/latest/` to play-test.
 
-- [ ] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
-      opaque luminance 56/255 — on the near-black cell background it reads as a black blob
-      (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
-      (pale rounded square or circle, subtle, theme-consistent) behind the concept picto
-      everywhere it appears (HUD target strip, hangman quiz, rules explainer), so dark art
-      always has contrast. Add a `validate-assets.mjs` WARNING (not failure) for sprites with
-      avg opaque luminance <60 so future dark art is flagged. If the backdrop still isn't
-      enough for `hat.png` specifically, log it in `docs/backlog.md` as a manual-art-regen
-      candidate for the human — do NOT regenerate it in-loop.
-
 - [ ] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
       Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
       open automatically after the splash screen on every app start — not just the first run —
@@ -78,6 +68,27 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
+      opaque luminance 56/255 — on the near-black cell background it reads as a black blob
+      (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
+      (pale rounded square or circle, subtle, theme-consistent) behind the concept picto
+      everywhere it appears (HUD target strip, hangman quiz, rules explainer), so dark art
+      always has contrast. Add a `validate-assets.mjs` WARNING (not failure) for sprites with
+      avg opaque luminance <60 so future dark art is flagged. If the backdrop still isn't
+      enough for `hat.png` specifically, log it in `docs/backlog.md` as a manual-art-regen
+      candidate for the human — do NOT regenerate it in-loop.
+      *(Done: `.picto img` gains a pale warm radial backdrop (`#f4efdf → #d8d2bd`, 9px
+      radius) painted on the img box so the sprite's transparent pixels show it — one
+      selector covers HUD target, hangman quiz and rules explainer (all render via
+      renderPicto); the emoji/pixel-map fallback path keeps the dark cell. New
+      `avgOpaqueLuminance` (Rec.709 over alpha≥40) in scripts/lib/png.mjs;
+      validate-assets WARNs <60 — hat.png (53.2, the only flagged sprite) — and still
+      exits 0 (warn-not-fail pinned by tests/png-lib.test.mjs alongside the metric's
+      unit tests). e2e-features asserts the backdrop's computed backgroundImage on all
+      three surfaces. Visual check (screenshots): hat clearly visible on the backdrop —
+      NO manual-art-regen backlog entry needed. 249/249 unit + build + 3 e2e suites +
+      validate green; review PASS cycle 2 (cycle 1: cwd-independent spawn in the new
+      test via helpers.REPO).)*
 - [x] T-017 **Concept pictures are far too small — trim sprite margins so the art fills the
       cell.** Measured: every sprite's opaque bbox spans only 19–36% of its 1024×1024 canvas
       (median 26%), so the rendered picto is a speck inside the HUD/quiz cell. Fix in the
