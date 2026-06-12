@@ -52,3 +52,4 @@ src/.build-cache/
 
 # Debug evidence (videos, screenshots, comparison images) — cross-session communication only
 debug-assets/
+art/_incomming/
