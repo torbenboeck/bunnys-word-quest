@@ -4,6 +4,21 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-017 [PROVISIONAL]** **Trim keeps the 1024×1024 canvas and rescales the art up**
+  (the task says "crop, re-pad to a square canvas with a uniform ~4% margin" but not the
+  canvas size; a literal crop+pad would emit variable-size canvases per sprite): after the
+  alpha≥40 bbox crop, `trim-sprites.mjs` nearest-neighbour-UPSCALES the art (aspect
+  preserved — the short side is padded, never stretched) so its long side spans 92% of the
+  ORIGINAL 1024×1024 canvas (4% margin per side). Keeps the manifest `"size": "1024x1024"`
+  contract, gen-image's output shape and validate-assets' dimension check all intact with
+  zero manifest churn; nearest keeps deterministic bytes and adds no alpha halos, and
+  every current sprite upscales ≥2.5× so no source pixel is dropped — the browser still
+  smooth-downscales to the ~64px cell (T-012). Idempotency via a skip band: square sprites
+  whose bbox already spans 86–95% are untouched (fresh trims land at 92%), so re-runs are
+  byte-stable and the floor stays above the new 85% validate-assets FAIL gate. Rejected:
+  native-resolution variable canvases (breaks the manifest size contract + churns
+  docs/validator semantics for no rendering gain — the img is scaled by CSS either way).
+  Reverse: originals are one `git checkout` away; rerun a modified script.
 - **T-016 [PROVISIONAL]** **Help-series word selection + determinism** (spec/05 [DECISION-H]
   revised says "a handful of rounds (≈5) drawn from the player's current difficulty (fixed easy
   set at d = 1)" but not which words or how seeded): exactly `HELP_ROUNDS = 5` rounds; the words

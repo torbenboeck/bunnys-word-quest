@@ -16,7 +16,12 @@
 //   - no two concepts share an image file (1:1 by id)
 //   - no orphan files under the concept image directory ("exactly one image per catalog id")
 //
-// Node-only, zero dependencies (PNG header parsed by hand).
+// Concept-sprite coverage gate (T-017): any PNG under art/concepts/ must have an opaque
+// bounding box spanning >= 85% of the canvas edge, else FAIL — the regression guard for
+// scripts/trim-sprites.mjs (untrimmed gpt-image output floats at ~19-36%). Scoped by
+// path so the bunny frame sheet (assets/) is never measured.
+//
+// Node-only, zero dependencies (PNG decoding lives in scripts/lib/png.mjs).
 //
 // Usage:
 //   node scripts/validate-assets.mjs [--manifest art/assets.json] [--catalog catalog.json] [--strict]
@@ -26,6 +31,7 @@
 
 import { readFile, readdir, access } from "node:fs/promises";
 import { extname, dirname } from "node:path";
+import { decodePng, bboxSpan } from "./lib/png.mjs";
 
 const args = process.argv.slice(2);
 let manifestPath = "";
@@ -40,10 +46,15 @@ for (let i = 0; i < args.length; i++) {
 
 const TRANSPARENT_TYPES = new Set(["sprite", "sheet", "ui", "icon"]);
 const MODEL_3D_EXTS = new Set([".glb", ".gltf", ".obj", ".fbx", ".usdz"]);
+// T-017 coverage gate: concept sprites must fill their canvas (post trim-sprites.mjs).
+const MIN_BBOX_SPAN = 0.85;
+const CONCEPT_DIR_RE = /(^|[\\/])art[\\/]concepts[\\/]/;
 
 const exists = (p) => access(p).then(() => true, () => false);
 const fails = [];
 const warns = [];
+// Concept files are checked twice (manifest entry + catalog concept) — decode once.
+const spanCache = new Map(); // file path -> bbox span fraction, or Error message string
 
 // Parse a PNG header without any dependency. Returns { width, height, hasAlpha }.
 function readPng(buf) {
@@ -81,7 +92,8 @@ async function checkEntry(entry) {
 
   // 2D
   if (ext !== ".png") { warns.push(`non-PNG 2D asset not deep-checked: ${entry.file}`); return; }
-  const png = readPng(await readFile(entry.file));
+  const buf = await readFile(entry.file);
+  const png = readPng(buf);
   if (!png) { fails.push(`not a valid PNG: ${entry.file}`); return; }
 
   if (entry.size) {
@@ -94,6 +106,28 @@ async function checkEntry(entry) {
   const wantTransparent = entry.background ? entry.background === "transparent" : TRANSPARENT_TYPES.has(type);
   if (wantTransparent && !png.hasAlpha) {
     fails.push(`expected transparency but PNG has no alpha: ${entry.file}`);
+  }
+
+  // T-017: concept sprites must FILL the canvas (opaque bbox >= 85% of the edge), else
+  // the rendered picto is a speck — run scripts/trim-sprites.mjs. Path-scoped so frame
+  // sheets and shared UI art are never measured.
+  if (CONCEPT_DIR_RE.test(entry.file) && !spanCache.has(entry.file)) {
+    // Concept files appear twice (manifest + catalog) — decode and report once.
+    let span;
+    try {
+      span = bboxSpan(decodePng(buf));
+    } catch (e) {
+      spanCache.set(entry.file, 0);
+      fails.push(`concept sprite ${entry.file}: undecodable PNG (${e.message})`);
+      return;
+    }
+    spanCache.set(entry.file, span);
+    if (span < MIN_BBOX_SPAN) {
+      fails.push(
+        `concept sprite art too small for its canvas: ${entry.file} opaque bbox spans ` +
+        `${(span * 100).toFixed(1)}% of the edge (need >= ${MIN_BBOX_SPAN * 100}% — run scripts/trim-sprites.mjs)`
+      );
+    }
   }
 }
 

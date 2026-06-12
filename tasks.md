@@ -10,7 +10,70 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-_(empty — all queued tasks are done; run /verify for the DONE signal)_
+> **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
+> row 13 stays ⏸ until these land and the human re-tests.
+
+- [ ] T-017 **Concept pictures are far too small — trim sprite margins so the art fills the
+      cell.** Measured: every sprite's opaque bbox spans only 19–36% of its 1024×1024 canvas
+      (median 26%), so the rendered picto is a speck inside the HUD/quiz cell. Fix in the
+      asset pipeline, NOT by regenerating art (art is done, human track): (a) add
+      `scripts/trim-sprites.mjs` — deterministic + idempotent: alpha-threshold ~40 → bbox →
+      crop, re-pad to a square canvas with a uniform margin of ~4% of the edge, preserve
+      aspect (pad, never stretch), overwrite `art/concepts/<id>.png`; (b) run it over all 80
+      sprites and commit the trimmed files; (c) extend `scripts/validate-assets.mjs` to FAIL
+      when a sprite's bbox spans <85% of the canvas edge (regression guard); (d) verify the
+      HUD/quiz/rules-overlay CSS lets the `<img>` fill its cell (`object-fit: contain`,
+      width/height 100%). Visual sanity: bunny spritesheet is untouched (it's a frame sheet —
+      exclude it from trimming).
+
+- [ ] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
+      opaque luminance 56/255 — on the near-black cell background it reads as a black blob
+      (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
+      (pale rounded square or circle, subtle, theme-consistent) behind the concept picto
+      everywhere it appears (HUD target strip, hangman quiz, rules explainer), so dark art
+      always has contrast. Add a `validate-assets.mjs` WARNING (not failure) for sprites with
+      avg opaque luminance <60 so future dark art is flagged. If the backdrop still isn't
+      enough for `hat.png` specifically, log it in `docs/backlog.md` as a manual-art-regen
+      candidate for the human — do NOT regenerate it in-loop.
+
+- [ ] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
+      Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
+      open automatically after the splash screen on every app start — not just the first run —
+      UNLESS the player has ticked a "don't show again" checkbox inside the overlay. (a) Add
+      the checkbox to the rules overlay (trilingual label via `INLINE_DICTS` ⇄ all three
+      `dict-*.md`); unticked by default; its state persists. (b) Replace the
+      `bunnys-word-quest-tutorial-seen` written-on-dismissal gate with an explicit opt-out key
+      (e.g. `bunnys-word-quest-rules-optout`); extend `migrateLocalStorage()` to retire the
+      old key — existing players see the overlay again until they tick the box (intended:
+      the behavior changed). (c) The book icon still re-opens the overlay manually regardless
+      of opt-out. (d) Reconcile `spec/05` wording in the same change; update ui-rules tests
+      (auto-show on boot, suppression when opted out, manual reopen, migration).
+
+- [ ] T-021 **Splash: longer display + fix the board-flash-before-splash bug.** Two human
+      play-test findings (2026-06-12): (a) BUG — on startup the game board is briefly visible
+      BEFORE the splash screen appears (wrong initial layering/ordering: the splash must be
+      part of the initial render — visible from the first paint, e.g. present in the static
+      HTML/CSS rather than shown by late JS — with the board hidden underneath until the
+      splash dismisses; eliminate the flash of game UI entirely, including with cold
+      localStorage). (b) The splash should stay up noticeably longer than today — pick a calm,
+      child-friendly duration (~2.5–3s, log the choice in `docs/decisions.md`), and keep any
+      existing tap-to-skip behavior if present. Note the T-020 sequencing: splash → rules
+      overlay (unless opted out) → game. Update/extend e2e boot tests to pin the ordering
+      (no board paint before splash dismissal).
+
+- [ ] T-019 **Help-hangman: vary the rounds per press + reveal the solution.** Two play-test
+      findings on the lightbulb help flow: (a) the rounds are identical on every press within
+      a level — T-016 wired `genHelp` to `detSeed(d)^HELP_SALT`, a pure function of `d`. Each
+      press must yield a FRESH set of rounds: give `genHelp` an explicit `nonce` parameter
+      (engine stays pure/testable — determinism is per `(d, nonce, locale)`); the UI passes an
+      incrementing per-session counter (or a session-random base). Campaign/preset LEVEL
+      generation determinism (CLAUDE.md invariant) is untouched — this is help-quiz selection,
+      not level generation. Reconcile the `spec/05` help-flow wording in the same change.
+      (b) when a hangman round completes, the full solved word is never shown — reveal the
+      complete word (all tiles uncovered, e.g. brief success beat) together with its picture
+      before NEXT advances; same at series end. New user-facing strings go through
+      `INLINE_DICTS` ⇄ all three `dict-*.md` (dict-sync). Update/extend the ui-help and quiz
+      tests accordingly.
 
 ## Done
 

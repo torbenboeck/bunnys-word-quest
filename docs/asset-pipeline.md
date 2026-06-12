@@ -48,6 +48,23 @@ It verifies: file present, PNG dimensions match the declared `size`, sprites/UI/
 `background:"transparent"`) actually carry an alpha channel, and 3D files use an allowed
 model extension. Add `--strict` to also fail on `pending` 3D entries (use for release).
 
+Concept sprites (`art/concepts/`) additionally must have an opaque bounding box spanning
+≥ 85% of the canvas edge — generated art tends to float small in a big transparent canvas.
+
+## Trim (normalise generated sprites)
+
+```
+node scripts/trim-sprites.mjs            # crop + re-pad everything under art/concepts
+node scripts/trim-sprites.mjs --check    # report only; exit 1 if anything would change
+```
+
+Deterministic and idempotent: crops each sprite to its opaque bbox (alpha ≥ 40), rescales
+it (aspect preserved, nearest-neighbour) to span 92% of its original square canvas, and
+overwrites the file; already-conforming sprites are skipped byte-stable. Run it once after
+`gen-image.mjs` produces new sprites — `validate-assets.mjs` fails any sprite that was
+generated but not trimmed. Frame sheets (e.g. the bunny spritesheet) must never be trimmed;
+the script guards by filename and only walks `art/concepts/`.
+
 ## Manifest entry reference
 
 | Field | Meaning |

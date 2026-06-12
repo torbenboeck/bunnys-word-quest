@@ -10,7 +10,17 @@ markup — are never deferred here; they are fixed or escalated.)
 
 ---
 
-- **T-015** · Three reviewer notes on the splash e2e (cycle-2 PASS, backlog-grade):
+- **T-017** · Three reviewer notes on the trim pipeline (cycle-1 PASS, backlog-grade):
+  (a) `scripts/lib/png.mjs` has no unit round-trip test — verification today is
+  validate-assets (same codec, partially circular), the e2e `naturalWidth > 0` browser
+  decode, and visual checks; (b) `decodePng` treats color types 0/2 with a `tRNS` chunk
+  as fully opaque — a hypothetical such sprite would lose its transparency on re-encode
+  instead of failing loudly; (c) the >95%-span trim path nearest-neighbour DOWNscales
+  (drops source pixels) — safe for the actual 19–36% corpus but by data, not by
+  construction. Safe to defer: the live corpus is uniformly RGBA8 upscale-only and is
+  already committed trimmed + gate-checked; all three are hardening for future art.
+  Suggested fix: tiny encode→decode pixel-equal unit test; `throw` on 0/2+tRNS; clamp
+  the scale factor to ≥1 (pad-only when span >95%).
   (a) the "never re-shows" assertion can't distinguish "never re-shows" from "still
   dismissed" — it only guards a future regression that re-invokes `showSplash`;
   (b) the ~1.3s window between `domcontentloaded` and the first `evaluate` could in
