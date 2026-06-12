@@ -13,7 +13,9 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
 > row 13 stays ⏸ until these land and the human re-tests.
 
-- [ ] T-019 **Help-hangman: vary the rounds per press + reveal the solution.** Two play-test
+## Done
+
+- [x] T-019 **Help-hangman: vary the rounds per press + reveal the solution.** Two play-test
       findings on the lightbulb help flow: (a) the rounds are identical on every press within
       a level — T-016 wired `genHelp` to `detSeed(d)^HELP_SALT`, a pure function of `d`. Each
       press must yield a FRESH set of rounds: give `genHelp` an explicit `nonce` parameter
@@ -26,8 +28,21 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
       before NEXT advances; same at series end. New user-facing strings go through
       `INLINE_DICTS` ⇄ all three `dict-*.md` (dict-sync). Update/extend the ui-help and quiz
       tests accordingly.
-
-## Done
+      *(Done: `genHelp(d, locale, nonce)` — nonce folded into each round's rng as
+      `Math.imul(n, 0x85EBCA6B)`, so nonce 0 (also the omitted-arg default) reproduces
+      the T-016 streams byte-identically and frozen expectations stay valid; word
+      selection deliberately nonce-INDEPENDENT ([PROVISIONAL] in docs/decisions.md —
+      [DECISION-H] gentleness rule stands, masks/tiles vary per press). UI: in-memory
+      per-session `helpNonce` counter, bumped only past the open-overlay guard
+      (blocked presses never burn one). Reveal beat: on solve every slot (given +
+      filled) gets the lit `.reveal` style with a pop, plus a big "Ordet er HAT" line
+      (`[data-quiz-word]`, new trilingual `ui.wordIs`), reduced-motion-safe, applies
+      to standalone/interstitial/help rounds and the final round alike. spec/05
+      [DECISION-H] revised. Tests: genHelp nonce purity/freshness/same-words sweep,
+      UI fresh-series + reveal + nonce-0-backcompat pins (ui-help, ui-quiz, fake-dom
+      word line), e2e [2]/[4] reveal + second-press-freshness in the built page.
+      253/253 unit + build + 3 e2e + 360-sweep green; review PASS cycle 1. Deployed
+      as v0.3.0.)*
 
 - [x] T-021 **Splash: longer display + fix the board-flash-before-splash bug.** Two human
       play-test findings (2026-06-12): (a) BUG — on startup the game board is briefly visible
