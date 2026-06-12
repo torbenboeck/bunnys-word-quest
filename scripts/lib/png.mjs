@@ -219,3 +219,19 @@ export function bboxSpan(img, threshold = ALPHA_THRESHOLD) {
   if (!box) return 0;
   return Math.max(box.w, box.h) / Math.max(img.width, img.height);
 }
+
+// avgOpaqueLuminance(img, threshold?) -> mean Rec.709 luma (0..255) over pixels with
+// alpha >= threshold, or null when nothing is opaque. The T-018 darkness metric:
+// near-black art (hat.png ~53) is invisible on the dark board theme without a light
+// backdrop behind the picto.
+export function avgOpaqueLuminance(img, threshold = ALPHA_THRESHOLD) {
+  const { width, height, data } = img;
+  let sum = 0, n = 0;
+  for (let i = 0; i < width * height * 4; i += 4) {
+    if (data[i + 3] >= threshold) {
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      n++;
+    }
+  }
+  return n ? sum / n : null;
+}

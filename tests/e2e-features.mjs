@@ -107,6 +107,10 @@ const solveQuiz = (p) => p.evaluate(() => {
       return img && img.naturalWidth > 0;
     }, null, { timeout: 5000 }).then(() => true).catch(() => false);
   ok(pictoDecoded, 'concept sprite decoded (naturalWidth > 0 — the file really loads)');
+  // T-018: a light backdrop must sit behind the sprite (dark art on the dark theme)
+  const backdrop = await p.evaluate(() =>
+    getComputedStyle(document.querySelector('[data-picto] img')).backgroundImage);
+  ok(backdrop !== 'none', `HUD picto img carries the T-018 light backdrop (got "${backdrop.slice(0, 60)}")`);
   // bunny: a 128px frame buffer means the spritesheet drew; 16px is the pixel-map fallback
   const sheetLive = await p
     .waitForFunction(() => document.querySelector('[data-bunny-canvas]').width === 128,
@@ -138,6 +142,10 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(q.ariaWord === q.word && q.pictoText !== q.word,
     'picture carries the word as aria-label, never as visible text');
   ok(q.givenShown, 'given (unmasked) slots show their letters');
+  ok(await p.evaluate(() => {
+    const img = document.querySelector('[data-quiz-picto] img');
+    return !!img && getComputedStyle(img).backgroundImage !== 'none';
+  }), 'quiz picto img carries the T-018 light backdrop');
 
   // a distractor tap shakes and never fills a slot (forgiving, [DECISION-G])
   const wrong = await p.evaluate(() => {
@@ -354,6 +362,10 @@ const solveQuiz = (p) => p.evaluate(() => {
   }));
   ok(first.shown && first.rows === 5,
     `first boot opens the illustrated rules explainer (${first.rows} rows)`);
+  ok(await p.evaluate(() => {
+    const img = document.querySelector('[data-rules-list] .picto img');
+    return !!img && getComputedStyle(img).backgroundImage !== 'none';
+  }), 'rules-explainer hat picto img carries the T-018 light backdrop');
   ok(first.title === 'Sådan spiller du', `da-DK how-to title (got "${first.title}")`);
   ok(first.seen === null, 'tutorial-seen is written on dismissal, not on show');
   await p.click('[data-rules-close]');

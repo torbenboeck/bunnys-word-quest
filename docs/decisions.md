@@ -4,6 +4,25 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-018** **Landed WITHOUT a deploy cut; T-022 bootstraps the first one.** The new
+  CLAUDE.md continuous-deploy policy ("deploy after EVERY landed task") and the queued
+  T-022 ("FIRST cut") arrived mid-iteration together; T-022's own wording covers this
+  exact case — "if a task landed in the same session without a deploy, bump patch
+  first" — so the first cut stays T-022's job (next in queue) rather than being done
+  implicitly here. The policy binds every task landing after T-022.
+- **T-018** **Picto backdrop = pale warm radial gradient on the `<img>` box; darkness
+  metric = Rec.709 luma.** The task under-determines the backdrop's exact look ("pale
+  rounded square or circle, subtle, theme-consistent"): chose a warm-paper radial gradient
+  (`#f4efdf → #d8d2bd`, 9px radius inside the cell's 13px frame) painted as the
+  `background` of `.picto img` itself — the sprite's transparent pixels let it show
+  through, and the single selector reaches all three surfaces (HUD target, hangman quiz,
+  rules explainer) because every concept picture renders through `renderPicto`. The
+  emoji/pixel-map fallback path (no `<img>`) keeps the dark cell — it predates the art and
+  is legible without a backdrop. Luminance WARNING uses Rec.709 weights over alpha≥40
+  pixels (a flat RGB mean would under-flag dark-but-saturated art); threshold 60 per the
+  task, hat.png measures 53.2 — the only flagged sprite. Visual check (screenshots, rules
+  overlay + HUD): hat is clearly visible on the backdrop, so NO manual-art-regen backlog
+  entry is needed. Reverse: drop the background/border-radius lines and the WARN block.
 - **T-017 [PROVISIONAL]** **Trim keeps the 1024×1024 canvas and rescales the art up**
   (the task says "crop, re-pad to a square canvas with a uniform ~4% margin" but not the
   canvas size; a literal crop+pad would emit variable-size canvases per sprite): after the

@@ -62,8 +62,17 @@
   /* T-012 concept sprites are 1024px HD pixel art — let the browser smooth the big
      downscale to 64px (nearest-neighbour would shred the anti-aliased linework).
      T-017: the sprite file carries its own ~4% margin (trim-sprites.mjs), so the img
-     fills the whole cell. */
-  .picto img{ width:100%; height:100%; object-fit:contain; }
+     fills the whole cell.
+     T-018: dark art (hat.png avg luminance ~53/255) vanishes on the dark cell — a soft
+     pale backdrop painted on the img box (it shows through the sprite's transparent
+     pixels) guarantees contrast everywhere a concept picto renders: HUD target strip,
+     hangman quiz and rules explainer all go through renderPicto. Warm paper tone keeps
+     it theme-consistent with the gold accent; radius sits inside the cell's 13px frame. */
+  .picto img{
+    width:100%; height:100%; object-fit:contain;
+    background:radial-gradient(circle at 50% 40%, #f4efdf, #d8d2bd);
+    border-radius:9px;
+  }
   .strip{ display:flex; gap:5px; }
   .slot{
     width:30px; height:38px; border-radius:6px;

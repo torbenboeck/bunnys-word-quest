@@ -21,6 +21,11 @@
 // scripts/trim-sprites.mjs (untrimmed gpt-image output floats at ~19-36%). Scoped by
 // path so the bunny frame sheet (assets/) is never measured.
 //
+// Concept-sprite darkness check (T-018): WARN (never FAIL) when a concept sprite's
+// average opaque luminance is < 60/255 — dark art reads as a black blob on the dark
+// board theme. The UI renders a light backdrop behind every picto, so dark art ships;
+// the warning just flags future art that leans on that backdrop.
+//
 // Node-only, zero dependencies (PNG decoding lives in scripts/lib/png.mjs).
 //
 // Usage:
@@ -31,7 +36,7 @@
 
 import { readFile, readdir, access } from "node:fs/promises";
 import { extname, dirname } from "node:path";
-import { decodePng, bboxSpan } from "./lib/png.mjs";
+import { decodePng, bboxSpan, avgOpaqueLuminance } from "./lib/png.mjs";
 
 const args = process.argv.slice(2);
 let manifestPath = "";
@@ -48,6 +53,9 @@ const TRANSPARENT_TYPES = new Set(["sprite", "sheet", "ui", "icon"]);
 const MODEL_3D_EXTS = new Set([".glb", ".gltf", ".obj", ".fbx", ".usdz"]);
 // T-017 coverage gate: concept sprites must fill their canvas (post trim-sprites.mjs).
 const MIN_BBOX_SPAN = 0.85;
+// T-018 darkness advisory: avg opaque luminance below this earns a WARNING (the UI's
+// light picto backdrop keeps such art visible, but new art this dark deserves a look).
+const MIN_AVG_LUMINANCE = 60;
 const CONCEPT_DIR_RE = /(^|[\\/])art[\\/]concepts[\\/]/;
 
 const exists = (p) => access(p).then(() => true, () => false);
@@ -113,9 +121,11 @@ async function checkEntry(entry) {
   // sheets and shared UI art are never measured.
   if (CONCEPT_DIR_RE.test(entry.file) && !spanCache.has(entry.file)) {
     // Concept files appear twice (manifest + catalog) — decode and report once.
-    let span;
+    let span, lum;
     try {
-      span = bboxSpan(decodePng(buf));
+      const img = decodePng(buf);
+      span = bboxSpan(img);
+      lum = avgOpaqueLuminance(img);
     } catch (e) {
       spanCache.set(entry.file, 0);
       fails.push(`concept sprite ${entry.file}: undecodable PNG (${e.message})`);
@@ -126,6 +136,13 @@ async function checkEntry(entry) {
       fails.push(
         `concept sprite art too small for its canvas: ${entry.file} opaque bbox spans ` +
         `${(span * 100).toFixed(1)}% of the edge (need >= ${MIN_BBOX_SPAN * 100}% — run scripts/trim-sprites.mjs)`
+      );
+    }
+    // T-018: advisory only — the in-game light backdrop keeps dark art visible.
+    if (lum !== null && lum < MIN_AVG_LUMINANCE) {
+      warns.push(
+        `dark concept sprite: ${entry.file} avg opaque luminance ${lum.toFixed(1)}/255 ` +
+        `(< ${MIN_AVG_LUMINANCE} — relies on the picto backdrop for contrast on the dark theme)`
       );
     }
   }
