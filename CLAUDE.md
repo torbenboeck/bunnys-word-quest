@@ -44,6 +44,15 @@ State lives in **files and git**, not in context. Each Ralph iteration starts fr
   (idempotency rule; IDs `T-NNN`, never reused).
 - `verification.md` — acceptance criteria; when all green, the file's last non-empty line
   is the literal `DONE` (the Ralph exit signal).
+- **Continuous deploy (user call, 2026-06-12):** after EVERY task that lands (review PASS +
+  local commit), immediately run the `/deploy` mechanics (`docs/ship-deploy-workflow.md`,
+  `.claude/commands/deploy.md`) in the same iteration: bump **patch** (bugfix) / **minor**
+  (feature) in `package.json`, rebuild (prebuild = tests, never bypass), copy the runnable
+  set — `index.html` **plus the external runtime assets** (`art/concepts/`, `assets/`) — into
+  `deploy/<version>/`, write `version.txt`, re-point `deploy/latest/` as a **plain copy**
+  (never a symlink/junction), commit with **explicit paths only**. The human play-tests
+  `deploy/latest/index.html` continuously. This standing instruction supersedes deploy.md's
+  "ship never auto-triggers deploy" note.
 
 ## Architecture (inherited from Bunny's Math Quest — reuse, don't reinvent)
 - **One readable source** `src/index.src.html` (inline CSS + JS + dicts). Edit this, never

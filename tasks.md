@@ -13,6 +13,20 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
 > row 13 stays ⏸ until these land and the human re-tests.
 
+- [ ] T-022 **First deploy — cut the current build as a versioned `deploy/` folder (user
+      call, 2026-06-12).** Follow `.claude/commands/deploy.md`: this is the FIRST cut, so
+      ship the current `package.json` version verbatim (no bump) — or, if a task landed in
+      the same session without a deploy, bump patch first per the CLAUDE.md continuous-deploy
+      policy. Preflight clean working tree; build green (prebuild runs the suite — never
+      bypass); copy the runnable set — `index.html` PLUS the external runtime assets it
+      references (`art/concepts/`, `assets/`; per the T-012 decision assets are relative
+      paths, not inlined — verify the copied folder actually renders sprites when opened) —
+      into `deploy/<version>/`; write `version.txt`; re-point `deploy/latest/` as a PLAIN
+      COPY (never a junction/symlink); verify per deploy.md step 6; commit explicit paths
+      only: `chore(release): v<version> — first playable cut`. From here on the CLAUDE.md
+      continuous-deploy policy applies: EVERY landed task ends with a patch/minor deploy, so
+      the human always has a fresh `deploy/latest/` to play-test.
+
 - [ ] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
       opaque luminance 56/255 — on the near-black cell background it reads as a black blob
       (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
