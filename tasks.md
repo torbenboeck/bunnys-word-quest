@@ -13,18 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
 > row 13 stays ⏸ until these land and the human re-tests.
 
-- [ ] T-021 **Splash: longer display + fix the board-flash-before-splash bug.** Two human
-      play-test findings (2026-06-12): (a) BUG — on startup the game board is briefly visible
-      BEFORE the splash screen appears (wrong initial layering/ordering: the splash must be
-      part of the initial render — visible from the first paint, e.g. present in the static
-      HTML/CSS rather than shown by late JS — with the board hidden underneath until the
-      splash dismisses; eliminate the flash of game UI entirely, including with cold
-      localStorage). (b) The splash should stay up noticeably longer than today — pick a calm,
-      child-friendly duration (~2.5–3s, log the choice in `docs/decisions.md`), and keep any
-      existing tap-to-skip behavior if present. Note the T-020 sequencing: splash → rules
-      overlay (unless opted out) → game. Update/extend e2e boot tests to pin the ordering
-      (no board paint before splash dismissal).
-
 - [ ] T-019 **Help-hangman: vary the rounds per press + reveal the solution.** Two play-test
       findings on the lightbulb help flow: (a) the rounds are identical on every press within
       a level — T-016 wired `genHelp` to `detSeed(d)^HELP_SALT`, a pure function of `d`. Each
@@ -41,6 +29,31 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-021 **Splash: longer display + fix the board-flash-before-splash bug.** Two human
+      play-test findings (2026-06-12): (a) BUG — on startup the game board is briefly visible
+      BEFORE the splash screen appears (wrong initial layering/ordering: the splash must be
+      part of the initial render — visible from the first paint, e.g. present in the static
+      HTML/CSS rather than shown by late JS — with the board hidden underneath until the
+      splash dismisses; eliminate the flash of game UI entirely, including with cold
+      localStorage). (b) The splash should stay up noticeably longer than today — pick a calm,
+      child-friendly duration (~2.5–3s, log the choice in `docs/decisions.md`), and keep any
+      existing tap-to-skip behavior if present. Note the T-020 sequencing: splash → rules
+      overlay (unless opted out) → game. Update/extend e2e boot tests to pin the ordering
+      (no board paint before splash dismissal).
+      *(Done: root cause of (a) was NOT late-JS mounting — the splash already sat first
+      in <body>, visible by default — but the splashFade keyframes fading IN from
+      opacity:0 (~230ms of board showing through). Fix: keyframes start AND hold at
+      opacity 1, fade-out only in the last ~16%; markup comment now pins the
+      stay-first/visible-by-default contract. (b) hold 1.3s → 2.8s (reduced-motion
+      static hold 600 → 1200ms), tap/key skip kept, timer matches the animation length
+      — rationale + rejected main-visibility-gating alternative in docs/decisions.md.
+      New e2e-features [8a] (cold storage, real timers): splash opaque (opacity 1) and
+      full-viewport at domcontentloaded, z-above the rules overlay, auto-dismiss
+      measured ≥2.4s (reviewer-endorsed floor pinning the spec range), rules overlay
+      visible once the splash clears — the T-020 splash → rules → game order. All
+      suites + build green; review PASS cycle 1, two residual notes (reduced-motion
+      hold untested — parity with before; stuck-splash-on-parse-error pre-existing and
+      argued in the decision log). Deployed as v0.2.1.)*
 - [x] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
       Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
       open automatically after the splash screen on every app start — not just the first run —
