@@ -69,6 +69,26 @@ export function extractPicto() {
   return new Function(ui.slice(s, e) + '\nreturn { PICTO, PIXEL_PICTO };')();
 }
 
+// Concept sprites the manifest flags pending:true (T-030: wired into the catalog ahead of
+// their Codex-generated art). Their PNGs are intentionally absent until the art track lands
+// them, so a browser load of art/concepts/<id>.png 404s — handled by the <img> onerror
+// fallback (T-012). Returns the set of pending basenames ("gnome.png", …).
+export function pendingSpriteBasenames() {
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'art', 'assets.json'), 'utf8'));
+  return new Set(manifest.assets.filter(a => a.pending && a.file).map(a => a.file.split('/').pop()));
+}
+
+// e2e console-error filter: a missing pending concept sprite is expected (the onerror
+// fallback covers it visually), not a page error. True => ignore this console message.
+// Anything else — JS exceptions, other 404s, real errors — is still a failure.
+export function isExpectedPendingSpriteError(msg, pending) {
+  if (typeof msg.type === 'function' && msg.type() !== 'error') return false;
+  const text = typeof msg.text === 'function' ? msg.text() : '';
+  if (!/Failed to load resource/i.test(text)) return false;
+  const url = (typeof msg.location === 'function' && msg.location() && msg.location().url) || '';
+  return pending.has(url.split('/').pop());
+}
+
 export function loadExampleLevels() {
   const dir = path.join(ORACLE_DIR, 'examples');
   return fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort()

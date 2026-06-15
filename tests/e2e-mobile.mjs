@@ -8,7 +8,8 @@
 import { ensureModernNode } from './lib/e2e-node.mjs';
 ensureModernNode(); // re-execs on a Node >= 18 when the PATH node is older
 const { chromium } = await import('playwright-core');
-const { URL } = await import('./helpers.mjs');
+const { URL, pendingSpriteBasenames, isExpectedPendingSpriteError } = await import('./helpers.mjs');
+const PENDING_SPRITES = pendingSpriteBasenames(); // T-030: art not generated yet → expected 404s
 
 let problems = 0;
 const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; console.log('  ✗ FAIL: ' + m); } };
@@ -36,7 +37,9 @@ for (const ph of phones) {
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
-  p.on('console', (m) => { if (m.type() === 'error') errs.push('console.error: ' + m.text()); });
+  p.on('console', (m) => {
+    if (m.type() === 'error' && !isExpectedPendingSpriteError(m, PENDING_SPRITES)) errs.push('console.error: ' + m.text());
+  });
   // T-015: skip the launch splash — it overlays the page and would intercept the
   // suite's taps until its timer fires. The splash itself is covered in e2e-features.
   await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });

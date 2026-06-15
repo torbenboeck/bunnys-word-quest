@@ -1,0 +1,1305 @@
+{
+  "$comment": "100 NEW concepts for T-030 (catalog expansion 80->180). Authored + length/tier/dup-verified. Merge into catalog.json concepts[] AND the inline CATALOG in src/index.src.html (keep catalog-sync green). Tiers by length in ALL three locales: easy 3-4 (difficulty 1), core 4-5 (difficulty 4), long 5-7 (difficulty 9).",
+  "concepts": [
+    {
+      "id": "axe",
+      "image": "art/concepts/axe.png",
+      "words": {
+        "da-DK": "ØKSE",
+        "en-US": "AXE",
+        "de-DE": "AXT"
+      },
+      "difficulty": 1,
+      "tags": [
+        "tool"
+      ]
+    },
+    {
+      "id": "bath",
+      "image": "art/concepts/bath.png",
+      "words": {
+        "da-DK": "BAD",
+        "en-US": "BATH",
+        "de-DE": "BAD"
+      },
+      "difficulty": 1,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "calf",
+      "image": "art/concepts/calf.png",
+      "words": {
+        "da-DK": "KALV",
+        "en-US": "CALF",
+        "de-DE": "KALB"
+      },
+      "difficulty": 1,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "can",
+      "image": "art/concepts/can.png",
+      "words": {
+        "da-DK": "DÅSE",
+        "en-US": "CAN",
+        "de-DE": "DOSE"
+      },
+      "difficulty": 1,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "comb",
+      "image": "art/concepts/comb.png",
+      "words": {
+        "da-DK": "KAM",
+        "en-US": "COMB",
+        "de-DE": "KAMM"
+      },
+      "difficulty": 1,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "dune",
+      "image": "art/concepts/dune.png",
+      "words": {
+        "da-DK": "KLIT",
+        "en-US": "DUNE",
+        "de-DE": "DÜNE"
+      },
+      "difficulty": 1,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "elf",
+      "image": "art/concepts/elf.png",
+      "words": {
+        "da-DK": "ALF",
+        "en-US": "ELF",
+        "de-DE": "ELF"
+      },
+      "difficulty": 1,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "elk",
+      "image": "art/concepts/elk.png",
+      "words": {
+        "da-DK": "ELG",
+        "en-US": "ELK",
+        "de-DE": "ELCH"
+      },
+      "difficulty": 1,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "eye",
+      "image": "art/concepts/eye.png",
+      "words": {
+        "da-DK": "ØJE",
+        "en-US": "EYE",
+        "de-DE": "AUGE"
+      },
+      "difficulty": 1,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "gate",
+      "image": "art/concepts/gate.png",
+      "words": {
+        "da-DK": "PORT",
+        "en-US": "GATE",
+        "de-DE": "TOR"
+      },
+      "difficulty": 1,
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "glue",
+      "image": "art/concepts/glue.png",
+      "words": {
+        "da-DK": "LIM",
+        "en-US": "GLUE",
+        "de-DE": "LEIM"
+      },
+      "difficulty": 1,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "hair",
+      "image": "art/concepts/hair.png",
+      "words": {
+        "da-DK": "HÅR",
+        "en-US": "HAIR",
+        "de-DE": "HAAR"
+      },
+      "difficulty": 1,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "jet",
+      "image": "art/concepts/jet.png",
+      "words": {
+        "da-DK": "JET",
+        "en-US": "JET",
+        "de-DE": "JET"
+      },
+      "difficulty": 1,
+      "tags": [
+        "vehicle"
+      ]
+    },
+    {
+      "id": "knee",
+      "image": "art/concepts/knee.png",
+      "words": {
+        "da-DK": "KNÆ",
+        "en-US": "KNEE",
+        "de-DE": "KNIE"
+      },
+      "difficulty": 1,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "lamb",
+      "image": "art/concepts/lamb.png",
+      "words": {
+        "da-DK": "LAM",
+        "en-US": "LAMB",
+        "de-DE": "LAMM"
+      },
+      "difficulty": 1,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "man",
+      "image": "art/concepts/man.png",
+      "words": {
+        "da-DK": "MAND",
+        "en-US": "MAN",
+        "de-DE": "MANN"
+      },
+      "difficulty": 1,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "moss",
+      "image": "art/concepts/moss.png",
+      "words": {
+        "da-DK": "MOS",
+        "en-US": "MOSS",
+        "de-DE": "MOOS"
+      },
+      "difficulty": 1,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "nest",
+      "image": "art/concepts/nest.png",
+      "words": {
+        "da-DK": "REDE",
+        "en-US": "NEST",
+        "de-DE": "NEST"
+      },
+      "difficulty": 1,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "nut",
+      "image": "art/concepts/nut.png",
+      "words": {
+        "da-DK": "NØD",
+        "en-US": "NUT",
+        "de-DE": "NUSS"
+      },
+      "difficulty": 1,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "pony",
+      "image": "art/concepts/pony.png",
+      "words": {
+        "da-DK": "PONY",
+        "en-US": "PONY",
+        "de-DE": "PONY"
+      },
+      "difficulty": 1,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "puma",
+      "image": "art/concepts/puma.png",
+      "words": {
+        "da-DK": "PUMA",
+        "en-US": "PUMA",
+        "de-DE": "PUMA"
+      },
+      "difficulty": 1,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "rice",
+      "image": "art/concepts/rice.png",
+      "words": {
+        "da-DK": "RIS",
+        "en-US": "RICE",
+        "de-DE": "REIS"
+      },
+      "difficulty": 1,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "roof",
+      "image": "art/concepts/roof.png",
+      "words": {
+        "da-DK": "TAG",
+        "en-US": "ROOF",
+        "de-DE": "DACH"
+      },
+      "difficulty": 1,
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "rope",
+      "image": "art/concepts/rope.png",
+      "words": {
+        "da-DK": "REB",
+        "en-US": "ROPE",
+        "de-DE": "SEIL"
+      },
+      "difficulty": 1,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "saw",
+      "image": "art/concepts/saw.png",
+      "words": {
+        "da-DK": "SAV",
+        "en-US": "SAW",
+        "de-DE": "SÄGE"
+      },
+      "difficulty": 1,
+      "tags": [
+        "tool"
+      ]
+    },
+    {
+      "id": "sea",
+      "image": "art/concepts/sea.png",
+      "words": {
+        "da-DK": "HAV",
+        "en-US": "SEA",
+        "de-DE": "MEER"
+      },
+      "difficulty": 1,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "worm",
+      "image": "art/concepts/worm.png",
+      "words": {
+        "da-DK": "ORM",
+        "en-US": "WORM",
+        "de-DE": "WURM"
+      },
+      "difficulty": 1,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "yarn",
+      "image": "art/concepts/yarn.png",
+      "words": {
+        "da-DK": "GARN",
+        "en-US": "YARN",
+        "de-DE": "GARN"
+      },
+      "difficulty": 1,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "angel",
+      "image": "art/concepts/angel.png",
+      "words": {
+        "da-DK": "ENGEL",
+        "en-US": "ANGEL",
+        "de-DE": "ENGEL"
+      },
+      "difficulty": 4,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "bean",
+      "image": "art/concepts/bean.png",
+      "words": {
+        "da-DK": "BØNNE",
+        "en-US": "BEAN",
+        "de-DE": "BOHNE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "belly",
+      "image": "art/concepts/belly.png",
+      "words": {
+        "da-DK": "MAVE",
+        "en-US": "BELLY",
+        "de-DE": "BAUCH"
+      },
+      "difficulty": 4,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "bench",
+      "image": "art/concepts/bench.png",
+      "words": {
+        "da-DK": "BÆNK",
+        "en-US": "BENCH",
+        "de-DE": "BANK"
+      },
+      "difficulty": 4,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "bison",
+      "image": "art/concepts/bison.png",
+      "words": {
+        "da-DK": "BISON",
+        "en-US": "BISON",
+        "de-DE": "BISON"
+      },
+      "difficulty": 4,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "block",
+      "image": "art/concepts/block.png",
+      "words": {
+        "da-DK": "KLODS",
+        "en-US": "BLOCK",
+        "de-DE": "KLOTZ"
+      },
+      "difficulty": 4,
+      "tags": [
+        "toy"
+      ]
+    },
+    {
+      "id": "broom",
+      "image": "art/concepts/broom.png",
+      "words": {
+        "da-DK": "KOST",
+        "en-US": "BROOM",
+        "de-DE": "BESEN"
+      },
+      "difficulty": 4,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "bush",
+      "image": "art/concepts/bush.png",
+      "words": {
+        "da-DK": "BUSK",
+        "en-US": "BUSH",
+        "de-DE": "BUSCH"
+      },
+      "difficulty": 4,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "canoe",
+      "image": "art/concepts/canoe.png",
+      "words": {
+        "da-DK": "KANO",
+        "en-US": "CANOE",
+        "de-DE": "KANU"
+      },
+      "difficulty": 4,
+      "tags": [
+        "vehicle"
+      ]
+    },
+    {
+      "id": "card",
+      "image": "art/concepts/card.png",
+      "words": {
+        "da-DK": "KORT",
+        "en-US": "CARD",
+        "de-DE": "KARTE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "cave",
+      "image": "art/concepts/cave.png",
+      "words": {
+        "da-DK": "HULE",
+        "en-US": "CAVE",
+        "de-DE": "HÖHLE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "chain",
+      "image": "art/concepts/chain.png",
+      "words": {
+        "da-DK": "KÆDE",
+        "en-US": "CHAIN",
+        "de-DE": "KETTE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "clown",
+      "image": "art/concepts/clown.png",
+      "words": {
+        "da-DK": "KLOVN",
+        "en-US": "CLOWN",
+        "de-DE": "CLOWN"
+      },
+      "difficulty": 4,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "comet",
+      "image": "art/concepts/comet.png",
+      "words": {
+        "da-DK": "KOMET",
+        "en-US": "COMET",
+        "de-DE": "KOMET"
+      },
+      "difficulty": 4,
+      "tags": [
+        "space"
+      ]
+    },
+    {
+      "id": "crow",
+      "image": "art/concepts/crow.png",
+      "words": {
+        "da-DK": "KRAGE",
+        "en-US": "CROW",
+        "de-DE": "KRÄHE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "donut",
+      "image": "art/concepts/donut.png",
+      "words": {
+        "da-DK": "DONUT",
+        "en-US": "DONUT",
+        "de-DE": "DONUT"
+      },
+      "difficulty": 4,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "fence",
+      "image": "art/concepts/fence.png",
+      "words": {
+        "da-DK": "HEGN",
+        "en-US": "FENCE",
+        "de-DE": "ZAUN"
+      },
+      "difficulty": 4,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "giant",
+      "image": "art/concepts/giant.png",
+      "words": {
+        "da-DK": "KÆMPE",
+        "en-US": "GIANT",
+        "de-DE": "RIESE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "gnome",
+      "image": "art/concepts/gnome.png",
+      "words": {
+        "da-DK": "NISSE",
+        "en-US": "GNOME",
+        "de-DE": "GNOM"
+      },
+      "difficulty": 4,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "hill",
+      "image": "art/concepts/hill.png",
+      "words": {
+        "da-DK": "BAKKE",
+        "en-US": "HILL",
+        "de-DE": "HÜGEL"
+      },
+      "difficulty": 4,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "igloo",
+      "image": "art/concepts/igloo.png",
+      "words": {
+        "da-DK": "IGLO",
+        "en-US": "IGLOO",
+        "de-DE": "IGLU"
+      },
+      "difficulty": 4,
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "llama",
+      "image": "art/concepts/llama.png",
+      "words": {
+        "da-DK": "LAMA",
+        "en-US": "LLAMA",
+        "de-DE": "LAMA"
+      },
+      "difficulty": 4,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "mouth",
+      "image": "art/concepts/mouth.png",
+      "words": {
+        "da-DK": "MUND",
+        "en-US": "MOUTH",
+        "de-DE": "MUND"
+      },
+      "difficulty": 4,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "otter",
+      "image": "art/concepts/otter.png",
+      "words": {
+        "da-DK": "ODDER",
+        "en-US": "OTTER",
+        "de-DE": "OTTER"
+      },
+      "difficulty": 4,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "palm",
+      "image": "art/concepts/palm.png",
+      "words": {
+        "da-DK": "PALME",
+        "en-US": "PALM",
+        "de-DE": "PALME"
+      },
+      "difficulty": 4,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "pearl",
+      "image": "art/concepts/pearl.png",
+      "words": {
+        "da-DK": "PERLE",
+        "en-US": "PEARL",
+        "de-DE": "PERLE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "rain",
+      "image": "art/concepts/rain.png",
+      "words": {
+        "da-DK": "REGN",
+        "en-US": "RAIN",
+        "de-DE": "REGEN"
+      },
+      "difficulty": 4,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "sail",
+      "image": "art/concepts/sail.png",
+      "words": {
+        "da-DK": "SEJL",
+        "en-US": "SAIL",
+        "de-DE": "SEGEL"
+      },
+      "difficulty": 4,
+      "tags": [
+        "vehicle"
+      ]
+    },
+    {
+      "id": "salad",
+      "image": "art/concepts/salad.png",
+      "words": {
+        "da-DK": "SALAT",
+        "en-US": "SALAD",
+        "de-DE": "SALAT"
+      },
+      "difficulty": 4,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "shelf",
+      "image": "art/concepts/shelf.png",
+      "words": {
+        "da-DK": "HYLDE",
+        "en-US": "SHELF",
+        "de-DE": "REGAL"
+      },
+      "difficulty": 4,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "shop",
+      "image": "art/concepts/shop.png",
+      "words": {
+        "da-DK": "BUTIK",
+        "en-US": "SHOP",
+        "de-DE": "LADEN"
+      },
+      "difficulty": 4,
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "soap",
+      "image": "art/concepts/soap.png",
+      "words": {
+        "da-DK": "SÆBE",
+        "en-US": "SOAP",
+        "de-DE": "SEIFE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "storm",
+      "image": "art/concepts/storm.png",
+      "words": {
+        "da-DK": "STORM",
+        "en-US": "STORM",
+        "de-DE": "STURM"
+      },
+      "difficulty": 4,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "tooth",
+      "image": "art/concepts/tooth.png",
+      "words": {
+        "da-DK": "TAND",
+        "en-US": "TOOTH",
+        "de-DE": "ZAHN"
+      },
+      "difficulty": 4,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "wasp",
+      "image": "art/concepts/wasp.png",
+      "words": {
+        "da-DK": "HVEPS",
+        "en-US": "WASP",
+        "de-DE": "WESPE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "witch",
+      "image": "art/concepts/witch.png",
+      "words": {
+        "da-DK": "HEKS",
+        "en-US": "WITCH",
+        "de-DE": "HEXE"
+      },
+      "difficulty": 4,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "anchor",
+      "image": "art/concepts/anchor.png",
+      "words": {
+        "da-DK": "ANKER",
+        "en-US": "ANCHOR",
+        "de-DE": "ANKER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "baker",
+      "image": "art/concepts/baker.png",
+      "words": {
+        "da-DK": "BAGER",
+        "en-US": "BAKER",
+        "de-DE": "BÄCKER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "beach",
+      "image": "art/concepts/beach.png",
+      "words": {
+        "da-DK": "STRAND",
+        "en-US": "BEACH",
+        "de-DE": "STRAND"
+      },
+      "difficulty": 9,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "brush",
+      "image": "art/concepts/brush.png",
+      "words": {
+        "da-DK": "BØRSTE",
+        "en-US": "BRUSH",
+        "de-DE": "BÜRSTE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "bucket",
+      "image": "art/concepts/bucket.png",
+      "words": {
+        "da-DK": "SPAND",
+        "en-US": "BUCKET",
+        "de-DE": "EIMER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "cactus",
+      "image": "art/concepts/cactus.png",
+      "words": {
+        "da-DK": "KAKTUS",
+        "en-US": "CACTUS",
+        "de-DE": "KAKTUS"
+      },
+      "difficulty": 9,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "camera",
+      "image": "art/concepts/camera.png",
+      "words": {
+        "da-DK": "KAMERA",
+        "en-US": "CAMERA",
+        "de-DE": "KAMERA"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "chalk",
+      "image": "art/concepts/chalk.png",
+      "words": {
+        "da-DK": "KRIDT",
+        "en-US": "CHALK",
+        "de-DE": "KREIDE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "church",
+      "image": "art/concepts/church.png",
+      "words": {
+        "da-DK": "KIRKE",
+        "en-US": "CHURCH",
+        "de-DE": "KIRCHE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "place"
+      ]
+    },
+    {
+      "id": "diamond",
+      "image": "art/concepts/diamond.png",
+      "words": {
+        "da-DK": "DIAMANT",
+        "en-US": "DIAMOND",
+        "de-DE": "DIAMANT"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "dragon",
+      "image": "art/concepts/dragon.png",
+      "words": {
+        "da-DK": "DRAGE",
+        "en-US": "DRAGON",
+        "de-DE": "DRACHE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "drone",
+      "image": "art/concepts/drone.png",
+      "words": {
+        "da-DK": "DRONE",
+        "en-US": "DRONE",
+        "de-DE": "DROHNE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "vehicle"
+      ]
+    },
+    {
+      "id": "finger",
+      "image": "art/concepts/finger.png",
+      "words": {
+        "da-DK": "FINGER",
+        "en-US": "FINGER",
+        "de-DE": "FINGER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "flute",
+      "image": "art/concepts/flute.png",
+      "words": {
+        "da-DK": "FLØJTE",
+        "en-US": "FLUTE",
+        "de-DE": "FLÖTE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "music"
+      ]
+    },
+    {
+      "id": "globe",
+      "image": "art/concepts/globe.png",
+      "words": {
+        "da-DK": "GLOBUS",
+        "en-US": "GLOBE",
+        "de-DE": "GLOBUS"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "knight",
+      "image": "art/concepts/knight.png",
+      "words": {
+        "da-DK": "RIDDER",
+        "en-US": "KNIGHT",
+        "de-DE": "RITTER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "ladder",
+      "image": "art/concepts/ladder.png",
+      "words": {
+        "da-DK": "STIGE",
+        "en-US": "LADDER",
+        "de-DE": "LEITER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "tool"
+      ]
+    },
+    {
+      "id": "leopard",
+      "image": "art/concepts/leopard.png",
+      "words": {
+        "da-DK": "LEOPARD",
+        "en-US": "LEOPARD",
+        "de-DE": "LEOPARD"
+      },
+      "difficulty": 9,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "mirror",
+      "image": "art/concepts/mirror.png",
+      "words": {
+        "da-DK": "SPEJL",
+        "en-US": "MIRROR",
+        "de-DE": "SPIEGEL"
+      },
+      "difficulty": 9,
+      "tags": [
+        "household"
+      ]
+    },
+    {
+      "id": "monster",
+      "image": "art/concepts/monster.png",
+      "words": {
+        "da-DK": "MONSTER",
+        "en-US": "MONSTER",
+        "de-DE": "MONSTER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "olive",
+      "image": "art/concepts/olive.png",
+      "words": {
+        "da-DK": "OLIVEN",
+        "en-US": "OLIVE",
+        "de-DE": "OLIVE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "paper",
+      "image": "art/concepts/paper.png",
+      "words": {
+        "da-DK": "PAPIR",
+        "en-US": "PAPER",
+        "de-DE": "PAPIER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "pasta",
+      "image": "art/concepts/pasta.png",
+      "words": {
+        "da-DK": "PASTA",
+        "en-US": "PASTA",
+        "de-DE": "NUDELN"
+      },
+      "difficulty": 9,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "piano",
+      "image": "art/concepts/piano.png",
+      "words": {
+        "da-DK": "KLAVER",
+        "en-US": "PIANO",
+        "de-DE": "KLAVIER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "music"
+      ]
+    },
+    {
+      "id": "pirate",
+      "image": "art/concepts/pirate.png",
+      "words": {
+        "da-DK": "PIRAT",
+        "en-US": "PIRATE",
+        "de-DE": "PIRAT"
+      },
+      "difficulty": 9,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "prince",
+      "image": "art/concepts/prince.png",
+      "words": {
+        "da-DK": "PRINS",
+        "en-US": "PRINCE",
+        "de-DE": "PRINZ"
+      },
+      "difficulty": 9,
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "id": "pumpkin",
+      "image": "art/concepts/pumpkin.png",
+      "words": {
+        "da-DK": "GRÆSKAR",
+        "en-US": "PUMPKIN",
+        "de-DE": "KÜRBIS"
+      },
+      "difficulty": 9,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "spade",
+      "image": "art/concepts/spade.png",
+      "words": {
+        "da-DK": "SPADE",
+        "en-US": "SPADE",
+        "de-DE": "SPATEN"
+      },
+      "difficulty": 9,
+      "tags": [
+        "tool"
+      ]
+    },
+    {
+      "id": "stork",
+      "image": "art/concepts/stork.png",
+      "words": {
+        "da-DK": "STORK",
+        "en-US": "STORK",
+        "de-DE": "STORCH"
+      },
+      "difficulty": 9,
+      "tags": [
+        "animal"
+      ]
+    },
+    {
+      "id": "sugar",
+      "image": "art/concepts/sugar.png",
+      "words": {
+        "da-DK": "SUKKER",
+        "en-US": "SUGAR",
+        "de-DE": "ZUCKER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "thumb",
+      "image": "art/concepts/thumb.png",
+      "words": {
+        "da-DK": "TOMMEL",
+        "en-US": "THUMB",
+        "de-DE": "DAUMEN"
+      },
+      "difficulty": 9,
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "torch",
+      "image": "art/concepts/torch.png",
+      "words": {
+        "da-DK": "FAKKEL",
+        "en-US": "TORCH",
+        "de-DE": "FACKEL"
+      },
+      "difficulty": 9,
+      "tags": [
+        "object"
+      ]
+    },
+    {
+      "id": "tractor",
+      "image": "art/concepts/tractor.png",
+      "words": {
+        "da-DK": "TRAKTOR",
+        "en-US": "TRACTOR",
+        "de-DE": "TRAKTOR"
+      },
+      "difficulty": 9,
+      "tags": [
+        "vehicle"
+      ]
+    },
+    {
+      "id": "tulip",
+      "image": "art/concepts/tulip.png",
+      "words": {
+        "da-DK": "TULIPAN",
+        "en-US": "TULIP",
+        "de-DE": "TULPE"
+      },
+      "difficulty": 9,
+      "tags": [
+        "nature"
+      ]
+    },
+    {
+      "id": "waffle",
+      "image": "art/concepts/waffle.png",
+      "words": {
+        "da-DK": "VAFFEL",
+        "en-US": "WAFFLE",
+        "de-DE": "WAFFEL"
+      },
+      "difficulty": 9,
+      "tags": [
+        "food"
+      ]
+    },
+    {
+      "id": "window",
+      "image": "art/concepts/window.png",
+      "words": {
+        "da-DK": "VINDUE",
+        "en-US": "WINDOW",
+        "de-DE": "FENSTER"
+      },
+      "difficulty": 9,
+      "tags": [
+        "place"
+      ]
+    }
+  ]
+}

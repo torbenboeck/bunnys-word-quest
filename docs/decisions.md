@@ -4,6 +4,44 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-030 [PROVISIONAL] [REVISIT]** **`validate-assets.mjs` `"pending": true` generalised from
+  3D to 2D concept sprites — a missing pending sprite WARNs (default) / FAILs (`--strict`).** The
+  task wires 100 new concepts into the catalog ahead of their Codex-generated art, but spec/02
+  said `validate-assets` *fails* on any missing image and the unit 1:1 art test required every
+  sprite on disk — both would turn the gate red for 100 not-yet-drawn sprites. Chosen default
+  (spec-consistent): treat a manifest entry's `"pending": true` as "wired ahead of art" — the
+  missing file is a **warning**, not a failure — and thread that pendingness into the catalog
+  coverage check (a concept whose image is pending may be absent). The release gate `--strict`
+  turns pending back into a failure so a shipped build never has gaps; the T-012 `<img>` onerror
+  fallback keeps pending concepts playable. *Rejected:* (a) defer the catalog wiring until the
+  art lands — blocks T-030 on a separate (human/Codex) track; (b) generate placeholder PNGs —
+  pollutes the art set and the 1:1/no-orphan contract. *Reverse* by dropping the `pending` flags
+  from the 100 new entries in `art/assets.json` once the sprites land (validate then checks them
+  normally — pending only matters when the file is missing). spec/02 reconciled (size table + the
+  image-1:1 rule).
+- **T-030 [PROVISIONAL] [REVISIT]** **e2e "no page errors" + the quiz backdrop assertion tolerate
+  pending-sprite 404s.** With pending art, a level/quiz that draws one of the 100 new concepts
+  loads `art/concepts/<id>.png`, which 404s in the headless browser (handled by the T-012 onerror
+  fallback). The strict e2e error sink flagged those as page errors. Chosen: `tests/helpers.mjs`
+  exposes the manifest's pending basenames and an `isExpectedPendingSpriteError` predicate; the
+  three e2e suites ignore exactly those resource 404s (any other error still fails). The
+  standalone quiz draws a *random* concept, so its T-018 backdrop check now branches on the drawn
+  concept's pendingness (present → full img-backdrop check; pending → assert the graceful
+  pictogram fallback). Deterministic boot/campaign levels were unaffected (gen-d1 da = TRÆ, a
+  present sprite). *Reverse* with the pending flags (same as above). *Rejected:* blanket-ignoring
+  all art 404s (would mask a genuinely-missing committed sprite — validate + the unit 1:1 test
+  still guard those).
+- **T-030** **Generator-sourced oracle cases refrozen (`scripts/refreeze-gen-cases.mjs`).** The
+  catalog growing 80→180 enlarges the eligible word pool, so the deterministic per-(d,seed)
+  selection stream legitimately changed (gen-d4-en now draws CORN+GNOME, gen-d9-de draws …+PRINZ
+  — both new T-030 concepts). Refroze the three `source:"generator"` cases per the documented
+  drift procedure (hand-authored cases untouched); correctness is independently reconfirmed by
+  the 360-level sweep + oracle-agreement tests.
+- **T-030** **Fallback pictograms added for all 100 new concepts (emoji in `PICTO`).** spec/05's
+  invariant — the picture must never become the word — requires a fallback glyph for every
+  concept. Added emoji for each new id; a handful are best-effort approximations (e.g. comb 🪮,
+  giant 🧍, spade ⛏️, knight 🛡️) since no exact emoji exists, acceptable because these show only
+  if a sprite fails to load (the real picture is the sprite).
 - **T-028** **Rules toggle reframed to the positive "show rules at startup" (ticked by
   default); persisted layer stays opt-out.** spec/05 (revised) explicitly prescribes the
   `ui.rulesAtStart` label ("Vis regler ved opstart" / "Show rules at startup" / "Regeln beim

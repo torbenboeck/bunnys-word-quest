@@ -55,7 +55,10 @@ function walkMove(grid, history, targets) {
 /* ===== engine region purity ===== */
 
 test('engine region is DOM-free and deterministic (no random, no wall-clock, no DOM)', () => {
-  const src = engineSource();
+  // Scan engine CODE, not the embedded CATALOG data literal: a concept image path like
+  // 'art/concepts/window.png' is pure data (deep-equality-checked by catalog.test.mjs) and
+  // would otherwise false-positive the /window\./ DOM-access guard (T-030 added id "window").
+  const src = engineSource().replace(/const CATALOG = \[[\s\S]*?\n\];/, '');
   for (const banned of [/Math\.random/, /Date\.now/, /new Date/, /performance\./, /document\./, /window\./, /setTimeout/, /localStorage/]) {
     assert.ok(!banned.test(src), `engine region must not contain ${banned}`);
   }

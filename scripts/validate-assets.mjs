@@ -6,7 +6,9 @@
 // exits non-zero on any failure.
 //
 // What it verifies per manifest entry:
-//   - the output file exists (missing => FAIL, unless the entry is "pending": true)
+//   - the output file exists (missing => FAIL, unless the entry is "pending": true —
+//     honored for 2D concept sprites too, e.g. the 100 T-030 ids awaiting Codex art;
+//     under --strict, pending-missing is a FAIL again so a release never ships gaps)
 //   - 2D PNGs: dimensions match the declared "size" (when given)
 //   - 2D sprites/ui/icons (or background:"transparent"): the PNG actually has alpha
 //   - 3D: the file uses an allowed model extension
@@ -86,7 +88,10 @@ async function checkEntry(entry) {
   const present = await exists(entry.file);
 
   if (!present) {
-    if (kind === "3d" && entry.pending && !strict) warns.push(`pending 3D asset not yet present: ${entry.file}`);
+    // "pending": not-yet-generated art the loop has wired ahead of the Codex art track
+    // (T-030's 100 new concept sprites). WARN so the catalog can land without the art;
+    // --strict (release gate) turns it back into a FAIL so a shipped build never has gaps.
+    if (entry.pending && !strict) warns.push(`pending asset not yet present: ${entry.file}`);
     else fails.push(`missing asset: ${entry.file}`);
     return;
   }
@@ -149,7 +154,9 @@ async function checkEntry(entry) {
 }
 
 // Catalog coverage: every concept has exactly one existing, valid sprite (1:1, no orphans).
-async function checkCatalog(path) {
+// `pendingFiles` (from the manifest) marks concept images whose art has not been generated
+// yet — a missing one of those warns instead of failing (see checkEntry's pending branch).
+async function checkCatalog(path, pendingFiles = new Set()) {
   const parsed = JSON.parse(await readFile(path, "utf8"));
   const concepts = parsed.concepts;
   if (!Array.isArray(concepts)) { console.error(`validate-assets: ${path} has no 'concepts' array`); process.exit(1); }
@@ -161,7 +168,7 @@ async function checkCatalog(path) {
     if (seen.has(c.image)) fails.push(`image shared by concepts "${seen.get(c.image)}" and "${c.id}": ${c.image} (must be 1:1)`);
     seen.set(c.image, c.id);
     dirs.add(dirname(c.image));
-    await checkEntry({ id: `concept:${c.id}`, file: c.image, kind: "2d", type: "sprite" });
+    await checkEntry({ id: `concept:${c.id}`, file: c.image, kind: "2d", type: "sprite", pending: pendingFiles.has(c.image) });
   }
   // "exactly one image per catalog id": a file in the concept dir that no concept references
   // is a drift signal (renamed/dropped concept) — fail, don't warn.
@@ -187,6 +194,9 @@ async function main() {
   }
 
   let count = 0;
+  // Files the manifest flags as pending (not-yet-generated art) — shared with the catalog
+  // coverage check so a pending concept's missing sprite warns instead of failing.
+  const pendingFiles = new Set();
   if (manifestPath) {
     if (!(await exists(manifestPath))) {
       console.error(`validate-assets: manifest not found: ${manifestPath}`);
@@ -195,7 +205,10 @@ async function main() {
     const parsed = JSON.parse(await readFile(manifestPath, "utf8"));
     const items = Array.isArray(parsed) ? parsed : parsed.assets;
     if (!Array.isArray(items)) { console.error("validate-assets: manifest must be an array or have an 'assets' array"); process.exit(1); }
-    for (const entry of items) await checkEntry(entry);
+    for (const entry of items) {
+      if (entry.pending && entry.file && !strict) pendingFiles.add(entry.file);
+      await checkEntry(entry);
+    }
     count += items.length;
   }
   if (catalogPath) {
@@ -203,7 +216,7 @@ async function main() {
       console.error(`validate-assets: catalog not found: ${catalogPath}`);
       process.exit(1);
     }
-    count += await checkCatalog(catalogPath);
+    count += await checkCatalog(catalogPath, pendingFiles);
   }
 
   for (const w of warns) console.warn("WARN  " + w);

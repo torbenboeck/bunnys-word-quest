@@ -18,20 +18,22 @@ A single curated list. Each concept:
 ```
 
 ## Catalog size for v1 (binding)
-`[DECISION]` **Launch target: 80 concepts.** A child-facing word game's content is its words;
-procedural levels + concept **reuse** means ~80 distinct picturable nouns yield hundreds of
-distinct level layouts (and repetition aids early learning, exactly as numbers recur in the
-math game). Tiered by word length so every difficulty band has variety:
+`[DECISION]` **Launch target: 80 concepts** — `[DECISION — T-030]` **expanded to 180.** A
+child-facing word game's content is its words; procedural levels + concept **reuse** means even
+~80 distinct picturable nouns yield hundreds of distinct level layouts (and repetition aids
+early learning, exactly as numbers recur in the math game). T-030 grew the curated set to **180**
+(adding 100 machine-verified concepts) for more variety per band; the tier *proportions* hold.
+Tiered by word length so every difficulty band has variety:
 
-| Tier | Word length (per locale) | Count | Used at difficulty |
+| Tier | Word length (per locale) | Count (launch → T-030) | Used at difficulty |
 |------|--------------------------|------:|--------------------|
-| Easy | 3–4 letters | 24 | d = 1–3 |
-| Core | 4–5 letters | 40 | d = 4–8 |
-| Long | 5–7 letters | 16 | d = 9+ |
+| Easy | 3–4 letters | 24 → 52 | d = 1–3 |
+| Core | 4–5 letters | 40 → 76 | d = 4–8 |
+| Long | 5–7 letters | 16 → 52 | d = 9+ |
 
 **MVP floor: 40 concepts** (≈16 easy / 20 core / 4 long) — the minimum for the game to be
-genuinely playable from the start; the loop may ship at the floor and grow toward 80. Length
-is measured **per locale** (a concept only counts for a tier if it fits in *all three*).
+genuinely playable from the start; the loop may ship at the floor and grow toward 80 and beyond.
+Length is measured **per locale** (a concept only counts for a tier if it fits in *all three*).
 
 ## Curation rules (binding)
 - **Single word in every locale.** Each locale's word must be **one token** — no spaces, no
@@ -44,7 +46,12 @@ is measured **per locale** (a concept only counts for a tier if it fits in *all 
   otherwise inappropriate for ages ~5–9.
 - **Every concept has an image (1:1).** No concept ships without its sprite; the asset prompt
   (`art/CONCEPT-IMAGE-PROMPT.md`) must produce exactly one image per catalog id, and
-  `validate-assets.mjs` fails if any is missing.
+  `validate-assets.mjs` fails if any is missing. `[DECISION — T-030]` Exception for catalog
+  growth wired ahead of art: a manifest entry marked `"pending": true` (the concept is in the
+  catalog but its Codex-generated sprite has not landed yet) downgrades a *missing* sprite to a
+  **warning** so the data can ship before the art. The release gate `--strict` turns pending
+  back into a **failure**, so a shipped build never has gaps; the `<img>` onerror fallback
+  (T-012) keeps a pending concept playable in the meantime.
 - **Image must be unambiguous in all three languages.** Avoid concepts where the picture
   reads as different objects across cultures, or where the obvious word varies (synonyms).
 - **Word length is bounded by difficulty/board size** (see `04-difficulty.md`). A word can

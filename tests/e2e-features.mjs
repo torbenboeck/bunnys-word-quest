@@ -6,7 +6,8 @@
 import { ensureModernNode } from './lib/e2e-node.mjs';
 ensureModernNode(); // re-execs on a Node >= 18 when the PATH node is older
 const { chromium } = await import('playwright-core');
-const { URL } = await import('./helpers.mjs');
+const { URL, pendingSpriteBasenames, isExpectedPendingSpriteError } = await import('./helpers.mjs');
+const PENDING_SPRITES = pendingSpriteBasenames(); // T-030: art not generated yet → expected 404s
 
 let problems = 0;
 const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; console.log('  ✗ FAIL: ' + m); } };
@@ -18,7 +19,9 @@ async function fresh(initScript, { splash = false, firstRun = false, intro = fal
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(String(e)));
-  p.on('console', (m) => { if (m.type() === 'error') errs.push('console.error: ' + m.text()); });
+  p.on('console', (m) => {
+    if (m.type() === 'error' && !isExpectedPendingSpriteError(m, PENDING_SPRITES)) errs.push('console.error: ' + m.text());
+  });
   // T-015: the Bluestar launch splash overlays everything on a cold load — skip it
   // by default so feature tests start on the board; section [8] opts in to cover it.
   if (!splash) await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
@@ -151,10 +154,22 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(q.ariaWord === q.word && q.pictoText !== q.word,
     'picture carries the word as aria-label, never as visible text');
   ok(q.givenShown, 'given (unmasked) slots show their letters');
-  ok(await p.evaluate(() => {
-    const img = document.querySelector('[data-quiz-picto] img');
-    return !!img && getComputedStyle(img).backgroundImage !== 'none';
-  }), 'quiz picto img carries the T-018 light backdrop');
+  // T-030: the standalone quiz draws a RANDOM concept (drawSeed). If it lands on one whose
+  // sprite is still pending art, the <img> 404s and the T-012 onerror fallback swaps in the
+  // pictogram — so the img-backdrop check only applies to concepts that actually have art.
+  const quizConcept = await p.evaluate(() => window.BWQ.quiz().data.concept);
+  if (PENDING_SPRITES.has(quizConcept + '.png')) {
+    const fellBack = await p.waitForFunction(
+      () => !document.querySelector('[data-quiz-picto] img'), null, { timeout: 5000 }
+    ).then(() => true).catch(() => false);
+    ok(fellBack, `pending-sprite quiz picto (${quizConcept}) fell back to the pictogram — backdrop N/A`);
+  } else {
+    const backed = await p.waitForFunction(() => {
+      const img = document.querySelector('[data-quiz-picto] img');
+      return !!img && getComputedStyle(img).backgroundImage !== 'none';
+    }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+    ok(backed, 'quiz picto img carries the T-018 light backdrop');
+  }
 
   // a distractor tap shakes and never fills a slot (forgiving, [DECISION-G])
   const wrong = await p.evaluate(() => {

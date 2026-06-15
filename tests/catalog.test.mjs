@@ -2,8 +2,8 @@
 // one image per concept (1:1), a word for ALL three locales (no partial concepts),
 // single token in the locale's uppercase alphabet (closed compounds fine, no spaces or
 // hyphens — the alphabet regex admits letters only), no ß (stored as SS, [DECISION-D]),
-// tier length holds in ALL locales, and the launch tier counts 24/40/16 (= 80 total,
-// comfortably above the 40-concept MVP floor). Also enforces that catalog.json (the
+// tier length holds in ALL locales, and the tier counts 52/76/52 (= 180 total after the
+// T-030 expansion of the original launch set of 80). Also enforces that catalog.json (the
 // checked-in data file, spec/02 "its own data file") stays content-identical with the
 // inline CATALOG the engine generates from.
 import { test } from 'node:test';
@@ -69,13 +69,13 @@ test('tier lengths hold in ALL three locales (code-point length: diacritics are 
   }
 });
 
-test('launch tier counts: 24 easy / 40 core / 16 long = 80 (spec/02 binding table; MVP floor 40)', () => {
+test('tier counts: 52 easy / 76 core / 52 long = 180 (spec/02 binding table after T-030 expansion)', () => {
   const byTier = { 1: 0, 4: 0, 9: 0 };
   for (const c of CATALOG) byTier[c.difficulty]++;
-  assert.strictEqual(byTier[1], 24, 'easy tier (3-4 letters)');
-  assert.strictEqual(byTier[4], 40, 'core tier (4-5 letters)');
-  assert.strictEqual(byTier[9], 16, 'long tier (5-7 letters)');
-  assert.strictEqual(CATALOG.length, 80, 'launch target');
+  assert.strictEqual(byTier[1], 52, 'easy tier (3-4 letters)');
+  assert.strictEqual(byTier[4], 76, 'core tier (4-5 letters)');
+  assert.strictEqual(byTier[9], 52, 'long tier (5-7 letters)');
+  assert.strictEqual(CATALOG.length, 180, 'T-030 expanded target');
 });
 
 test('tags are optional but well-formed when present', () => {

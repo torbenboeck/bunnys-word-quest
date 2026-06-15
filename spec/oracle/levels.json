@@ -292,7 +292,7 @@
     {
       "name": "gen-d1-da-campaign",
       "source": "generator",
-      "notes": "Freeze of genLevel(1, detSeed(1), 'da-DK') under the T-014 full-letter-grid rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). 5x5, word chain: ARM; oracle minMoves 3 <= maxMoves 8.",
+      "notes": "Freeze of genLevel(1, detSeed(1), 'da-DK') under the T-014 full-letter-grid rules, refrozen for T-030 (catalog 80->180: the larger eligible word pool changed the deterministic selection stream; docs/decisions.md). 5x5, word chain: TRÆ; oracle minMoves 3 <= maxMoves 8.",
       "level": {
         "schemaVersion": 1,
         "d": 1,
@@ -304,10 +304,10 @@
           "BRDFL",
           "FIOCZ",
           "GPWIW",
-          "AXUÆX",
-          ".RMJB"
+          "TWTÆX",
+          ".RÆJB"
         ],
-        "words": [{ "concept": "arm", "word": "ARM" }],
+        "words": [{ "concept": "tree", "word": "TRÆ" }],
         "maxMoves": 8
       },
       "expected": {
@@ -321,7 +321,7 @@
     {
       "name": "gen-d4-en-campaign",
       "source": "generator",
-      "notes": "Freeze of genLevel(4, detSeed(4), 'en-US') under the T-014 full-letter-grid rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). 7x7, word chain: MILK, SOUP; oracle minMoves 8 <= maxMoves 15.",
+      "notes": "Freeze of genLevel(4, detSeed(4), 'en-US') under the T-014 full-letter-grid rules, refrozen for T-030 (catalog 80->180: the larger eligible word pool changed the deterministic selection stream; docs/decisions.md). 7x7, word chain: CORN, GNOME; oracle minMoves 9 <= maxMoves 16.",
       "level": {
         "schemaVersion": 1,
         "d": 4,
@@ -330,33 +330,33 @@
         "grid": { "rows": 7, "cols": 7 },
         "start": { "r": 2, "c": 0 },
         "cells": [
-          "TF#FIOK",
-          "A#UYSQV",
-          ".EM#FMZ",
-          "MEQNSCK",
-          "LIRMKVP",
-          "TKOJYCM",
-          "RWSUPR#"
+          "O#IDOQE",
+          "#NHQK#S",
+          ".U#QSTV",
+          "CJTMFYM",
+          "ROEAGFB",
+          "FNNJUVO",
+          "RQGOMEG"
         ],
         "words": [
-          { "concept": "milk", "word": "MILK" },
-          { "concept": "soup", "word": "SOUP" }
+          { "concept": "corn", "word": "CORN" },
+          { "concept": "gnome", "word": "GNOME" }
         ],
-        "maxMoves": 15
+        "maxMoves": 16
       },
       "expected": {
         "solvable": true,
-        "minMoves": 8,
+        "minMoves": 9,
         "wordPaths": [
           [{ "r": 3, "c": 0 }, { "r": 4, "c": 1 }, { "r": 4, "c": 0 }, { "r": 5, "c": 1 }],
-          [{ "r": 6, "c": 2 }, { "r": 5, "c": 2 }, { "r": 6, "c": 3 }, { "r": 6, "c": 4 }]
+          [{ "r": 6, "c": 2 }, { "r": 5, "c": 2 }, { "r": 6, "c": 3 }, { "r": 6, "c": 4 }, { "r": 6, "c": 5 }]
         ]
       }
     },
     {
       "name": "gen-d9-de-campaign",
       "source": "generator",
-      "notes": "Freeze of genLevel(9, detSeed(9), 'de-DE') under the T-014 full-letter-grid rules (deliberate refreeze — the revised mechanic changed the generation stream; docs/decisions.md). 9x9, word chain: MILCH, WOLF, BALLON, ENTE; oracle minMoves 19 <= maxMoves 28.",
+      "notes": "Freeze of genLevel(9, detSeed(9), 'de-DE') under the T-014 full-letter-grid rules, refrozen for T-030 (catalog 80->180: the larger eligible word pool changed the deterministic selection stream; docs/decisions.md). 9x9, word chain: SUPPE, BROT, PRINZ, TISCH; oracle minMoves 19 <= maxMoves 28.",
       "level": {
         "schemaVersion": 1,
         "d": 9,
@@ -365,21 +365,21 @@
         "grid": { "rows": 9, "cols": 9 },
         "start": { "r": 1, "c": 4 },
         "cells": [
-          "IWCLOÜÄQB",
-          "ZHOI.E#EA",
-          "XLFMEAYÜS",
-          "QÄBLNNCFE",
-          "ÄTLAOTL#J",
-          "EM#XEÖLRS",
-          "ÜKM#BF#L#",
-          "#HKRJRHET",
-          "VITEXNÄMH"
+          "JBPPNÜÄQB",
+          "ZERU.E#EA",
+          "XOTSIAYÜS",
+          "PÄPNSTCTE",
+          "ÄCIRZCU#J",
+          "HL#XHÖNRS",
+          "ÜKM#BF#P#",
+          "#EKRJRHET",
+          "VITEXNÄSE"
         ],
         "words": [
-          { "concept": "milk", "word": "MILCH" },
-          { "concept": "wolf", "word": "WOLF" },
-          { "concept": "balloon", "word": "BALLON" },
-          { "concept": "duck", "word": "ENTE" }
+          { "concept": "soup", "word": "SUPPE" },
+          { "concept": "bread", "word": "BROT" },
+          { "concept": "prince", "word": "PRINZ" },
+          { "concept": "table", "word": "TISCH" }
         ],
         "maxMoves": 28
       },
@@ -389,8 +389,8 @@
         "wordPaths": [
           [{ "r": 2, "c": 3 }, { "r": 1, "c": 3 }, { "r": 0, "c": 3 }, { "r": 0, "c": 2 }, { "r": 1, "c": 1 }],
           [{ "r": 0, "c": 1 }, { "r": 1, "c": 2 }, { "r": 2, "c": 1 }, { "r": 2, "c": 2 }],
-          [{ "r": 3, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 2 }, { "r": 3, "c": 3 }, { "r": 4, "c": 4 }, { "r": 3, "c": 4 }],
-          [{ "r": 2, "c": 4 }, { "r": 3, "c": 4 }, { "r": 4, "c": 5 }, { "r": 5, "c": 4 }]
+          [{ "r": 3, "c": 2 }, { "r": 4, "c": 3 }, { "r": 4, "c": 2 }, { "r": 3, "c": 3 }, { "r": 4, "c": 4 }],
+          [{ "r": 3, "c": 5 }, { "r": 2, "c": 4 }, { "r": 3, "c": 4 }, { "r": 4, "c": 5 }, { "r": 5, "c": 4 }]
         ]
       }
     }
