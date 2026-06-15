@@ -19,6 +19,10 @@ the locale-neutral project id `bunnys-word-quest` (used for repo, build artifact
 
 
 ## Modes (mode-hub behind MENU, mirroring the math game)
+`[DECISION]` (revised, play-test 2026-06-12) The **MENU / mode-hub is its own full screen, NOT an
+overlay drawn on top of the board** — exactly like Bunny's Math Quest. Pressing MENU leaves the
+play screen and shows the hub; choosing a mode enters the play screen. (Only the **Rules**
+explainer is an overlay — that's intended.)
 - **Campaign** — `d = 1..∞` (UNBOUNDED — the upper bound is the infinity glyph U+221E,
   not a digit; there is no last campaign level); clear `d` → unlock `d+1`; remembers
   position. Deterministic per `d`.
@@ -39,7 +43,29 @@ explainer below).
   start cell and any walls (full letter grid, `spec/01`); the bunny is an absolutely positioned
   pixel-art sprite that snaps cell-to-cell (reuse the math game's snap + hop feel; no glide — see
   the math game's iteration-8/9 lesson about sprite straddle).
-- **Controls:** retry / next; tap-adjacent movement (8-dir) on mobile, arrows/WASD on desktop.
+- **Controls:** retry / next; **swipe-to-move** and tap-adjacent (8-dir) on touch, arrows/WASD
+  on desktop (see "Touch input — swipe to move" below).
+
+## Touch input — swipe to move (mobile)
+`[DECISION]` (play-test 2026-06-15) On touch devices the player can **drag/swipe Bunny along a
+path** instead of tapping each cell one at a time. Hold and move a finger across the board; as the
+finger passes over cells, Bunny steps **cell-by-cell along the traced route**, executing each
+move with the SAME engine rule as a tap/key (8-dir adjacency; a step only lands on the next needed
+letter, or the previous cell to backtrack — `applyMove`). Cells the finger crosses that aren't a
+legal next step are **ignored** (no penalty, gentle), so the player effectively *draws the spelling
+route* and Bunny follows as far as it's valid.
+- **Fast swipes:** sample the drag and walk through the intermediate adjacent cells in order, so a
+  quick gesture doesn't skip steps (never teleport — only unit 8-dir steps, preserving the gap-free
+  route invariant in `spec/01`).
+- **Tap still works:** a single tap on an adjacent cell = one step (unchanged); swipe is additive,
+  not a replacement.
+- **No auto-pathfinding:** Bunny follows the *traced* cells, it does not auto-route to an arbitrary
+  target — the player still chooses the path (consistent with the spell-in-order mechanic).
+- Desktop arrows/WASD/diagonals unchanged. Forgiving: an invalid drag direction just shakes / does
+  nothing (`[DECISION-A]`).
+- **Rules + popups must teach it** (see the Rules explainer and the Level-start intro / first-
+  encounter tutorial sections): the touch instruction becomes "swipe Bunny across the letters (or
+  tap)", trilingual, on all surfaces that currently say "tap".
 
 ## Top bar — icon buttons (like the math game)
 `[DECISION]` The top bar uses compact **icon buttons**, not text labels (matching Bunny's Math
@@ -55,12 +81,19 @@ Every icon has an accessible per-locale label (`aria-label`/`title`) and a large
 the picture→spell-the-word idea, walking the bunny across letters, the empty start cell, walls,
 and the star rating — mirroring the math game's rules legend. Trilingual (da/en/de),
 child-friendly.
+`[DECISION]` (play-test 2026-06-15) The "how to move" line must teach **swipe-to-move**: phrase it
+as **"swipe Bunny across the letters (or tap)"** — not tap-only — on touch, trilingual (new/edited
+`INLINE_DICTS` keys ⇄ all three `dict-*.md`). See "Touch input — swipe to move".
 `[DECISION]` (revised, T-020 — human play-test call 2026-06-12; supersedes the T-016 first-run
 gating) The overlay opens automatically on **every app start**, after the splash screen,
-**unless** the player has ticked a "don't show again" checkbox inside the overlay
-(`ui.rulesOptOut`, trilingual). The tick persists immediately as
-`bunnys-word-quest-rules-optout`; unticking re-enables the auto-show; dismissing the overlay
-writes nothing. The Rules icon re-opens it any time regardless of the opt-out. The migration
+controlled by a checkbox inside the overlay labelled **"Vis regler ved opstart" / "Show rules at
+startup" / "Regeln beim Start zeigen"** (`ui.rulesAtStart`, trilingual), **ticked by default**.
+Unticking it stops the auto-show at startup (persisted as `bunnys-word-quest-rules-optout`);
+re-ticking re-enables it. `[DECISION]` (revised, play-test 2026-06-12) The label is phrased as
+**"show rules at startup"**, NOT "don't show again" — because the overlay can also be opened
+mid-game from the Rules icon, where "don't show again" reads wrong; "show at startup" is what the
+toggle actually controls and matches the math game. The Rules icon re-opens it any time
+regardless of the setting. The migration
 chain retires the old `tutorial-seen` key, so existing players see the overlay again until they
 opt out (intended).
 
@@ -90,6 +123,41 @@ LEVEL generation determinism is untouched. **Reveal the solution:** when a round
 the full word gets a brief success beat — every tile lights up as one revealed word and the
 complete word is spelled out next to its picture (`ui.wordIs`, trilingual) — before NEXT
 advances; the same beat plays on the final round before the series closes.
+
+## Level-start intro & new-concept tutorials (like the math game)
+`[DECISION]` (play-test 2026-06-12) Mirror the math game's gentle onboarding:
+- A short **intro popup on level start** that, in one friendly line + a small illustration,
+  reminds the child what to do ("Find the picture's word — walk Bunny over the letters in order").
+  On touch, the movement wording must mention swiping ("swipe Bunny across the letters, or tap").
+- **First-encounter tutorials:** the first time a new concept/mechanic appears, show a quick,
+  dismissible introduction for it — e.g. the first **wall**, the first **multi-word** level, the
+  first **picture/word** itself, the **start cell**, the **3-star** idea. Each is shown **once**,
+  gated by a `bunnys-word-quest-seen-<concept>` flag (so it never nags), trilingual, child-friendly.
+  This is exactly how the math game introduces each operator/mechanic as it first appears.
+- `[DECISION]` (play-test 2026-06-15) Add a **first-move "swipe to move" tutorial** on touch: the
+  very first time the player can move, show a one-time dismissible hint (with a small swipe
+  illustration/animation) — "Swipe Bunny across the letters" — gated by
+  `bunnys-word-quest-seen-swipe`, trilingual. Tap still works and is mentioned as the alternative.
+
+## In-level hint (must point at the RIGHT cell)
+`[DECISION]` (play-test 2026-06-12 — current behaviour is BROKEN: the hint does not highlight the
+correct cells to step on) The in-level hint must highlight the **correct next cell(s)** toward a
+valid completion, computed from the **live game state** by the same oracle transition the runtime
+uses (`applyStep`) — not from a precomputed route snapshot, which can stop being adjacent once the
+player completes a word on a different valid walk. (T-023 revised the original "from the oracle's
+`wordPaths`" wording for exactly this reason — see `docs/decisions.md`.) The highlighted cell is
+therefore always genuinely steppable next.
+- **On the first tutorial levels** the hint reveals **only the very first letter cell of the
+  current word** (not the whole route) — a gentle nudge, not the answer.
+- On later levels the hint may reveal more of the path (tunable), but never a cell that isn't a
+  valid next step.
+(NB: this in-level *path hint* is distinct from the lightbulb **Help → hangman rounds**; keep them
+separate.)
+
+## Level jump via version triple-tap (like the math game)
+`[DECISION]` (play-test 2026-06-12) **Triple-tapping the version label** opens a hidden level-jump
+(go to any campaign `d` / preset level), exactly like Bunny's Math Quest's debug jump. Not
+advertised in the UI; reachable only by the triple-tap.
 
 ## Visual style
 Pixel-art, calm palette, friendly. The bunny is **partly reused** from Bunny's Math Quest;

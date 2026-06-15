@@ -29,6 +29,7 @@ export function engineSource() {
 export function extractEngine() {
   return new Function(engineSource() +
     '\nreturn { DIRS8, ROUTE_CAP, tracePath, WordGrid, initialState, applyStep, applyMove, solveLevel,' +
+    ' solvableFrom, hintCells,' +
     ' mulberry32, detSeed, difficultyParams, CATALOG, ALPHABETS, carveRoute, fillBoard,' +
     ' generateCore, genLevel,' +
     ' eligibleConcepts, genQuiz, quizRound, QUIZ_DISTRACTORS,' +

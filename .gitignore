@@ -57,3 +57,11 @@ art/_incomming/
 # Session scratch — human/agent handoff notes; snapshots go stale, repo files are the
 # source of truth (CLAUDE.md: state lives in files and git), so never commit them
 HANDOFF.md
+
+# Scratch workspace — image-gen pilots, per-task agent notes; never part of the repo
+tmp/
+
+# Deploy bundles — sideload/share zips can sit inside deploy/ but aren't part of the deploy
+# contract (index.html + art/ + assets/ + version.txt), so never commit them
+deploy/latest/*.zip
+deploy/**/*.zip

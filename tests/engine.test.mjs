@@ -442,3 +442,169 @@ test('tracePath: every consecutive pair (and start->first) is 8-adjacent — nev
     assert.strictEqual(p.length, cheby([r0, c0], [r1, c1]));
   }
 });
+
+/* ----- T-023: in-level hint must point at the RIGHT cell (state-aware) ----- */
+const { hintCells, solvableFrom, genLevel, mulberry32 } = E;
+
+// The exact play-test bug: after the player finishes a word on a DIFFERENT valid walk
+// than the oracle's, the precomputed wordPaths cell for the next word is no longer
+// adjacent to the bunny. hintCells, computed from the live state, must still return an
+// adjacent, genuinely steppable cell.
+test('hint stays adjacent after a divergent walk (the T-023 wordPaths bug)', () => {
+  // Two single-letter words; two divergent shortest walks: A@(0,0)->B@(0,1) and
+  // A@(2,2)->B@(2,1). Whichever walk the oracle records, the player can take the other.
+  const level = mk(
+    [['A', 'B', '.'],
+     ['.', '.', '.'],
+     ['.', 'B', 'A']],
+    ['A', 'B'],
+    { start: { r: 1, c: 1 }, maxMoves: 10 }
+  );
+  const grid = new WordGrid(level);
+  const solved = solveLevel(level);
+  assert.strictEqual(solved.solvable, true);
+  assert.strictEqual(solved.routeCount, 2, 'exactly two divergent shortest walks');
+
+  const oracleA = solved.wordPaths[0][0];
+  const otherA = (oracleA.r === 0 && oracleA.c === 0) ? { r: 2, c: 2 } : { r: 0, c: 0 };
+
+  // Finish word 1 on the OTHER A (a fully legal forward step).
+  let st = initialState(grid);
+  let res = applyStep(grid, st, otherA.r - st.r, otherA.c - st.c);
+  assert.ok(res && res.event === 'word', 'word 1 completed on the non-oracle A');
+  st = res.state;
+  assert.strictEqual(st.wordIndex, 1);
+  assert.strictEqual(st.matched, 0);
+
+  // OLD behaviour: the static oracle cell for the now-active word is NOT adjacent.
+  const stale = solved.wordPaths[1][0];
+  assert.ok(Math.max(Math.abs(stale.r - st.r), Math.abs(stale.c - st.c)) > 1,
+    'the precomputed wordPaths cell is non-adjacent here — exactly the bug');
+
+  // NEW behaviour: the hint is adjacent and a genuine winning step.
+  const hint = hintCells(grid, st, 1);
+  assert.strictEqual(hint.length, 1, 'one first-cell nudge');
+  const h = hint[0];
+  assert.strictEqual(Math.max(Math.abs(h.r - st.r), Math.abs(h.c - st.c)), 1, 'hint is adjacent');
+  const probe = applyStep(grid, st, h.r - st.r, h.c - st.c);
+  assert.ok(probe && probe.event === 'win', 'stepping onto the hint cell legally wins');
+});
+
+// Every cell the hint returns is a real forward step that keeps the level winnable, and a
+// non-won state on a solvable level always has at least one forward hint. Swept over the
+// generator across difficulties and locales, replaying the oracle route.
+test('hint cells are always genuine, winning next steps (generated sweep)', () => {
+  for (const locale of ['da-DK', 'en-US', 'de-DE']) {
+    for (let d = 1; d <= 8; d++) {
+      const level = genLevel(d, 7, locale);
+      const grid = new WordGrid(level);
+      const solved = solveLevel(level);
+      assert.ok(solved.solvable, `d=${d} ${locale}: generated level solvable`);
+      let st = initialState(grid);
+      const route = solved.route;
+      for (let i = 0; i < route.length - 1; i++) {
+        const cells = hintCells(grid, st, 3);
+        assert.ok(cells.length >= 1, `d=${d} ${locale} step ${i}: a forward hint exists`);
+        // The returned cells form a contiguous, legal forward chain from the bunny.
+        let cur = st;
+        for (const c of cells) {
+          const dr = c.r - cur.r, dc = c.c - cur.c;
+          assert.strictEqual(Math.max(Math.abs(dr), Math.abs(dc)), 1, 'hint chain is unit-adjacent');
+          const r = applyStep(grid, cur, dr, dc);
+          assert.ok(r, 'each hint cell is a legal forward step');
+          assert.ok(r.state.won || solvableFrom(grid, r.state), 'stepping the hint keeps it winnable');
+          cur = r.state;
+        }
+        // Advance the bunny one step along the oracle route.
+        const nxt = route[i + 1];
+        const r = applyStep(grid, st, nxt.r - st.r, nxt.c - st.c);
+        assert.ok(r, `d=${d} ${locale}: oracle route replays`);
+        st = r.state;
+      }
+      assert.strictEqual(st.won, true, `d=${d} ${locale}: route reaches the win`);
+    }
+  }
+});
+
+// hintCells never reveals past the current word's boundary (gentle, not the whole route).
+test('hint never crosses into the next word', () => {
+  // First multi-word generated level in a small sweep.
+  let grid = null, st = null;
+  for (let d = 2; d <= 8 && !grid; d++) {
+    const level = genLevel(d, 7, 'en-US');
+    if (level.words.length >= 2) { grid = new WordGrid(level); st = initialState(grid); }
+  }
+  assert.ok(grid, 'found a multi-word level');
+  const cells = hintCells(grid, st, 99); // ask for far more than one word holds
+  assert.ok(cells.length <= grid.words[0].letters.length,
+    'hint stops at the end of the current word');
+});
+
+// The adversarial case for the bug: drive the bunny along RANDOM legal forward moves
+// (deterministic rng, no Math.random), reaching arbitrary DEVIATED states — not just the
+// oracle route — and assert from each that hint[0] is a genuine 8-adjacent next step and
+// the returned cells are a gap-free chain. This is exactly the surface where the old
+// static-wordPaths marker pointed at a non-adjacent cell.
+test('hint is a steppable, gap-free chain from arbitrary deviated states (random-walk sweep)', () => {
+  const adj = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.c - b.c)) === 1;
+  for (const locale of ['da-DK', 'en-US', 'de-DE']) {
+    for (let d = 1; d <= 12; d++) {
+      const level = genLevel(d, d * 101 + 7, locale);
+      const grid = new WordGrid(level);
+      const rng = mulberry32(d * 1000 + 13);
+      let st = initialState(grid);
+      for (let guard = 0; guard < grid.maxMoves + 5 && !st.won; guard++) {
+        const cells = hintCells(grid, st, 3);
+        if (cells.length) {
+          assert.ok(adj(st, cells[0]), `d=${d} ${locale}: hint[0] is 8-adjacent to the bunny`);
+          const probe = applyStep(grid, st, cells[0].r - st.r, cells[0].c - st.c);
+          assert.ok(probe, `d=${d} ${locale}: hint[0] is a legal next step`);
+          for (let i = 1; i < cells.length; i++) {
+            assert.ok(adj(cells[i - 1], cells[i]), `d=${d} ${locale}: hint chain is gap-free`);
+          }
+        }
+        // Take a RANDOM legal forward move toward a possibly-deviated state.
+        const legal = DIRS8.filter(dir => applyStep(grid, st, dir[0], dir[1]));
+        if (!legal.length) break; // stranded for this word — runtime would backtrack
+        const pick = legal[Math.floor(rng() * legal.length)];
+        st = applyStep(grid, st, pick[0], pick[1]).state;
+      }
+    }
+  }
+});
+
+// Following the single-cell hint greedily always reaches the win, and does so optimally
+// (= minMoves) — the hint is not just legal but a genuinely good next step.
+test('greedily following the hint wins in exactly minMoves (generated sweep)', () => {
+  for (const locale of ['da-DK', 'en-US', 'de-DE']) {
+    for (let d = 1; d <= 12; d++) {
+      const level = genLevel(d, d * 17 + 3, locale);
+      const grid = new WordGrid(level);
+      let st = initialState(grid), steps = 0;
+      while (!st.won) {
+        const cells = hintCells(grid, st, 1);
+        assert.strictEqual(cells.length, 1, `d=${d} ${locale}: a forward hint always exists`);
+        const r = applyStep(grid, st, cells[0].r - st.r, cells[0].c - st.c);
+        assert.ok(r, `d=${d} ${locale}: the hinted step is accepted`);
+        st = r.state;
+        assert.ok(++steps <= grid.maxMoves, `d=${d} ${locale}: hint-follow stays within maxMoves`);
+      }
+      assert.strictEqual(steps, solveLevel(level).minMoves,
+        `d=${d} ${locale}: following the hint is optimal`);
+    }
+  }
+});
+
+test('hint returns [] when the level is already won, and honours maxCells', () => {
+  const level = genLevel(8, 42, 'en-US'); // multi-word, first word >= 2 letters
+  const grid = new WordGrid(level);
+  let st = initialState(grid);
+  assert.strictEqual(hintCells(grid, st, 1).length, 1, 'maxCells=1 yields a single nudge');
+  const many = hintCells(grid, st, 3);
+  assert.ok(many.length >= 1 && many.length <= 3, 'maxCells=3 yields up to three cells');
+  assert.strictEqual(hintCells(grid, st, 0).length, 0, 'maxCells=0 yields nothing');
+  while (!st.won) st = applyStep(grid, st, ...(() => {
+    const c = hintCells(grid, st, 1)[0]; return [c.r - st.r, c.c - st.c];
+  })()).state;
+  assert.deepStrictEqual(hintCells(grid, st, 3), [], 'no hint after the win');
+});

@@ -776,6 +776,65 @@ function solveLevel(level) {
   return { solvable: false, minMoves: -1, wordPaths: [], routeCount: 0, route: [] };
 }
 
+// True iff the level can still be WON by forward steps alone from `state` (BFS over the
+// shared applyStep). On a full gap-free letter board every forward step matches exactly
+// one letter, so a pure-forward completion is always exactly `need` steps long — that
+// exact bound keeps the search tiny and makes the check precise. Backtracking is never
+// required to *find* a win (the oracle's cancellation argument), so a forward-unsolvable
+// state simply has no forward hint to give.
+function solvableFrom(grid, state) {
+  if (state.won) return true;
+  let need = grid.words[state.wordIndex].letters.length - state.matched;
+  for (let i = state.wordIndex + 1; i < grid.words.length; i++) need += grid.words[i].letters.length;
+  const keyOf = s => s.r + ',' + s.c + '|' + s.wordIndex + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
+  const seen = new Set([keyOf(state)]);
+  let frontier = [state];
+  for (let depth = 1; depth <= need && frontier.length; depth++) {
+    const next = [];
+    for (const st of frontier) {
+      for (const d of DIRS8) {
+        const res = applyStep(grid, st, d[0], d[1]);
+        if (!res) continue;
+        if (res.state.won) return true;
+        const k = keyOf(res.state);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        next.push(res.state);
+      }
+    }
+    frontier = next;
+  }
+  return false;
+}
+
+// In-level hint (T-023, spec/05 "In-level hint"): the next cell(s) the bunny may legally
+// step to that STILL lead to a win, taken from a valid forward completion of the CURRENT
+// live state. Because it walks the same applyStep the runtime and oracle use, every
+// returned cell is a genuine next step — fixing the play-test bug where the precomputed
+// oracle wordPaths cell stopped being adjacent once the player finished a word on a
+// different (still valid) walk. Reveals at most `maxCells` cells and never past the end of
+// the current word, so it stays a gentle nudge rather than the whole route. Returns []
+// when nothing forward is possible (e.g. the player must backtrack first) — never a wrong
+// cell. Pure + DOM-free so unit tests drive it directly.
+function hintCells(grid, state, maxCells) {
+  if (!state || state.won || maxCells <= 0) return [];
+  const out = [];
+  let s = state;
+  const word0 = s.wordIndex;
+  while (out.length < maxCells && !s.won && s.wordIndex === word0) {
+    let chosen = null;
+    for (const d of DIRS8) {
+      const res = applyStep(grid, s, d[0], d[1]);
+      if (!res) continue;
+      if (res.state.won || solvableFrom(grid, res.state)) { chosen = res.state; break; }
+    }
+    if (!chosen) break;
+    out.push({ r: chosen.r, c: chosen.c });
+    s = chosen;
+  }
+  return out;
+}
+
 /* ----- generation (T-005): construct-and-verify, deterministic per (d, seed, locale) ----- */
 
 // mulberry32 PRNG: tiny, uint32-seeded, and the ONLY randomness source in this region
@@ -1530,16 +1589,28 @@ function renderHud() {
   });
 }
 
-// [DECISION-B] word-start marker: pulse the active word's first-letter cell while the
-// word is not yet begun. The cell comes from the oracle's optimal route (wordPaths) —
-// guaranteed enterable, and following it is par-friendly. It is a CUE only: movement
-// legality always comes from applyStep, never from the marker.
+// In-level hint (T-023, spec/05 "In-level hint", revising [DECISION-B]): pulse the next
+// route cell(s) the bunny may legally step to, computed from the LIVE state via hintCells
+// — so the highlighted cell is ALWAYS a genuine next step (movement legality still comes
+// from applyStep; the hint can never point at an un-steppable cell). This fixes the
+// play-test bug where the precomputed wordPaths cell stopped being adjacent after the
+// player completed a word on a different valid walk.
+// Shown as a gentle word-START cue only (cleared the moment the word is begun), keeping
+// the calm board of the original [DECISION-B] marker:
+//   - First tutorial levels (d <= HINT_TUTORIAL_MAX_D): the gentlest nudge — only the
+//     current word's first letter cell.
+//   - Later levels: a short preview of the next few cells of the current word
+//     (HINT_REVEAL_LATER), never the whole route and never across the next word boundary.
+const HINT_TUTORIAL_MAX_D = 2;   // [PROVISIONAL] the first one or two campaign levels
+const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells
 function setMarker() {
   for (const row of game.cellEls) for (const el of row) el.classList.remove('marker');
-  if (game.state.won || game.state.matched > 0) return;
-  const path = game.solved.wordPaths[game.state.wordIndex];
-  if (!path || !path[0]) return;
-  game.cellEls[path[0].r][path[0].c].classList.add('marker');
+  // Word-start only: once the bunny has begun the word (matched > 0) the cue clears.
+  if (!game.state || game.state.won || game.state.matched > 0) return;
+  const maxCells = (game.d != null && game.d <= HINT_TUTORIAL_MAX_D) ? 1 : HINT_REVEAL_LATER;
+  for (const cell of hintCells(game.grid, game.state, maxCells)) {
+    game.cellEls[cell.r][cell.c].classList.add('marker');
+  }
 }
 
 function clearLit() {
@@ -2318,7 +2389,7 @@ window.BWQ = {
   splashVisible: () => !!(splash.el && !splash.el.hidden),
   dismissSplash,
   parFor, starsFor,
-  genLevel, solveLevel, detSeed, genQuiz, genHelp
+  genLevel, solveLevel, hintCells, detSeed, genQuiz, genHelp
 };
 // @@UI_END@@
 </script>

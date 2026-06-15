@@ -23,6 +23,38 @@ test('boot: appName drives the title, no boot error, board rendered for d=1', ()
   assert.strictEqual(board.querySelectorAll('.marker').length, 1, 'word 1 start marker pulses ([DECISION-B])');
 });
 
+test('in-level hint (T-023): tutorial shows one adjacent nudge; later levels reveal a short valid path', () => {
+  const { window, board } = fresh();
+  const BWQ = window.BWQ;
+  const markerCells = () => board.querySelectorAll('.marker')
+    .map(c => ({ r: Number(c.dataset.r), c: Number(c.dataset.c) }));
+  const adj = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.c - b.c));
+
+  // Tutorial level d=1: a single first-letter nudge, adjacent to the bunny.
+  BWQ.loadLevel(1);
+  let st = BWQ.state();
+  let mk = markerCells();
+  assert.strictEqual(mk.length, 1, 'd=1 reveals a single first-letter nudge');
+  assert.strictEqual(adj(st, mk[0]), 1, 'the tutorial hint is adjacent to the bunny');
+
+  // Later level d=4: up to 3 upcoming cells; at least one is the adjacent next step, and
+  // stepping onto it is always accepted (the hint can never point at a wrong cell).
+  BWQ.loadLevel(4);
+  st = BWQ.state();
+  mk = markerCells();
+  assert.ok(mk.length >= 1 && mk.length <= 3, 'later levels reveal a short path (1..3 cells)');
+  const first = mk.find(m => adj(st, m) === 1);
+  assert.ok(first, 'a hint cell adjacent to the bunny exists');
+  BWQ.move(first.r - st.r, first.c - st.c);
+  assert.strictEqual(BWQ.state().moves, 1, 'stepping onto the adjacent hint cell is accepted');
+  // Word-start cue only: once the word is begun (matched > 0) the hint clears, keeping the
+  // board calm. (If that single step completed a one-letter word, the next word's cue
+  // legitimately appears — guard on matched so the assertion targets the begun-word case.)
+  if (BWQ.state().matched > 0) {
+    assert.strictEqual(markerCells().length, 0, 'the hint clears once the word is begun');
+  }
+});
+
 test('the oracle route wins through the runtime move() — d=1..3 (agreement, [DECISION-C])', () => {
   const { window, overlay } = fresh();
   const BWQ = window.BWQ;

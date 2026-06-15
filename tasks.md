@@ -10,10 +10,98 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-> **Round 2 — human play-test findings (2026-06-12, verification row 13).** Three issues found;
-> row 13 stays ⏸ until these land and the human re-tests.
+> **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
+> these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
+
+- [ ] T-024 **Level-start intro popup + first-encounter concept/mechanic tutorials** (like the math
+      game): a one-line "what to do" popup on level start, and a one-time, dismissible intro the
+      first time each new concept/mechanic appears (first wall, first multi-word level, start cell,
+      3-star, etc.), gated by `bunnys-word-quest-seen-<concept>` flags, trilingual. Per `spec/05`
+      "Level-start intro & new-concept tutorials".
+- [ ] T-025 **Lightbulb Help still repeats the same 5 rounds (T-019 fix not working in play-test).**
+      Verify the per-press nonce actually increments and changes the masked letters/tap-tiles on
+      repeated presses within the same level; add a regression test that two consecutive presses
+      differ. Per `spec/05` `[DECISION-H]` (T-019 revision).
+- [ ] T-026 **Version triple-tap → hidden level jump** (go to any campaign `d` / preset level),
+      like the math game's debug jump; not advertised in the UI. Per `spec/05` "Level jump".
+- [ ] T-027 **Menu/mode-hub as its own full screen, NOT a board overlay** (like the math game);
+      pressing MENU leaves the play screen for the hub. Rules stays an overlay. Per `spec/05` "Modes".
+- [ ] T-028 **Rename the rules toggle to "Vis regler ved opstart" / "Show rules at startup" /
+      "Regeln beim Start zeigen"** (`ui.rulesAtStart`, ticked by default), replacing the
+      "don't show again" wording; keep `bunnys-word-quest-rules-optout` semantics. All three
+      locales (dict-sync). Per `spec/05` "Rules explainer".
+- [ ] T-029 **da-DK word fix: taxi → "TAXA"** in `catalog.json` AND the inline `CATALOG` AND
+      `dict`/`INLINE_DICTS` as needed; keep catalog-sync + dict-sync tests green.
+- [ ] T-030 **Catalog expansion: +100 concepts (80 → 180).** The 100 new concepts are already
+      authored and machine-verified (single-token da/en/de, tier-by-length, no ß, no id/word
+      collisions) — see `docs/new-words-100.md`. **Integrate them:** merge
+      `art/new-concepts-100.json` into `catalog.json` `concepts[]` AND the inline `CATALOG` in
+      `src/index.src.html` (keep the catalog-sync + dict-sync tests green; update tier-count
+      assertions to the new totals — 52 easy / 76 core / 52 long); merge
+      `art/new-concepts-100.manifest.json` into `art/assets.json` `assets[]`. Sprites for the new
+      ids come from the **Codex art track** (`art/GENERATE-WITH-CODEX.md`), so `validate-assets`
+      will report them missing until Codex generates them — gate that expectation as the art track
+      dictates (don't block the catalog wiring on art).
+- [ ] T-031 **Art (re)generation via the Codex track — NOT loop-generated, NO API key.** Codex
+      generates each sprite itself (native image generation, like ChatGPT) and saves
+      `art/concepts/<id>.png`, matching the bunny mascot (`assets/bunny-style-ref.png`) — full
+      procedure in `art/GENERATE-WITH-CODEX.md`. Subjects come from `art/assets.json` (80) and
+      `art/new-concepts-100.manifest.json` (100). This fixes the artifact-laden sprites
+      (black-filled interiors, baked text, remnants, weird shadows). `scripts/gen-image.mjs` is an
+      alternate API route (unused here); `art/CONCEPT-IMAGE-PROMPT.md` is a hand fallback. **The
+      loop does not generate art** — but it does keep `validate-assets.mjs` green AND **commit the
+      art** once it lands (art-only, explicit paths, validate-gated — see T-033 / CLAUDE.md "art
+      auto-commit").
+- [ ] T-032 **Mobile swipe-to-move** (human play-test request 2026-06-15). On touch, let the player
+      **drag/swipe Bunny along a path** instead of only tapping cell-by-cell: as the finger crosses
+      cells, step Bunny along the traced route via the existing `applyMove` (8-dir; legal next-letter
+      or backtrack only; invalid crossings ignored, no penalty). Sample fast drags so intermediate
+      adjacent cells aren't skipped (never teleport — unit 8-dir steps only, gap-free invariant
+      from `spec/01` holds). **Keep tap-adjacent and desktop arrows/WASD unchanged** — swipe is
+      additive; no auto-pathfinding (Bunny follows the *traced* cells). Per `spec/05` "Touch input —
+      swipe to move". **Update rules + popups** in the same change: the Rules explainer "how to move"
+      line and the level-start intro both say "swipe Bunny across the letters (or tap)", plus a
+      one-time first-move swipe tutorial gated by `bunnys-word-quest-seen-swipe` — all trilingual
+      (`INLINE_DICTS` ⇄ all three `dict-*.md`, dict-sync). Add **e2e-mobile** coverage: a simulated
+      touch drag walks Bunny along a valid route (and an invalid drag is a no-op); unit-test the
+      drag→steps path helper.
+- [ ] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
+      if the working tree has **only** art changes (paths under `art/concepts/`, `art/assets.json`,
+      `assets/` — nothing else), run `node scripts/trim-sprites.mjs` then
+      `node scripts/validate-assets.mjs`; if validate is green, commit those paths with **explicit
+      paths only** (never `git add -A`), message `chore(art): commit Codex-generated sprites`. This
+      is the one carve-out from the review gate (no code to review → `validate-assets` is the gate);
+      if the diff touches any non-art path, do NOT use this path — fall back to the normal
+      task+review+commit flow and never bundle art with code. Spec: CLAUDE.md Working mode "art
+      auto-commit" + invariant carve-out (added 2026-06-15); decision in `docs/decisions.md`
+      (T-033). Note `validate-assets` cannot catch hollow fills / baked text / drop shadows — those
+      stay on the human+Claude visual review (`art/GENERATE-WITH-CODEX.md` "Common failures").
 
 ## Done
+
+- [x] T-023 **In-level hint points at the WRONG cells (bug) + tutorial first-cell-only.** The hint
+      must highlight the correct next cell(s) from the oracle route (`wordPaths`/route), so the
+      highlighted cell is always a valid next step. On the **first tutorial levels** it reveals
+      **only the first letter cell of the current word**, not the whole path. (Distinct from the
+      lightbulb Help→hangman flow — keep separate.) Per `spec/05` "In-level hint".
+      *(Done: root cause was `setMarker` showing the oracle's frozen `wordPaths[wordIndex][0]`,
+      which stops being adjacent once the player completes a word on a different valid walk and
+      ends elsewhere. Fix = new pure engine helpers `solvableFrom(grid,state)` +
+      `hintCells(grid,state,maxCells)` that walk the SAME `applyStep` the runtime/oracle use, so
+      every highlighted cell is a genuine, winnable next step (oracle/runtime agreement by
+      construction) taken from a valid forward completion of the LIVE state — never a stale
+      non-adjacent cell. `setMarker` now calls `hintCells`, kept as a word-START cue (clears once
+      `matched>0`, preserving the calm [DECISION-B] board): tutorial levels (`d ≤ 2`) reveal a
+      single first-letter nudge, later levels preview up to 3 upcoming cells of the current word
+      (single-spot constants `HINT_TUTORIAL_MAX_D`/`HINT_REVEAL_LATER`; [PROVISIONAL] in
+      docs/decisions.md). Engine helpers exported to tests + `window.BWQ.hintCells`. Tests:
+      hand-crafted divergent-walk regression (proves the old wordPaths cell is non-adjacent while
+      the new hint is adjacent+winning), random-deviation sweep d=1..12 × 3 locales, hint-follow-
+      wins-in-minMoves, won→[]/maxCells, never-crosses-word-boundary; UI fake-dom tutorial vs
+      later tiering + clears-once-begun. 264/264 unit + build + 360-sweep + 3 e2e + validate
+      green. Adversarial review validated the code (correct, well-tested, no regression);
+      committed with explicit code/test/doc paths only — art is committed separately by the art
+      track per T-033. Deploy deferred while the art track is mid-sprite-regeneration.)*
 
 - [x] T-019 **Help-hangman: vary the rounds per press + reveal the solution.** Two play-test
       findings on the lightbulb help flow: (a) the rounds are identical on every press within
