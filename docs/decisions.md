@@ -4,6 +4,30 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-026 [PROVISIONAL] [REVISIT]** **Hidden level jump = a single ephemeral numeric jump,
+  inspect-only.** spec/05 "Level jump via version triple-tap" says the triple-tap goes to "any
+  campaign `d` / preset level, exactly like Bunny's Math Quest's debug jump" but leaves the exact
+  shape open. Calls made: (1) **One numeric input**, not a campaign-vs-preset toggle — campaign
+  `d` and preset level are the *same* `genLevel(d, detSeed(d), locale)` (preset is just free
+  access to those same deterministic levels), so a single "jump to level N" covers both. (2)
+  **Inspect-only**: a new `game.devJump` flag gates `onWin` so a jumped win never unlocks
+  `campaignReached`, and the jump never calls a `play*` loader or `saveProgress`, so it can read
+  any `d` past the `campaignReached` lock without mutating the player's persisted campaign — this
+  is the math game's "bypass the lock, record nothing" contract. The three `play*` loaders clear
+  the flag (a real mode entry exits inspection); `startLevel`/`setLang` leave it set, so Retry and
+  language-switch on a jumped level stay inspections; **NEXT** on a jumped win steps to `d+1`
+  *still* inspect-only (a level stepper), bypassing the campaign quiz interstitial. (3) **Dev panel
+  is English-only, NOT i18n'd** (matching the math game's dev jump) — deliberately uses literal
+  strings, no `INLINE_DICTS` keys, so the trilingual dict-sync test is untouched (a hidden
+  dev-only surface doesn't warrant three-locale upkeep). (4) **Jump `d` is unbounded with a floor
+  of 1** (campaign is `1..∞`, spec/04) — `clampJump` only fixes the lower bound; `difficultyParams`
+  plateaus at `d>=16`, so any `d>=1` generates. How to reverse: the feature is self-contained
+  (`devJump`/`openDevPanel`/`closeDevPanel`, the `[data-devjump]` overlay, the version-tag
+  triple-tap listener); to make the jump mode-aware instead, route it through `playPreset`/
+  `playCampaign` (dropping the `devJump` gate) — but that would record progress, contradicting the
+  "exactly like the math game" wording. Pinned: `tests/ui-devjump.test.mjs` (jump bypasses the lock
+  without recording, win/NEXT/Retry stay inspect-only, a real mode entry clears the flag, keyboard
+  guard) + e2e-features [12] (real triple-tap gesture timing, the built artifact's version stamp).
 - **T-025 [PROVISIONAL] [REVISIT]** **Persist the help-press nonce across reloads.** Runtime probe
   first (per CLAUDE.md "runtime probes beat reviewer diagnosis"): the T-019 nonce already works —
   `genHelp(d, locale, 0/1/2)` deal genuinely different masked positions AND tap-tiles, and the

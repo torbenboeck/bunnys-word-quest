@@ -183,6 +183,16 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   tutorial.appendChild(el('div', { 'data-tutorial-art': '' }));
   tutorial.appendChild(el('p', { 'data-tutorial-text': '' }));
   tutorial.appendChild(el('button', { 'data-tutorial-ok': '' }));
+  // T-026 hidden dev level-jump panel (triple-tap the version tag). Mirrored so the jump
+  // flow + the inspect-only (no progress) contract can be unit-tested node-side.
+  const devjump = root.appendChild(el('div', { 'data-devjump': '' }));
+  devjump.hidden = true;
+  devjump.appendChild(el('div')).classList.add('devjump-tag');
+  devjump.appendChild(el('button', { 'data-devjump-dec': '' }));
+  devjump.appendChild(el('input', { 'data-devjump-input': '' })).value = '1';
+  devjump.appendChild(el('button', { 'data-devjump-inc': '' }));
+  devjump.appendChild(el('button', { 'data-devjump-go': '' }));
+  devjump.appendChild(el('button', { 'data-devjump-close': '' }));
 
   const document = {
     title: '',
@@ -200,5 +210,5 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
     window, document, (fn) => fn(), storage);
   return { window, document, root, board, overlay, retryBtn, nextBtn, hub, menuBtn, helpBtn,
-           rulesBtn, rules, tutorial, storage };
+           rulesBtn, rules, tutorial, devjump, storage };
 }

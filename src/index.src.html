@@ -230,6 +230,22 @@
   .overlay-actions button[data-next]:hover,
   .overlay-actions button[data-quiz-next]:hover{ background:#f2d563; border-color:#f2d563; }
 
+  /* --- T-026 hidden dev level-jump panel (reached only by triple-tapping the version
+     tag; dev-only, English literals). Reuses the .overlay/.panel/.overlay-actions chrome. */
+  .devjump-panel{ width:min(92vw, 320px); text-align:center; }
+  .devjump-tag{ font-size:11px; letter-spacing:3px; font-weight:800; color:var(--muted); margin-bottom:4px; }
+  .devjump-row{ display:flex; gap:8px; justify-content:center; align-items:center; margin-bottom:16px; }
+  .devjump-row button{
+    min-width:48px; min-height:48px; font-size:24px; line-height:1;
+    background:var(--tile); color:var(--text); border:2px solid var(--tile-edge);
+    border-radius:10px; cursor:pointer; font-family:inherit;
+  }
+  .devjump-row input{
+    width:88px; height:48px; text-align:center; font-size:22px; font-weight:bold;
+    background:#181826; color:var(--text); border:2px solid var(--tile-edge);
+    border-radius:10px; font-family:inherit;
+  }
+
   /* --- hangman picture quiz (T-009, spec/05 [DECISION-G]) --- */
   .quiz-panel{ width:min(92vw, 340px); }
   .quiz-panel .picto{ margin:0 auto 10px; }
@@ -523,6 +539,26 @@
       <p class="overlay-text" data-tutorial-text></p>
       <div class="overlay-actions">
         <button type="button" data-tutorial-ok></button>
+      </div>
+    </div>
+  </div>
+  <!-- T-026 hidden dev level-jump (spec/05 "Level jump via version triple-tap"). Reached
+       ONLY by triple-tapping the hub version tag — never advertised. Dev-only English
+       literals, deliberately NOT i18n'd (like the math game's debug jump) so the trilingual
+       dict-sync test is untouched. A jump inspects a level (campaign d / preset) WITHOUT
+       recording campaign progress (game.devJump). Reference-only chrome. -->
+  <div class="overlay" data-devjump hidden>
+    <div class="panel devjump-panel">
+      <div class="devjump-tag">DEV</div>
+      <p class="overlay-text">Jump to any level (campaign d / preset). Inspect-only — progress is not saved.</p>
+      <div class="devjump-row">
+        <button type="button" data-devjump-dec aria-label="Lower level">‹</button>
+        <input type="number" min="1" step="1" value="1" inputmode="numeric" data-devjump-input aria-label="Level number">
+        <button type="button" data-devjump-inc aria-label="Higher level">›</button>
+      </div>
+      <div class="overlay-actions">
+        <button type="button" data-devjump-go>Jump</button>
+        <button type="button" data-devjump-close>Close</button>
       </div>
     </div>
   </div>
@@ -1552,7 +1588,12 @@ const game = {
   cellEls: [],         // [r][c] -> board cell element
   hubView: 'main',     // which hub panel is showing: 'main' | 'preset' | 'random'
   facing: 'F',         // sprite pose (T-012): 'L' | 'R' | 'F'(ront) — cosmetic only
-  hopping: false       // sprite mid-hop frame is showing (T-012) — cosmetic only
+  hopping: false,      // sprite mid-hop frame is showing (T-012) — cosmetic only
+  devJump: false       // T-026: the live level was reached via the hidden dev jump —
+                       // an INSPECTION that must never record campaign progress (onWin
+                       // is gated on it). The three play* mode loaders clear it; the dev
+                       // jump sets it; startLevel/setLang (retry, language switch) leave
+                       // it as-is so re-running the same dev level stays an inspection.
 };
 
 function buildBoard() {
@@ -1757,6 +1798,9 @@ function move(dr, dc) {
 // Campaign unlock (spec/05: clear d → unlock d+1). Preset and Random wins change
 // nothing — Preset is free access, Random has no position.
 function onWin() {
+  // T-026: a dev-jumped level is inspect-only — winning it must NOT unlock campaign
+  // progress (the jump can bypass the campaignReached lock to any d).
+  if (game.devJump) return;
   if (progress.mode === 'campaign') {
     progress.campaignReached = Math.max(progress.campaignReached, game.d + 1);
     saveProgress();
@@ -2196,6 +2240,7 @@ function closeRules() {
    boot can resume exactly where the child left off. Campaign/Preset levels are a
    pure function of (d, locale) via detSeed (spec/03). ----- */
 function playCampaign(d) {
+  game.devJump = false; // a real mode entry exits the T-026 inspection
   progress.mode = 'campaign';
   progress.campaignCurrent = clampInt(d, 1, Infinity, 1);
   saveProgress();
@@ -2203,6 +2248,7 @@ function playCampaign(d) {
 }
 
 function playPreset(d) {
+  game.devJump = false;
   progress.mode = 'preset';
   progress.presetCurrent = clampInt(d, 1, PRESET_MAX, 1);
   saveProgress();
@@ -2210,6 +2256,7 @@ function playPreset(d) {
 }
 
 function playRandom() {
+  game.devJump = false;
   const seed = drawSeed();
   const d = progress.randomMin + (seed % RANDOM_SPREAD); // d >= the chosen minimum (spec/05)
   progress.mode = 'random';
@@ -2230,6 +2277,42 @@ function hubView(view) {
 
 function openHub() { hubView('main'); $('[data-hub]').hidden = false; }
 function closeHub() { $('[data-hub]').hidden = true; }
+
+/* ----- T-026 hidden level jump (spec/05 "Level jump via version triple-tap"). Reached
+   ONLY by triple-tapping the hub version tag — never advertised in the UI, exactly like
+   Bunny's Math Quest's debug jump. A jump INSPECTS a level (campaign d / preset — both
+   render the same genLevel(d, detSeed(d), locale)) WITHOUT touching persisted progress:
+   game.devJump gates onWin, and the jump never calls a play* loader or saveProgress, so
+   it can read any d past the campaignReached lock without unlocking it. Dev-only English
+   literals (no INLINE_DICTS keys) so trilingual dict-sync is untouched. ----- */
+function clampJump(n) { return Math.max(1, (parseInt(n, 10) || 1)); } // d is unbounded (spec/04); only the floor is fixed
+function devPanelEl() { return $('[data-devjump]'); }
+function devClampInput() {
+  const inp = $('[data-devjump-input]');
+  const v = clampJump(inp.value);
+  inp.value = String(v);
+  return v;
+}
+function openDevPanel() {
+  const el = devPanelEl();
+  if (!el) return;
+  $('[data-devjump-input]').value = String(clampJump(game.d || 1));
+  el.hidden = false;
+}
+function closeDevPanel() { const el = devPanelEl(); if (el) el.hidden = true; }
+function devJump(d) {
+  d = clampJump(d);
+  closeDevPanel();
+  closeHub();                       // leave the menu so the inspected board is visible
+  game.devJump = true;              // set BEFORE present so this win records nothing
+  game.d = d;
+  game.seed = detSeed(d);
+  // Mirror startLevel's open-overlay/series teardown, but keep devJump set (startLevel
+  // would not clear it either — it is only cleared by a real play* mode entry).
+  quiz.data = null; quiz.after = null; quiz.series = null; quiz.si = 0;
+  $('[data-quiz]').hidden = true;
+  presentLevel(genLevel(d, game.seed, LANG));
+}
 
 // T-015: a hub mode tile in the math game's card layout — icon box + title + one-line
 // description. The icon is decorative (aria-hidden); the button's accessible name is
@@ -2338,7 +2421,8 @@ function bindInput() {
     // the keyboard while open (T-024 adds the tutorial card to the same guard)
     if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
         !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden ||
-        ($('[data-tutorial]') && !$('[data-tutorial]').hidden)) return;
+        ($('[data-tutorial]') && !$('[data-tutorial]').hidden) ||
+        ($('[data-devjump]') && !$('[data-devjump]').hidden)) return; // T-026 dev panel
     const dir = KEYMAP[ev.key.toLowerCase()];
     if (!dir) return;
     ev.preventDefault();
@@ -2410,6 +2494,7 @@ function bindInput() {
   // advances within the 1..36 grid, random draws a fresh level at the chosen minimum.
   $('[data-retry]').addEventListener('click', () => startLevel(game.d, game.seed));
   $('[data-next]').addEventListener('click', () => {
+    if (game.devJump) { devJump(game.d + 1); return; } // T-026: step through levels, still inspect-only
     if (progress.mode === 'random') playRandom();
     else if (progress.mode === 'preset') playPreset(Math.min(game.d + 1, PRESET_MAX));
     else {
@@ -2473,6 +2558,25 @@ function bindInput() {
     renderHub();
   });
   $('[data-random-play]').addEventListener('click', () => { closeHub(); playRandom(); });
+
+  // T-026 hidden level jump: triple-tap the hub version tag (3 taps within ~600ms) to
+  // open the dev panel. Mirrors the math game's gesture; not advertised anywhere.
+  const verEl = $('[data-version]');
+  if (verEl) {
+    let taps = 0, tapTimer = null;
+    verEl.addEventListener('click', () => {
+      taps += 1;
+      if (tapTimer) clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => { taps = 0; tapTimer = null; }, 600);
+      if (taps >= 3) { taps = 0; clearTimeout(tapTimer); tapTimer = null; openDevPanel(); }
+    });
+  }
+  { const b = $('[data-devjump-dec]'); if (b) b.addEventListener('click', () => {
+      const inp = $('[data-devjump-input]'); inp.value = String(clampJump((parseInt(inp.value, 10) || 1) - 1)); }); }
+  { const b = $('[data-devjump-inc]'); if (b) b.addEventListener('click', () => {
+      const inp = $('[data-devjump-input]'); inp.value = String(clampJump((parseInt(inp.value, 10) || 1) + 1)); }); }
+  { const b = $('[data-devjump-go]'); if (b) b.addEventListener('click', () => devJump(devClampInput())); }
+  { const b = $('[data-devjump-close]'); if (b) b.addEventListener('click', closeDevPanel); }
 }
 
 // Shared pixel-map renderer (bunny sprite + the PIXEL_PICTO pictograms).
@@ -2627,6 +2731,8 @@ window.BWQ = {
   startHelp,
   helpNonce: () => helpNonce, // T-025: observe the persisted help-press counter
   openRules, closeRules,
+  openDevPanel, closeDevPanel, devJump, // T-026 hidden level jump (triple-tap the version tag)
+  devJumped: () => game.devJump,        // observe whether the live level is an inspection
   closeTutorial, // T-024 first-encounter tutorial card (open is automatic on level start)
   splashVisible: () => !!(splash.el && !splash.el.hidden),
   dismissSplash,

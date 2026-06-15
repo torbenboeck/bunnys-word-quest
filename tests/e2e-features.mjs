@@ -537,6 +537,54 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
+{
+  console.log('[12] T-026 hidden level jump (triple-tap the version tag)');
+  const { ctx, p, errs } = await fresh();
+  // The version tag only renders once the hub is open and is empty unless BWQ_VERSION is
+  // stamped (it is, in the built artifact). Open the hub, then triple-tap the version tag.
+  await p.evaluate(() => window.BWQ.openHub());
+  const ver = await p.evaluate(() => document.querySelector('[data-version]').textContent);
+  ok(/^v\d/.test(ver), 'the built artifact stamps a version on the tag (' + ver + ')');
+  ok(await p.evaluate(() => document.querySelector('[data-devjump]').hidden),
+    'the dev panel is hidden until the gesture');
+  // Three real clicks land in the same tick — well within the 600ms triple-tap window.
+  await p.evaluate(() => {
+    const el = document.querySelector('[data-version]');
+    el.click(); el.click(); el.click();
+  });
+  ok(await p.evaluate(() => !document.querySelector('[data-devjump]').hidden),
+    'three rapid taps open the dev panel');
+  // Two taps alone (after the window elapses) must NOT open it.
+  await p.evaluate(() => window.BWQ.closeDevPanel());
+  await p.evaluate(() => document.querySelector('[data-version]').click());
+  await p.waitForTimeout(700); // let the tap counter reset
+  await p.evaluate(() => document.querySelector('[data-version]').click());
+  ok(await p.evaluate(() => document.querySelector('[data-devjump]').hidden),
+    'two taps spread past the window do not open it');
+  // Jump to a high level via the panel and confirm it inspects without recording progress.
+  await p.evaluate(() => window.BWQ.openDevPanel());
+  await p.fill('[data-devjump-input]', '14');
+  await p.click('[data-devjump-go]');
+  const jumped = await p.evaluate(() => ({
+    d: window.BWQ.level().d,
+    inspecting: window.BWQ.devJumped(),
+    reached: window.BWQ.progress().campaignReached,
+    panelHidden: document.querySelector('[data-devjump]').hidden,
+    hubHidden: document.querySelector('[data-hub]').hidden
+  }));
+  ok(jumped.d === 14, 'the panel jumps to the typed level');
+  ok(jumped.inspecting === true, 'the level is flagged as an inspection');
+  ok(jumped.reached === 1, 'the jump bypassed the lock WITHOUT unlocking progress');
+  ok(jumped.panelHidden && jumped.hubHidden, 'jumping leaves the menu for the board');
+  // Winning the inspected level still records nothing.
+  const won = await winLevel(p);
+  ok(won.won, 'the inspected level plays to a win');
+  ok(await p.evaluate(() => window.BWQ.progress().campaignReached) === 1,
+    'a dev-jumped win never unlocks the campaign');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems > 0 ? 1 : 0);

@@ -13,8 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-026 **Version triple-tap → hidden level jump** (go to any campaign `d` / preset level),
-      like the math game's debug jump; not advertised in the UI. Per `spec/05` "Level jump".
 - [ ] T-027 **Menu/mode-hub as its own full screen, NOT a board overlay** (like the math game);
       pressing MENU leaves the play screen for the hub. Rules stays an overlay. Per `spec/05` "Modes".
 - [ ] T-028 **Rename the rules toggle to "Vis regler ved opstart" / "Show rules at startup" /
@@ -57,6 +55,34 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-026 **Version triple-tap → hidden level jump** (go to any campaign `d` / preset level),
+      like the math game's debug jump; not advertised in the UI. Per `spec/05` "Level jump".
+      *(Done: mirrored Bunny's Math Quest's debug jump. Triple-tapping the hub version tag
+      (`[data-version]`, 3 clicks within 600ms) opens a hidden English-only DEV panel
+      (`[data-devjump]`: a level-number input + ‹/›/Jump/Close) — never advertised. A jump is
+      INSPECT-ONLY: a new `game.devJump` flag gates `onWin` (a jumped win never unlocks
+      `campaignReached`) and the jump never calls a `play*` loader or `saveProgress`, so it reads
+      any `d` PAST the campaignReached lock without mutating the player's persisted campaign — the
+      math game's "bypass the lock, record nothing" contract. The three `play*` loaders clear the
+      flag (a real mode entry exits inspection); `startLevel`/`setLang` leave it set, so Retry and
+      language-switch on a jumped level stay inspections; NEXT on a jumped win steps `d+1` still
+      inspect-only (a level stepper). Single numeric jump covers "campaign d / preset" — both
+      render the same `genLevel(d, detSeed(d), locale)`; `d` unbounded with floor 1 ([PROVISIONAL]
+      in docs/decisions.md). Determinism untouched (jump uses `detSeed`/`genLevel`, no new
+      Math.random/wall-clock); dict-sync untouched (dev panel is hardcoded English, no
+      INLINE_DICTS keys); keyboard guard extended so the panel owns input while open. New hooks
+      `window.BWQ.openDevPanel/closeDevPanel/devJump/devJumped`. Tests: `tests/ui-devjump.test.mjs`
+      (11 — jump-past-lock-without-recording, win/NEXT/Retry/setLang stay inspect-only, real mode
+      entry clears the flag, keyboard guard, dec/inc clamp, Close, Go) + e2e-features [12] (real
+      triple-tap timing incl. the two-tap negative case, built-artifact version stamp, jump+win
+      records nothing); fake-dom mirrors the panel. 283/283 unit + build (v0.4.0) + 360-sweep + 3
+      e2e + validate green; adversarial review PASS cycle 1 (two non-blocking notes: devJump
+      inlines startLevel's teardown — documented/harmless; setLang inspection path now has its own
+      test, folded in post-PASS as a pure additive). Code committed with explicit paths only —
+      concurrent Codex art-track sprite deposits parked via `git stash`, verified/reviewed against
+      the committed art baseline, restored after commit. Continuous-deploy DEFERRED (same call as
+      T-023/T-024/T-025 — the art track is still regenerating raw/untrimmed sprites; deploy/latest
+      stays v0.4.0 until art lands).)*
 - [x] T-025 **Lightbulb Help still repeats the same 5 rounds (T-019 fix not working in play-test).**
       Verify the per-press nonce actually increments and changes the masked letters/tap-tiles on
       repeated presses within the same level; add a regression test that two consecutive presses
