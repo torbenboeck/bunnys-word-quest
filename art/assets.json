@@ -95,7 +95,7 @@
     { "id": "gate", "file": "art/concepts/gate.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a simple garden gate, closed, side-on" },
     { "id": "glue", "file": "art/concepts/glue.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a bottle of white glue with a cap" },
     { "id": "hair", "file": "art/concepts/hair.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a lock of wavy brown hair on its own" },
-    { "id": "jet", "file": "art/concepts/jet.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a small sleek jet plane flying, side view" },
+    { "id": "jet", "file": "art/concepts/jet.png", "type": "icon", "size": "1024x1024", "background": "transparent", "prompt": "a small sleek jet plane flying, side view" },
     { "id": "knee", "file": "art/concepts/knee.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a single bent human leg showing the knee, skin-coloured, side view" },
     { "id": "lamb", "file": "art/concepts/lamb.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a small fluffy white lamb standing, gentle face" },
     { "id": "man", "file": "art/concepts/man.png", "type": "icon", "size": "1024x1024", "background": "transparent", "pending": true, "prompt": "a friendly cartoon man standing, simple clothes, waving" },
