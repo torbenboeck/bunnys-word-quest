@@ -4,6 +4,23 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-025 [PROVISIONAL] [REVISIT]** **Persist the help-press nonce across reloads.** Runtime probe
+  first (per CLAUDE.md "runtime probes beat reviewer diagnosis"): the T-019 nonce already works —
+  `genHelp(d, locale, 0/1/2)` deal genuinely different masked positions AND tap-tiles, and the
+  deployed build is v0.4.0 (well past T-019's v0.3.0), so the prescribed "nonce not incrementing"
+  diagnosis is wrong. The realistic cause of the play-test "Help still repeats the same 5 rounds":
+  T-019 kept the counter **in-memory**, resetting to 0 each session, so a child who reopened the
+  game and pressed Help replayed the identical nonce-0 series every time. Fix: persist the counter
+  in `localStorage` (`bunnys-word-quest-help-nonce`) so the first press after any reload continues
+  the stream. Fresh/empty storage still starts at 0 → the nonce-0 back-compat (frozen `genHelp`
+  streams + unit/e2e pins) is byte-identical and every existing test stays green. Word selection
+  stays nonce-independent ([DECISION-H] gentleness) — only masks/tiles vary, exactly as spec/05
+  allows. Spec/05 [DECISION] (T-019 line) + the key list reconciled in the same change. Rejected:
+  (a) a session-random base (would add a second `Math.random`, which the determinism pins forbid,
+  and break the "press 1 = nonce 0" e2e/unit assertions); (b) varying the WORDS per press (the spec
+  explicitly keeps them nonce-independent for gentleness). Reverse by restoring `let helpNonce = 0`
+  and dropping the load/persist helpers + the key. [REVISIT] if a future call wants the counter
+  scoped per-level rather than global.
 - **T-024 [PROVISIONAL]** **Level-start intro = recurring non-blocking banner; first-encounter
   tutorials = one-time modal cards, ONE per level start.** spec/05 lists two things (a recurring
   "what to do" popup on level start, AND one-time gated intros for each new concept/mechanic) and

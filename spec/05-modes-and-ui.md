@@ -32,7 +32,8 @@ explainer is an overlay — that's intended.)
 Persistence: `bunnys-word-quest-progress` =
 `{ mode, campaignReached, campaignCurrent, presetCurrent, randomMin, randomRef:{d,seed,locale} }`,
 plus a `migrateLocalStorage()` chain if keys evolve. Other keys mirror the math game
-(`bunnys-word-quest-{name,lang,last,rules-optout,highscore,version}`). The T-016
+(`bunnys-word-quest-{name,lang,last,rules-optout,highscore,version}`), plus
+`bunnys-word-quest-help-nonce` (T-025 — the persisted help-press counter). The T-016
 `tutorial-seen` key is retired by the migration chain (revised by T-020 — see Rules
 explainer below).
 
@@ -114,10 +115,15 @@ set at `d = 1`); each round shows a picture with masked letters to fill in — a
 practice/learning break. Finishing or closing returns to the interrupted level unchanged and
 never alters campaign progress. *(This supersedes the "guided 5 mini-level walkthrough" built in
 T-010 — see T-016.)*
-`[DECISION]` (revised, T-019 — human play-test call 2026-06-12) **Every press deals fresh
-rounds:** `genHelp(d, locale, nonce)` is pure per `(d, nonce, locale)`; the UI passes an
-incrementing per-session press counter as the nonce, so repeated lightbulb presses on the same
-level vary the masked letters and tap-tile sets. The **word selection stays nonce-independent**
+`[DECISION]` (revised, T-019 — human play-test call 2026-06-12; persistence added T-025
+2026-06-15) **Every press deals fresh rounds:** `genHelp(d, locale, nonce)` is pure per
+`(d, nonce, locale)`; the UI passes an **incrementing press counter persisted in localStorage**
+(`bunnys-word-quest-help-nonce`) as the nonce, so repeated lightbulb presses on the same level
+vary the masked letters and tap-tile sets — **and so does the first press after a reload** (T-025
+fix: the counter no longer resets to 0 each session, which had made a reopened game replay the
+identical nonce-0 series — read as "Help still repeats the same 5 rounds"). Fresh/empty storage
+still starts at 0, so the nonce-0 streams stay byte-identical. The **word selection stays
+nonce-independent**
 (the gentleness rule above — shortest eligible words, fixed set at `d = 1`); Campaign/Preset
 LEVEL generation determinism is untouched. **Reveal the solution:** when a round is completed,
 the full word gets a brief success beat — every tile lights up as one revealed word and the

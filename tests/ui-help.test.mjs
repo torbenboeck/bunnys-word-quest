@@ -223,6 +223,72 @@ test('T-019: each lightbulb press deals a FRESH series; solving shows the reveal
     'the second press deals different rounds');
 });
 
+// Capture the on-screen signature of the CURRENT freshly-opened (unsolved) help round:
+// which slots are masked (no .given class) and the tap-tile letters in DOM order — i.e.
+// exactly what the child sees and must fill in.
+function roundDomSignature(root) {
+  const slots = root.querySelector('[data-quiz-strip]').querySelectorAll('.slot');
+  const masked = slots.map((s, i) => i).filter(i => !slots[i].classList.contains('given'));
+  const tiles = root.querySelector('[data-quiz-letters]').children.map(b => b.textContent);
+  return masked.join(',') + '|' + tiles.join('');
+}
+
+// Press the lightbulb and walk the whole series, recording each round's word + on-screen
+// signature (captured before solving), then advancing (the last NEXT closes the series).
+function pressHelpAndCapture(root, window) {
+  root.querySelector('[data-help]').fire('click');
+  const len = window.BWQ.quiz().series.length;
+  const rounds = [];
+  for (let r = 0; r < len; r++) {
+    rounds.push({ word: window.BWQ.quiz().data.word, sig: roundDomSignature(root) });
+    solveQuizRound(root, window);
+    root.querySelector('[data-quiz-next]').fire('click');
+  }
+  return rounds;
+}
+
+test('T-025: consecutive presses on the SAME level deal fresh on-screen masks/tap-tiles', () => {
+  const { window, root } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+  const before = JSON.stringify(BWQ.level());
+  const first = pressHelpAndCapture(root, window);   // nonce 0
+  assert.strictEqual(BWQ.quiz().series, null, 'the first series closed after its last round');
+  const second = pressHelpAndCapture(root, window);  // nonce 1
+  // the interrupted level is untouched across both presses (help never reloads it)
+  assert.strictEqual(JSON.stringify(BWQ.level()), before, 'the interrupted level is unchanged');
+  // word selection is nonce-independent ([DECISION-H] gentleness) — the SAME pictures...
+  assert.deepStrictEqual(second.map(r => r.word), first.map(r => r.word),
+    'the 5 words/pictures stay the same across presses (gentleness rule)');
+  // ...but the masks + tap-tiles the child actually sees genuinely change — this is the
+  // play-test "Help still repeats the same 5 rounds" fix, asserted from the DOM.
+  assert.notDeepStrictEqual(second.map(r => r.sig), first.map(r => r.sig),
+    'the on-screen masks/tap-tiles change between two consecutive presses');
+});
+
+test('T-025: the help-press counter persists across reloads (no nonce-0 replay)', () => {
+  const storage = fakeStorage();
+  // session 1: the first-ever press uses nonce 0 (back-compat) and persists the next count
+  {
+    const { window, root } = bootPage(script, storage);
+    assert.strictEqual(window.BWQ.helpNonce(), 0, 'a cold session starts at nonce 0');
+    root.querySelector('[data-help]').fire('click');
+    assert.deepStrictEqual(window.BWQ.quiz().series, window.BWQ.genHelp(1, 'da-DK', 0),
+      'the first-ever press is nonce 0 — the frozen back-compat stream');
+  }
+  assert.strictEqual(storage.getItem('bunnys-word-quest-help-nonce'), '1',
+    'the advanced counter is persisted for the next session');
+  // session 2: reboot over the SAME storage — a reopened game must NOT replay nonce 0
+  {
+    const { window, root } = bootPage(script, storage);
+    assert.strictEqual(window.BWQ.helpNonce(), 1, 'the reloaded session resumes the counter');
+    root.querySelector('[data-help]').fire('click');
+    assert.deepStrictEqual(window.BWQ.quiz().series, window.BWQ.genHelp(1, 'da-DK', 1),
+      'after reload the first press is nonce 1 — a fresh series');
+    assert.notDeepStrictEqual(window.BWQ.quiz().series, window.BWQ.genHelp(1, 'da-DK', 0),
+      'the reopened game never repeats the identical nonce-0 series');
+  }
+});
+
 test('BACK mid-series closes the whole series; the board underneath is untouched', () => {
   const { window, root, helpBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;

@@ -1460,6 +1460,7 @@ const STORE = 'bunnys-word-quest-';
 const PROGRESS_KEY = STORE + 'progress';
 const LANG_KEY = STORE + 'lang';
 const VERSION_KEY = STORE + 'version';
+const HELP_NONCE_KEY = STORE + 'help-nonce'; // T-025: persisted help-press counter
 const PRESET_MAX = 36;   // the Preset picker is a 1..36 grid (spec/05)
 const RANDOM_SPREAD = 5; // Random d lands in [min, min+4] ([PROVISIONAL], docs/decisions.md)
 
@@ -2065,12 +2066,32 @@ function tapQuizLetter(i, el) {
    practice break, not a walkthrough. The overlay sits ABOVE the board, so the
    interrupted level is literally untouched: finishing or closing just uncovers it,
    and quiz rounds never call onWin, so campaign progress cannot change. ----- */
-// T-019: per-session press counter — every lightbulb press deals a FRESH series
-// (genHelp is pure per (d, nonce, locale); the nonce is the only run-to-run input,
-// and it lives out here so the engine stays deterministic/testable). In-memory on
-// purpose: a reload starting over at nonce 0 is fine — freshness only needs to hold
-// within a session, where the child presses help repeatedly on the same level.
-let helpNonce = 0;
+// Help-press counter — every lightbulb press deals a FRESH series (genHelp is pure
+// per (d, nonce, locale); the nonce is the only run-to-run input, and it lives out
+// here so the engine stays deterministic/testable).
+// T-025 (human play-test 2026-06-15): PERSIST the counter across reloads. T-019 kept
+// it in-memory and reset to 0 each session, so a child who reopened the game and
+// pressed Help replayed the IDENTICAL nonce-0 series every time — read as "Help still
+// repeats the same 5 rounds". Persisting it means the very first press after any
+// reload continues where the last session left off, so the masks/tap-tiles are always
+// fresh. Fresh/empty storage still starts at 0, so the nonce-0 back-compat (the frozen
+// genHelp streams + the unit/e2e pins) is untouched. Word selection stays
+// nonce-independent ([DECISION-H] gentleness rule) — only masks/tiles vary per press.
+function loadHelpNonce() {
+  try {
+    const v = parseInt(localStorage.getItem(HELP_NONCE_KEY), 10);
+    return Number.isFinite(v) && v >= 0 ? v >>> 0 : 0;
+  } catch (e) { return 0; }
+}
+let helpNonce = loadHelpNonce();
+
+// Hand out the current nonce and advance the persisted counter for the next press.
+function nextHelpNonce() {
+  const n = helpNonce;
+  helpNonce = (helpNonce + 1) >>> 0;
+  try { localStorage.setItem(HELP_NONCE_KEY, String(helpNonce)); } catch (e) { /* storage unavailable — in-memory still advances within the session */ }
+  return n;
+}
 
 function startHelp() {
   // Open overlays own the screen (same predicate as the keyboard guard): pointer
@@ -2079,7 +2100,7 @@ function startHelp() {
   // The guard sits BEFORE the nonce bump, so blocked presses never burn a nonce.
   if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
       !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return;
-  quiz.series = genHelp(game.d, LANG, helpNonce++);
+  quiz.series = genHelp(game.d, LANG, nextHelpNonce());
   quiz.si = 0;
   openQuizRound(quiz.series[0], null);
 }
@@ -2604,6 +2625,7 @@ window.BWQ = {
   startQuiz, closeQuiz, quizSeed,
   quiz: () => quiz,
   startHelp,
+  helpNonce: () => helpNonce, // T-025: observe the persisted help-press counter
   openRules, closeRules,
   closeTutorial, // T-024 first-encounter tutorial card (open is automatic on level start)
   splashVisible: () => !!(splash.el && !splash.el.hidden),
