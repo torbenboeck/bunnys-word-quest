@@ -14,16 +14,27 @@
 //
 // Node-only, zero dependencies.
 //
+// Style reference (the look-matching lever): when a reference PNG exists (default
+// assets/bunny-style-ref.png), the openai provider uses the images/EDITS endpoint and
+// feeds the mascot as a STYLE reference, so new objects inherit its shading/palette/
+// outline instead of coming out flat (plain text-to-image). Disable with --no-ref.
+//
 // Usage:
 //   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest art/assets.json
+//   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest art/assets.json --only apple,dog,taxi   # pilot
 //   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs "<prompt>" path/out.png 1024x1024
 //   node scripts/gen-image.mjs --manifest art/assets.json --dry-run   # plan only, no API calls
+//
+// Flags: --only <id,id>  (subset)   --force (regen existing)   --no-ref (plain text-to-image)
+//        --dry-run (plan only)      --provider <name>
 //
 // Env:
 //   OPENAI_API_KEY  required for the openai (2D) provider — a platform key from
 //                   platform.openai.com (NOT the codex/ChatGPT login).
 //   IMAGE_MODEL     default "gpt-image-1".
 //   IMAGE_SIZE      default "1024x1024" — used when an entry/arg omits a size.
+//   IMAGE_QUALITY   default "high" (low|medium|high|auto).
+//   STYLE_REF       style-reference image path (default assets/bunny-style-ref.png).
 //   ART_STYLE_FILE  default "art/style.md" then "art/style.txt" — the shared style preamble.
 //
 // Manifest (art/assets.json) — either a plain JSON array of entries, or an object:
@@ -51,10 +62,34 @@ import { dirname, extname } from "node:path";
 
 const MODEL = process.env.IMAGE_MODEL || "gpt-image-1";
 const DEFAULT_SIZE = process.env.IMAGE_SIZE || "1024x1024";
+const QUALITY = process.env.IMAGE_QUALITY || "high"; // low|medium|high|auto (gpt-image-1)
 const STYLE_FILES = [process.env.ART_STYLE_FILE, "art/style.md", "art/style.txt"].filter(Boolean);
+
+// Style reference: the single biggest lever for matching the mascot's look. When a
+// reference image exists, the openai provider uses the images/EDITS endpoint and feeds
+// the bunny as a STYLE reference, instead of plain text-to-image (which came out flat).
+// Override with STYLE_REF=<path>, or disable per-run with --no-ref.
+const STYLE_REF_FILES = [process.env.STYLE_REF, "assets/bunny-style-ref.png", "art/style-ref.png"].filter(Boolean);
+
+// Prepended to the content prompt on the edits path: pin the attached image to STYLE only,
+// forbid echoing the rabbit, demand one clean transparent object.
+const STYLE_TRANSFER_PREFIX =
+  "The attached image is this game's mascot, provided ONLY as a VISUAL STYLE reference. " +
+  "Match its art style exactly: detailed soft-shaded pixel art with real volume (3-4 tones " +
+  "per colour), glossy highlights on rounded surfaces, gentle clean anti-aliasing, deep " +
+  "warm-brown outlines (not pure black), and a cozy warm palette with its red (#dd2233) as a " +
+  "recurring accent. Do NOT draw the rabbit, and do NOT add any character, unless the requested " +
+  "object itself is that animal. Produce exactly ONE single new object, centred, filling most " +
+  "of the frame, on a FULLY TRANSPARENT background — no scene, no ground, no cast/drop shadow, " +
+  "no frame, no text/letters/numbers. Give every surface its natural colour with soft shading; " +
+  "never leave a flat black hole inside the object (only a thin outline and genuine details like " +
+  "a pupil may be dark). The object to draw:";
 
 const TRANSPARENT_TYPES = new Set(["sprite", "sheet", "ui", "icon"]);
 const MODEL_3D_EXTS = new Set([".glb", ".gltf", ".obj", ".fbx", ".usdz"]);
+
+// Resolved once (path string or null). Set in main() so --no-ref can override.
+let STYLE_REF = null;
 
 function die(msg) { console.error("gen-image: " + msg); process.exit(1); }
 const exists = (p) => access(p).then(() => true, () => false);
@@ -90,30 +125,60 @@ async function openaiImage(entry, ctx) {
   const wantTransparent = entry.background
     ? entry.background === "transparent"
     : TRANSPARENT_TYPES.has(type);
+  const size = entry.size || DEFAULT_SIZE;
+  // A per-entry style ref can override the global one; entry.styleRef:false disables it.
+  const ref = entry.styleRef === false ? null : (entry.styleRef || STYLE_REF);
 
-  const body = {
-    model: MODEL,
-    prompt: ctx.prompt,
-    n: 1,
-    size: entry.size || DEFAULT_SIZE,
-    ...(wantTransparent ? { background: "transparent", output_format: "png" } : {}),
-    ...(entry.params || {}),
-  };
+  if (ctx.dryRun) {
+    const via = ref ? `edits (style-ref ${ref})` : "generations";
+    console.log(`  [dry-run] openai ${size} q=${QUALITY}${wantTransparent ? " transparent" : ""} via ${via} -> ${ctx.out}`);
+    return;
+  }
 
-  if (ctx.dryRun) { console.log(`  [dry-run] openai ${body.size}${wantTransparent ? " transparent" : ""} -> ${ctx.out}`); return; }
+  let res;
+  if (ref) {
+    // images/EDITS: feed the mascot as a STYLE reference. multipart/form-data via the
+    // built-in FormData/Blob (Node 18+), so this stays dependency-free.
+    const form = new FormData();
+    form.append("model", MODEL);
+    form.append("prompt", `${STYLE_TRANSFER_PREFIX} ${ctx.prompt}`);
+    form.append("n", "1");
+    form.append("size", size);
+    form.append("quality", QUALITY);
+    form.append("output_format", "png");
+    if (wantTransparent) form.append("background", "transparent");
+    for (const [k, v] of Object.entries(entry.params || {})) form.append(k, String(v));
+    const buf = await readFile(ref);
+    form.append("image", new Blob([buf], { type: "image/png" }), "style-ref.png");
+    res = await fetch("https://api.openai.com/v1/images/edits", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}` }, // let fetch set the multipart boundary
+      body: form,
+    });
+  } else {
+    const body = {
+      model: MODEL,
+      prompt: ctx.prompt,
+      n: 1,
+      size,
+      quality: QUALITY,
+      ...(wantTransparent ? { background: "transparent", output_format: "png" } : {}),
+      ...(entry.params || {}),
+    };
+    res = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify(body),
+    });
+  }
 
-  const res = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    body: JSON.stringify(body),
-  });
   if (!res.ok) die(`openai API ${res.status}: ${await res.text()}`);
   const json = await res.json();
   const b64 = json?.data?.[0]?.b64_json;
   if (!b64) die("openai: no image returned (unexpected response shape): " + JSON.stringify(json).slice(0, 300));
   await mkdir(dirname(ctx.out), { recursive: true });
   await writeFile(ctx.out, Buffer.from(b64, "base64"));
-  console.log("  wrote " + ctx.out);
+  console.log(`  wrote ${ctx.out}${ref ? " (style-ref)" : ""}`);
 }
 
 // Safe default for 3D: never break the loop. Scaffold the slot, record a TODO, and let
@@ -156,10 +221,17 @@ async function runManifest(path, opts) {
   const globalStyle = await loadGlobalStyle(inlineStyle);
   if (!globalStyle) console.warn("  (note: no art style found — set art/style.md or pass an inline 'style'. Prompts used as-is.)");
 
-  console.log(`gen-image: ${items.length} assets from ${path} (image model ${MODEL})${opts.dryRun ? " [DRY RUN]" : ""}`);
-  for (const entry of items) {
+  const only = opts.only && opts.only.length ? new Set(opts.only) : null;
+  const selected = only ? items.filter((e) => only.has(e.id)) : items;
+  if (only) {
+    const missing = [...only].filter((id) => !items.some((e) => e.id === id));
+    if (missing.length) die(`--only: no such id(s) in manifest: ${missing.join(", ")}`);
+  }
+
+  console.log(`gen-image: ${selected.length}${only ? `/${items.length}` : ""} assets from ${path} (model ${MODEL}, q=${QUALITY}${STYLE_REF ? `, style-ref ${STYLE_REF}` : ", no style-ref"})${opts.dryRun ? " [DRY RUN]" : ""}`);
+  for (const entry of selected) {
     validateEntry(entry);
-    if (await exists(entry.file)) { console.log("  skip (exists) " + entry.file); continue; }
+    if (!opts.force && await exists(entry.file)) { console.log("  skip (exists) " + entry.file); continue; }
 
     const providerName = opts.provider || defaultProviderFor(entry);
     const provider = PROVIDERS[providerName];
@@ -183,13 +255,21 @@ async function runAdhoc(prompt, out, size, opts) {
 
 // ── CLI ─────────────────────────────────────────────────────────────────────────
 const argv = process.argv.slice(2);
-const opts = { dryRun: false, provider: null };
+const opts = { dryRun: false, provider: null, force: false, only: null, noRef: false };
 const positional = [];
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === "--dry-run") opts.dryRun = true;
+  else if (argv[i] === "--force") opts.force = true;          // regenerate even if file exists
+  else if (argv[i] === "--no-ref") opts.noRef = true;         // force plain text-to-image
+  else if (argv[i] === "--only") opts.only = (argv[++i] || "").split(",").map((s) => s.trim()).filter(Boolean);
   else if (argv[i] === "--provider") opts.provider = argv[++i];
   else if (argv[i] === "--manifest") opts.manifest = argv[++i];
   else positional.push(argv[i]);
+}
+
+// Resolve the style reference once (unless disabled). Used by the openai provider.
+if (!opts.noRef) {
+  for (const f of STYLE_REF_FILES) { if (await exists(f)) { STYLE_REF = f; break; } }
 }
 
 if (opts.manifest) {
@@ -197,5 +277,5 @@ if (opts.manifest) {
 } else if (positional.length >= 2) {
   await runAdhoc(positional[0], positional[1], positional[2], opts);
 } else {
-  die('usage: --manifest <path.json> [--dry-run] [--provider <name>]  |  "<prompt>" out.png [WxH]');
+  die('usage: --manifest <path.json> [--only id1,id2] [--force] [--no-ref] [--dry-run] [--provider <name>]  |  "<prompt>" out.png [WxH]');
 }

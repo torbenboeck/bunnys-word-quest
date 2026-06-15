@@ -1,144 +1,71 @@
-# Concept-image prompt (for ChatGPT image generation)
+> **FALLBACK ROUTE.** The primary art track is now Codex's own (native) image generation
+> with the bunny as a style reference — see `art/GENERATE-WITH-CODEX.md`. Use this manual
+> ChatGPT route only for hand-generating a few sprites.
 
-Generate the **object sprites** for Bunny's Word Quest — **one image per concept** in
-`catalog.json` (80 concepts). Paste the **Style brief** once at the top of a fresh chat,
-then request the **batch list** a few at a time (ChatGPT makes ~1 image per turn). Keep it
-all in one chat so the style stays consistent; if it drifts, re-paste the brief.
+# Concept-image prompt (ChatGPT / GPT-4o) — INDIVIDUAL transparent images
 
-Save each result as `art/concepts/<id>.png`. `scripts/validate-assets.mjs` checks 1:1
-coverage (every catalog id present, transparent, correctly sized) — a missing sprite fails.
+This replaces the old contact-sheet approach. Generate **one object per image, each on its own
+transparent background** — no grids, no labels, no cutting/keying afterward. Paste the **Style
+brief** once into a fresh chat (with the bunny mascot uploaded as the style reference), then ask
+for a handful of objects at a time; ChatGPT returns one transparent PNG per object that you save
+straight to `art/concepts/<id>.png`.
 
 ---
 
-## STYLE BRIEF (paste this first, once)
+## STYLE BRIEF (paste once, with the bunny mascot image attached)
 
 ```
-You are generating a consistent set of cute pixel-art object sprites for a calm
-children's word game called "Bunny's Word Quest" (ages 5–9). They must match the game's
-existing mascot art: a soft white bunny with clean dark-brown outlines, rounded friendly
-shapes, gentle cel shading, small warm highlights, and a cheerful storybook mood (the
-bunny wears a red polka-dot bandana — that red is the signature accent colour).
+I'm attaching my game's mascot — a soft white bunny with a red polka-dot bandana. I need a set
+of OBJECT sprites for a children's word game (ages 5–9) that match this art exactly.
 
-STYLE — follow for EVERY image:
-- Crisp pixel art, low-resolution feel, clean HARD edges, NO anti-aliasing, no blur, no gradients.
-- Consistent dark-brown 1–2px outline around the whole object; single soft light source, top-left.
-- Warm, friendly, slightly desaturated storybook palette; the bunny's red (#d23) as a recurring accent.
-  No neon, no pure black, no harsh contrast. Cheerful and calm, never scary.
-- Chunky, rounded, simplified shapes. Readable instantly at small sizes (think 64–128px tile).
+Output rules — follow for EVERY image, no exceptions:
+- Generate each object as its OWN SEPARATE image. One object per image. NOT a grid, NOT a
+  contact sheet, NOT multiple objects in one picture.
+- TRANSPARENT background (PNG with alpha). You handle the background yourself — deliver it
+  already transparent. No background colour, no scene, no ground, NO cast shadow / drop shadow
+  under or around the object, no frame, no border.
+- Absolutely NO text, letters, numbers, labels, captions or watermarks anywhere in the image.
+- The object is FULLY and NATURALLY COLOURED. Do NOT leave black or empty fill inside the
+  object. The only dark allowed is a thin outline (and genuinely-black details like a pupil).
+  Every surface gets its natural colour with soft shading — never a flat black hole.
+- Exactly ONE clearly recognisable everyday object, centred, filling most of the frame, in its
+  most iconic everyday form. A child must name it instantly, and it must read the same in
+  Danish, English and German.
+- For body-part concepts (nose, ear, arm, hand, foot): draw the single named body part on its
+  own, clearly the named part.
 
-SUBJECT:
-- Exactly ONE clearly recognisable everyday object, centered, filling most of the frame.
-- Iconic / prototypical version — the most ordinary form a young child names instantly.
-- The object must read the same in Danish, English and German (one shared concept).
-- For body-part concepts (nose, ear, arm, hand, foot): draw a single friendly cartoon
-  body part on its own, clearly the named part — not a whole character.
+Quality bar — match the mascot: detailed, soft-shaded pixel art with real volume (3–4 tones per
+colour), glossy highlights on eyes/rounded surfaces, gentle clean anti-aliasing, deep warm-brown
+outlines (not pure black), cozy warm palette with the bunny's red (#dd2233) as a recurring
+accent. Polished, cute, premium — NOT flat, NOT a plain vector icon.
 
-HARD CONSTRAINTS:
-- NO text, letters, numbers, logos or watermarks anywhere.
-- Transparent background (PNG with alpha). No scene, no baked ground shadow, no frame/border.
-- Nothing scary, violent, sad or otherwise inappropriate for young children.
-- Square canvas, 512×512, identical framing and margins across the whole set.
+Square 1024×1024. Keep style, palette, shading and light direction (top-left) identical across
+every object so they read as one set.
 
-OUTPUT: one PNG per item, named exactly "<id>.png" (lowercase id from the list). Hold the
-style identical across the batch — do not let palette or line weight drift between images.
+I'll give you objects a few at a time. For each, reply with that single transparent image and
+tell me its id so I can name the file. Ready? Here's the first batch:
 ```
 
-## BATCH LIST (request a few at a time, e.g. "Now make: hat, bus, arm, owl")
+## How you feed it
+Send objects a handful at a time as `id — short description`, e.g.:
+```
+apple — a single round red apple with a stem and one leaf
+bread — a warm loaf of bread
+dog  — a friendly sitting dog with floppy ears and a collar (a dog, NOT a bear)
+```
+Save each returned PNG as `art/concepts/<id>.png` (exact lowercase id). Because each is already
+one transparent object, there's nothing to split or key — just drop them in.
 
-### Easy tier (24)
-```
-hat     -> a simple round sun hat
-bus     -> a friendly city bus, side view
-arm     -> a single cartoon arm with an open hand, waving
-owl     -> a small round owl, facing forward
-ball    -> a colourful beach ball
-bed     -> a cosy little bed with a pillow and blanket
-boat    -> a small sailboat on a gentle wave
-moon    -> a smiling crescent moon
-nose    -> a single friendly cartoon nose
-gold    -> a small pile / bar of shiny gold
-door    -> a simple wooden door with a round knob
-ring    -> a golden ring with one gem
-sand    -> a small sandcastle on a patch of sand
-wolf    -> a friendly grey wolf, sitting
-salt    -> a little salt shaker
-rose    -> a single red rose with a stem
-dog     -> a happy little dog, sitting
-tree    -> a round leafy tree
-hand    -> a single open cartoon hand
-foot    -> a single cartoon bare foot
-car     -> a cute little car, side view
-book    -> a closed book standing up
-ear     -> a single friendly cartoon ear
-duck    -> a small yellow duck
-```
+## Re-do list (the artifact-laden ones, from the play-test)
+Black-fill / too dark (recolour the object naturally): **apple, bread, dog, door, foot, gold,
+hand, milk, nose** (nose was unguessable — try a clear side-profile nose).
+Background remnants / stray bits / weird shadows: **arm, baby, ball, balloon, banana, bed, bird,
+book, bus, camel, car, coin, corn** (had a stray car bit), **crown, doll, dress, duck** (+ text),
+**ear** (+ text), **flag, horse** (+ text).
+(You can also just regenerate the whole set this way — individual transparent images sidestep
+every artifact we hit with the contact-sheet route.)
 
-### Core tier (40)
-```
-apple   -> a round red apple with a leaf
-bread   -> a warm loaf of bread
-fish    -> a single small fish, side view
-milk    -> a glass / carton of milk
-lamp    -> a table lamp, switched on
-tiger   -> a friendly orange tiger, sitting
-horse   -> a gentle brown horse, standing
-lion    -> a friendly lion with a soft mane
-radio   -> a small retro radio with an antenna
-sofa    -> a cosy two-seat sofa
-bird    -> a small cheerful bird on a twig
-zebra   -> a friendly zebra, standing
-koala   -> a koala hugging a branch
-panda   -> a sitting panda
-camel   -> a friendly camel with one hump
-pizza   -> a slice of pizza
-taxi    -> a yellow taxi car, side view
-chair   -> a simple wooden chair
-table   -> a small wooden table
-glass   -> a clear drinking glass with water
-crown   -> a golden crown with gems
-king    -> a friendly little king with crown and robe
-dress   -> a pretty dress on a hanger
-leaf    -> a single green leaf
-grass   -> a small tuft of green grass
-stone   -> a smooth grey stone
-river   -> a winding blue river between green banks
-mango   -> a ripe mango
-kiwi    -> a kiwi fruit cut in half
-pear    -> a green pear
-corn    -> a cob of corn with husk leaves
-soup    -> a steaming bowl of soup with a spoon
-doll    -> a cute rag doll
-teddy   -> a soft teddy bear
-tower   -> a tall round stone tower
-tent    -> a little camping tent
-flag    -> a flag on a pole (plain, no markings)
-coin    -> a single shiny gold coin
-baby    -> a happy baby in a onesie
-vase    -> a rounded vase
-```
-
-### Long tier (16)
-```
-banana  -> a single ripe banana
-tomato  -> a round red tomato with a green top
-guitar  -> an acoustic guitar
-lemon   -> a bright yellow lemon
-violin  -> a wooden violin with bow
-school  -> a friendly little school building
-flower  -> a single cheerful flower with petals
-melon   -> a watermelon slice
-robot   -> a cute boxy robot
-dolphin -> a smiling dolphin leaping
-penguin -> a small standing penguin
-giraffe -> a friendly tall giraffe
-balloon -> a single round party balloon on a string
-rocket  -> a small cartoon rocket
-planet  -> a planet with a ring
-hammer  -> a simple claw hammer
-```
-
-## Coverage check (binding)
-
-Before the art set is done, `node scripts/validate-assets.mjs` must pass: every catalog
-`id` has a matching `art/concepts/<id>.png`, transparent and correctly sized. A missing or
-mismatched sprite is a FAIL — no concept ships without its image.
+## Coverage
+`node scripts/validate-assets.mjs` stays the gate: every catalog `id` needs
+`art/concepts/<id>.png`, transparent and correctly sized. Same flow for the **100 new words**
+once their catalog entries exist (T-030) — feed their ids/descriptions the same way.

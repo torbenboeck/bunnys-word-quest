@@ -4,6 +4,32 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-033** **Art-auto-commit standing routine established (the one review-gate carve-out).**
+  Codifies the user call (2026-06-15) that the loop OWNS committing Codex art: at iteration start,
+  if the working tree's pending changes are art-only (paths under `art/concepts/`, `art/assets.json`,
+  `assets/` — nothing else), run `trim-sprites.mjs` then `validate-assets.mjs`; if validate is green,
+  commit those paths with **explicit paths only**, message `chore(art): commit Codex-generated
+  sprites`. validate-assets — NOT the adversarial code review — is the gate (no code to review). Any
+  non-art path in the diff ⇒ fall back to the normal task+review+commit flow; never bundle art with
+  code. This task landed three things: (a) the CLAUDE.md rule (Working mode + invariant carve-out),
+  (b) the art-track tooling/docs the routine relies on (`gen-image.mjs` style-ref support via the
+  images/edits endpoint, the new `GENERATE-WITH-CODEX.md` primary-track doc, `CONCEPT-IMAGE-PROMPT.md`
+  retargeted as a manual fallback, the `watch-progress.sh` header fix), reviewed normally as code, and
+  (c) the pending sprites themselves committed via the routine. *Reverse:* remove the CLAUDE.md
+  carve-out paragraphs and require full review for every commit again.
+- **T-033** **bunny-style-ref.png committed as an art-route asset, not bundled with the gen-image.mjs
+  code.** It is the bunny mascot, the STYLE_REF input `gen-image.mjs` feeds to the images/edits
+  endpoint. Although it pairs logically with that code change, it is a binary under `assets/` (a
+  carve-out path) that cannot be code-reviewed, and T-031 explicitly deferred it to T-033 "as an
+  assets/ carve-out path". Chosen: commit it in the validate-gated art commit alongside the pending
+  sprites, not in the reviewed code commit — consistent with "don't bundle art with code". *Rejected:*
+  folding it into the gen-image.mjs commit (would put an unreviewable binary through the code gate).
+  *Reverse:* trivial — it is one tracked binary either way.
+- **T-033** **CONCEPT-IMAGE-PROMPT.md header reconciled with GENERATE-WITH-CODEX.md (doc-consistency
+  nit, fixed in-task).** The new fallback header described the primary track as "Codex running
+  `scripts/gen-image.mjs`", but the doc it points to says the primary track is Codex's NATIVE image
+  generation (no script, no API key) and `gen-image.mjs` is only the alternate API route. Corrected
+  the header to "Codex's own (native) image generation". Low-stakes wording, no product impact.
 - **T-031** **Visual review rejected 2 of 57 regenerated sprites; the loop committed the 55 good
   ones.** The Codex art track regenerated the 80 original-catalog sprites to fix artifact-laden
   art; 55 came back clean (reviewed by eye — the carve-out gate `validate-assets` cannot catch

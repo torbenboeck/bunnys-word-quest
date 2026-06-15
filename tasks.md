@@ -10,10 +10,15 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-> **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
-> these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
+_Queue drained — every authored task is in `## Done`._ The Round-3 play-test fixes
+(T-019..T-033) have all landed. The one remaining gate is **verification.md row 13**
+(human play-test of look & difficulty) — it never auto-flips. T-033 is a **standing
+routine**, not a one-shot: each future iteration still runs the art-auto-commit check at
+its start (commit pending art-only changes, validate-gated) even though the queue is empty.
 
-- [ ] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
+## Done
+
+- [x] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
       if the working tree has **only** art changes (paths under `art/concepts/`, `art/assets.json`,
       `assets/` — nothing else), run `node scripts/trim-sprites.mjs` then
       `node scripts/validate-assets.mjs`; if validate is green, commit those paths with **explicit
@@ -24,8 +29,27 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
       auto-commit" + invariant carve-out (added 2026-06-15); decision in `docs/decisions.md`
       (T-033). Note `validate-assets` cannot catch hollow fills / baked text / drop shadows — those
       stay on the human+Claude visual review (`art/GENERATE-WITH-CODEX.md` "Common failures").
-
-## Done
+      *(Done: the standing routine is now codified AND exercised. **Code/docs (full review gate):**
+      landed the CLAUDE.md art-auto-commit rule (Working mode paragraph + the invariant carve-out),
+      the new `art/GENERATE-WITH-CODEX.md` primary-track doc, `art/CONCEPT-IMAGE-PROMPT.md` retargeted
+      as a manual fallback (header reconciled to "Codex's own native generation" — it had wrongly said
+      "Codex running gen-image.mjs"), `scripts/gen-image.mjs` style-reference support (feeds the bunny
+      mascot to the images/edits endpoint as a STYLE_REF; new `--only`/`--force`/`--no-ref` flags +
+      `IMAGE_QUALITY`; dependency-free FormData/Blob), and the `scripts/watch-progress.sh` fork-artifact
+      header fix (War→Bunny's Word Quest). Build green (v0.4.0, prebuild suite passed); index.html
+      obfuscation churn reverted (src unchanged). Adversarial review PASS cycle 1 — three explicitly
+      non-blocking notes (quality always sent is valid for the documented gpt-image-1 target; no unit
+      tests for network-bound dev-only tooling = no coverage regression; the new-concepts-100 forward
+      ref is intentional), nothing actionable. Committed with explicit paths only. **Art (validate-gated
+      carve-out):** the live Codex art track deposited sprites throughout the iteration; committed each
+      via the routine (trim→validate green, 0 failures→explicit-path `chore(art): commit Codex-generated
+      sprites`) after a human+Claude visual check: teddy+tower+`assets/bunny-style-ref.png` (9582ff7,
+      bunny-style-ref deferred here by T-031 as an assets/ carve-out path), tent (3647701), flag
+      (64cb49e) — all clean, correct-subject, transparent-bg, style-matched, no baked text/shadow.
+      [PROVISIONAL]/decision entries in docs/decisions.md (routine, style-ref asset placement, doc
+      reconciliation). Continuous-deploy DEFERRED (same standing call as T-023..T-031 — the 100
+      new-concept sprites are still pending on the Codex track, validate shows 200 pending warnings;
+      deploy/latest stays v0.4.0 until the art set settles and the pending flags clear).)*
 
 - [x] T-031 **Art (re)generation via the Codex track — NOT loop-generated, NO API key.** Codex
       generates each sprite, saved to `art/concepts/<id>.png`; the loop does not generate art but

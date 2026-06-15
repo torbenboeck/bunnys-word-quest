@@ -53,6 +53,16 @@ State lives in **files and git**, not in context. Each Ralph iteration starts fr
   (never a symlink/junction), commit with **explicit paths only**. The human play-tests
   `deploy/latest/index.html` continuously. This standing instruction supersedes deploy.md's
   "ship never auto-triggers deploy" note.
+- **Art auto-commit (user call, 2026-06-15):** sprites come from the Codex art track (see
+  `art/GENERATE-WITH-CODEX.md`), not the loop. But the loop now **owns committing them**: at the
+  start of each iteration, if the working tree has pending **art-only** changes (paths under
+  `art/concepts/`, `art/assets.json`, `assets/` — and nothing else), run `node
+  scripts/trim-sprites.mjs` then `node scripts/validate-assets.mjs`; if validate is green, commit
+  those paths with **explicit paths only** (never `git add -A`), message
+  `chore(art): commit Codex-generated sprites`. Art-only commits are gated by `validate-assets`
+  **instead of** the adversarial code review (there is no code to review) — this is the one
+  carve-out from "never commit red / review PASS before commit". If the diff touches **any**
+  non-art path, fall back to the normal task + review + commit flow; do not bundle art with code.
 
 ## Architecture (inherited from Bunny's Math Quest — reuse, don't reinvent)
 - **One readable source** `src/index.src.html` (inline CSS + JS + dicts). Edit this, never
@@ -78,6 +88,9 @@ solver scaffolding) into a kit both inline at build time. See `spec/06-shared-ki
 - **Stay in the repo.** No out-of-repo writes; no secrets; no pipe-to-shell, sudo, destructive rm/reset.
 - **Never commit red.** Tests + build green AND adversarial-review `VERDICT: PASS` before any
   commit (`bash scripts/codex-review.sh` — Claude Code headless by default; `REVIEW_CMD` overrides).
+  **One carve-out:** art-only commits (paths under `art/concepts/`, `art/assets.json`, `assets/`
+  and nothing else) are gated by `validate-assets.mjs` green instead of the code review — see
+  Working mode "art auto-commit". Any non-art path in the diff → full review applies.
 - **Determinism.** Campaign/preset levels are a pure function of difficulty `d` (+ locale). No wall-clock in generation.
 - **Targets readable by a child.** Words come from the curated concept catalog, bounded by board size; no obscure words.
 - **Up to 5 fix+re-review cycles** per task; decide trivia yourself (log to `docs/decisions.md`),

@@ -4,7 +4,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INTERVAL="${1:-5}"
 while true; do
   clear
-  echo "================ War (Krig) — autonomous progress ================"
+  echo "================ Bunny's Word Quest — autonomous progress ================"
   date '+%Y-%m-%d %H:%M:%S'
   echo ""
   done=$(grep -cE '^\- \[x\]' tasks.md 2>/dev/null || echo 0)
