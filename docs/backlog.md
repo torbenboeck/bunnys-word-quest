@@ -67,3 +67,14 @@ markup — are never deferred here; they are fixed or escalated.)
   Suggested fix: re-prompt the Codex track for these two ids per `art/GENERATE-WITH-CODEX.md`
   (subject + bunny-style match, transparent bg, no baked photo), trim, validate, visual-review, then
   the T-033 art-only routine commits them.
+- **T-033** · Re-generate `guitar.png` via the Codex art track. The 2026-06-15 Codex deposit
+  regenerated it as a dark crowd-scene oil painting (people, flags, a domed building — not a
+  guitar): the exact wrong-subject "Common failures" mode `validate-assets` can't detect but the
+  T-033 art-auto-commit visual review caught. The loop reverted it (`git checkout HEAD --
+  art/concepts/guitar.png`) to its committed correct-subject sprite (a clear yellow acoustic
+  guitar, transparent bg) and did NOT commit the regeneration. Same pattern as the bread/mango
+  rejections above. Why deferred: art is a human/Codex track, not loop-generated (CLAUDE.md "art
+  auto-commit"); the game stays playable on the reverted sprite. Suggested fix: re-prompt the Codex
+  track for `guitar` per `art/GENERATE-WITH-CODEX.md` (correct subject + bunny-style match,
+  transparent bg, no baked photo/shadow), trim, validate, visual-review, then the T-033 art-only
+  routine commits it.

@@ -4,6 +4,18 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-033 (2026-06-15, art routine)** **Rejected the Codex `guitar.png` regeneration; reverted to
+  the committed sprite.** The standing art-auto-commit routine fired on a single pending art-only
+  change (`art/concepts/guitar.png`). `trim-sprites` + `validate-assets` would have passed, but the
+  human+Claude visual review (the layer the carve-out gate explicitly cannot replace — it can't
+  detect wrong-subject/baked-photo art) found the deposit was a dark crowd-scene oil painting
+  (people, flags, a domed building), not a guitar. Per the T-031 bread/mango precedent, reverted via
+  `git checkout HEAD -- art/concepts/guitar.png` (restoring the committed clear yellow acoustic
+  guitar) and did NOT commit the regeneration; backlogged for Codex re-generation (docs/backlog.md
+  T-033). *Reverse:* if the dark deposit is ever wanted, re-fetch it from the Codex track. Rationale:
+  "targets readable by a child" + the visual-review gate; the wrong subject would mislead the picture
+  cue. Rejected alternative: committing it because the mechanical gate is green — refused, the gate is
+  explicitly not the whole art acceptance bar.
 - **Maintenance (2026-06-15, queue drained)** [PROVISIONAL] **Orphan adversarial-review LOGS
   under `docs/reviews/` are committed as a `chore(docs)` housekeeping commit WITHOUT a fresh
   adversarial review.** Nine review-output `.md` files (the codex-review.sh tool's own past
