@@ -49,6 +49,36 @@ test('first boot: campaign d=1, spec/05 progress shape persisted, version stampe
   assert.ok(storage.getItem(VERSION_KEY) !== null, 'migrateLocalStorage stamps the version key');
 });
 
+test('T-027: the hub is its OWN full screen — MENU leaves the play screen, a mode returns to it', () => {
+  const storage = fakeStorage();
+  const { root, menuBtn, hub, playScreen } = bootPage(script, storage);
+  // boot resumes play directly: the play screen is visible, the hub hidden (spec/05).
+  assert.strictEqual(playScreen.hidden, false, 'boot shows the play screen');
+  assert.strictEqual(hub.hidden, true, 'the hub is hidden until MENU');
+  // the hub markup is a dedicated screen, NOT a translucent .overlay over the board
+  // (asserted on the real source — the fake DOM keys hub flow off [data-hub], not the class).
+  assert.match(html, /class="hub-screen" data-hub/, 'the hub element is a .hub-screen');
+  assert.doesNotMatch(html, /class="overlay" data-hub/, 'the hub is NOT a board .overlay');
+  // MENU leaves the play screen for the hub.
+  menuBtn.fire('click');
+  assert.strictEqual(hub.hidden, false, 'MENU shows the hub');
+  assert.strictEqual(playScreen.hidden, true, 'MENU hides (leaves) the play screen');
+  // choosing a mode enters the play screen again.
+  root.querySelector('[data-mode-campaign]').fire('click');
+  assert.strictEqual(hub.hidden, true, 'picking a mode closes the hub');
+  assert.strictEqual(playScreen.hidden, false, 'picking a mode returns to the play screen');
+});
+
+test('T-027: BACK from the hub main view restores the play screen', () => {
+  const storage = fakeStorage();
+  const { root, menuBtn, hub, playScreen } = bootPage(script, storage);
+  menuBtn.fire('click');
+  assert.strictEqual(playScreen.hidden, true, 'on the hub, the play screen is hidden');
+  root.querySelector('[data-hub-back]').fire('click'); // main view -> close
+  assert.strictEqual(hub.hidden, true, 'BACK from the tiles closes the hub');
+  assert.strictEqual(playScreen.hidden, false, 'BACK restores the play screen');
+});
+
 test('campaign: win unlocks d+1, NEXT advances + persists, reboot resumes the position', () => {
   const storage = fakeStorage();
   const page = bootPage(script, storage);

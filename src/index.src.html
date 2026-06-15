@@ -283,6 +283,21 @@
     .slot.reveal, .quiz-word span{ animation:none; }
   }
 
+  /* --- T-027: play screen ⇄ mode hub are two mutually-exclusive full screens (spec/05
+         "Modes"), mirroring Bunny's Math Quest. The play screen is the normal in-flow
+         content; openHub() hides it (display:none) and shows the opaque .hub-screen so the
+         board never shows through — the hub is a SCREEN, not a board overlay. --- */
+  .play-screen[hidden]{ display:none; }
+  .hub-screen{
+    /* opaque, full-viewport — the page background (not an rgba dim), so leaving the play
+       screen for the hub reads as a real screen change. z-index sits BELOW the modal
+       .overlay (10) so Rules / quiz / dev-jump still layer above the hub. */
+    position:fixed; inset:0; z-index:5; background:var(--bg);
+    background-image:radial-gradient(1100px 700px at 50% -220px, #1a1a2e, rgba(15,15,26,0));
+    display:flex; align-items:center; justify-content:center; overflow:auto; padding:24px 16px;
+  }
+  .hub-screen[hidden]{ display:none; }
+
   /* --- mode hub (T-008, restyled T-015): behind the MENU button, the math game's
          card-menu look — warm dimensional mode cards, soft top-light + drop shadow. --- */
   /* min-height 44px (T-011 mobile pass): HUD buttons are real touch targets (spec/05
@@ -403,6 +418,12 @@
   <img src="assets/bluestar-logo-on-dark-splash.png" alt="">
 </div>
 <main id="game">
+  <!-- T-027 (spec/05 "Modes", revised play-test 2026-06-12): the play screen and the
+       mode hub are TWO mutually-exclusive full screens, exactly like Bunny's Math Quest —
+       NOT a hub overlay drawn on top of the board. Pressing MENU hides this play screen and
+       shows the hub (openHub); choosing a mode hides the hub and shows it again (closeHub).
+       Only the Rules / quiz / win / dev-jump modals (.overlay) draw on top. -->
+  <div class="play-screen" data-play-screen>
   <header>
     <h1 data-app-name>Bunnys Sprogeventyr</h1>
     <div class="hud-badges">
@@ -445,6 +466,7 @@
   </div>
   <!-- Boot failure surface (replaces the T-006 self-check glyph; normally stays hidden). -->
   <p data-status hidden></p>
+  </div><!-- /.play-screen -->
   <div class="overlay" data-overlay hidden>
     <div class="panel">
       <div class="overlay-brand" data-overlay-brand></div>
@@ -457,8 +479,10 @@
     </div>
   </div>
   <!-- Mode hub (T-008): Campaign / Preset (1..36 picker) / Random + language menu
-       (spec/05 Modes). It sits BEHIND the MENU button — boot resumes play directly. -->
-  <div class="overlay" data-hub hidden>
+       (spec/05 Modes). It sits BEHIND the MENU button — boot resumes play directly.
+       T-027: its OWN full screen (.hub-screen, opaque), not a translucent .overlay over
+       the board — openHub hides the play screen so MENU truly leaves it. -->
+  <div class="hub-screen" data-hub hidden>
     <div class="panel hub-panel">
       <h2 class="hub-title" data-hub-title></h2>
       <p class="hub-section-label" data-lang-label></p>
@@ -2275,8 +2299,14 @@ function hubView(view) {
   renderHub();
 }
 
-function openHub() { hubView('main'); $('[data-hub]').hidden = false; }
-function closeHub() { $('[data-hub]').hidden = true; }
+// T-027 (spec/05 "Modes"): the hub is its OWN full screen, so entering it LEAVES the play
+// screen (hide it) and exiting it returns to play (show it) — mirroring the math game's
+// showMenu()/showGame(). The play-screen element may be absent under older harness mirrors,
+// so guard the toggle; the .hidden checks elsewhere (key guard, quiz/devjump flows) are
+// unchanged because the hub still toggles its own [data-hub] hidden attribute.
+function showPlayScreen(show) { const el = $('[data-play-screen]'); if (el) el.hidden = !show; }
+function openHub() { hubView('main'); showPlayScreen(false); $('[data-hub]').hidden = false; }
+function closeHub() { $('[data-hub]').hidden = true; showPlayScreen(true); }
 
 /* ----- T-026 hidden level jump (spec/05 "Level jump via version triple-tap"). Reached
    ONLY by triple-tapping the hub version tag — never advertised in the UI, exactly like

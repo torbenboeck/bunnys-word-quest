@@ -4,6 +4,28 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-027 [PROVISIONAL]** **Hub = its own full screen by hiding the play screen + opaque
+  `.hub-screen`; boot still resumes play directly (no boot-to-hub).** spec/05 "Modes" (revised
+  play-test 2026-06-12) binds the hub to be "its own full screen, NOT an overlay drawn on top of
+  the board — pressing MENU leaves the play screen and shows the hub; choosing a mode enters the
+  play screen", but leaves *how* open. Calls made: (1) Wrapped the play content (header + board +
+  status) in `[data-play-screen]`; `openHub()` hides it (`display:none`) and shows the hub,
+  `closeHub()` reverses — mirroring the math game's `showMenu()`/`showGame()`. The hub element
+  changed from a translucent `.overlay` (rgba dim, board showing through) to an **opaque
+  `.hub-screen`** (page background, `position:fixed; inset:0; z-index:5`) so it reads as a real
+  screen change even setting the hidden play screen aside. (2) z-index 5 sits **below** the modal
+  `.overlay` (10), so the Rules/quiz/win/dev-jump modals still layer above the hub (e.g. the
+  version-tag triple-tap dev panel opens over the hub). (3) **Boot still resumes play directly** —
+  the existing T-008 decision ("the hub sits BEHIND the MENU button; boot goes straight into
+  play") is preserved; the task is about the hub being a *screen* when opened, not about changing
+  the boot destination, and many e2e tests rely on a level being present at boot. Rejected
+  alternative: boot into the hub like the math game's menu-first flow — deferred as it is a
+  separate product call and out of T-027's scope. How to reverse: `openHub`/`closeHub` (and the
+  `showPlayScreen` helper) plus the `.hub-screen` CSS are the only touch points; to revert to a
+  board overlay, restore the `.overlay` class on `[data-hub]` and drop the play-screen toggle.
+  Pinned: `tests/ui-modes.test.mjs` (MENU hides the play screen / a mode restores it / BACK
+  restores it / the source markup is `.hub-screen` not `.overlay`) + e2e-features [13] (real
+  browser: fixed opaque full-viewport hub, play screen hidden while open).
 - **T-026 [PROVISIONAL] [REVISIT]** **Hidden level jump = a single ephemeral numeric jump,
   inspect-only.** spec/05 "Level jump via version triple-tap" says the triple-tap goes to "any
   campaign `d` / preset level, exactly like Bunny's Math Quest's debug jump" but leaves the exact

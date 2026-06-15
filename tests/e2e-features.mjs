@@ -538,6 +538,41 @@ const solveQuiz = (p) => p.evaluate(() => {
 }
 
 {
+  console.log('[13] T-027 the mode hub is its OWN full screen (not a board overlay)');
+  const { ctx, p, errs } = await fresh();
+  // boot resumes play directly: play screen visible, hub hidden.
+  ok(await p.evaluate(() => !document.querySelector('[data-play-screen]').hidden
+      && document.querySelector('[data-hub]').hidden),
+    'boot shows the play screen, the hub is hidden');
+  // pressing MENU leaves the play screen for the hub.
+  await p.click('[data-menu]');
+  const hub = await p.evaluate(() => {
+    const h = document.querySelector('[data-hub]');
+    const cs = getComputedStyle(h);
+    const r = h.getBoundingClientRect();
+    return {
+      hubShown: !h.hidden,
+      playHidden: document.querySelector('[data-play-screen]').hidden,
+      position: cs.position,
+      // an opaque full-viewport screen — covers the whole viewport, not a centered dim panel.
+      coversViewport: r.left <= 0 && r.top <= 0
+        && r.right >= window.innerWidth && r.bottom >= window.innerHeight,
+      opaque: cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent'
+    };
+  });
+  ok(hub.hubShown && hub.playHidden, 'MENU shows the hub and hides (leaves) the play screen');
+  ok(hub.position === 'fixed' && hub.coversViewport, 'the hub is a fixed full-viewport screen');
+  ok(hub.opaque, 'the hub screen is opaque (the board never shows through)');
+  // choosing a mode returns to the play screen.
+  await p.click('[data-mode-campaign]');
+  ok(await p.evaluate(() => document.querySelector('[data-hub]').hidden
+      && !document.querySelector('[data-play-screen]').hidden),
+    'picking a mode returns to the play screen');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+{
   console.log('[12] T-026 hidden level jump (triple-tap the version tag)');
   const { ctx, p, errs } = await fresh();
   // The version tag only renders once the hub is open and is empty unless BWQ_VERSION is

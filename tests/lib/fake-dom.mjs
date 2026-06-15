@@ -91,8 +91,8 @@ export function fakeStorage(init = {}) {
 }
 
 // Mirror the <body> structure of src/index.src.html and boot the page's full <script>
-// under the fake DOM. Returns { window, document, root, board, overlay, retryBtn,
-// nextBtn, hub, menuBtn, helpBtn, rulesBtn, rules, storage } with window.BWQ live.
+// under the fake DOM. Returns { window, document, root, playScreen, board, overlay,
+// retryBtn, nextBtn, hub, menuBtn, helpBtn, rulesBtn, rules, storage } with window.BWQ live.
 // The rules explainer auto-shows on EVERY boot (T-020) — pre-suppressed by default
 // (rules-optout seeded) so every existing flow test starts on a bare board; pass
 // { firstRun: true } to exercise the real cold-storage boot path.
@@ -101,7 +101,11 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
     storage.setItem('bunnys-word-quest-rules-optout', '1');
   }
   const root = el('main');
-  const header = root.appendChild(el('header'));
+  // T-027: the play screen (header + board + status) is wrapped in [data-play-screen],
+  // a sibling of the hub screen — openHub() hides it, closeHub() shows it. The modals
+  // (win/hub/quiz/rules/tutorial/devjump) stay as siblings of the wrapper on <main>.
+  const playScreen = root.appendChild(el('div', { 'data-play-screen': '' }));
+  const header = playScreen.appendChild(el('header'));
   header.appendChild(el('h1', { 'data-app-name': '' }));
   const menuBtn = header.appendChild(el('button', { 'data-menu': '' }));
   const helpBtn = header.appendChild(el('button', { 'data-help': '' }));
@@ -110,12 +114,12 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   header.appendChild(el('span', { 'data-word-count': '' }));
   header.appendChild(el('div', { 'data-picto': '' }));
   header.appendChild(el('div', { 'data-strip': '' }));
-  const viewport = root.appendChild(el('div'));
+  const viewport = playScreen.appendChild(el('div'));
   viewport.classList.add('board-viewport');
   const board = viewport.appendChild(el('div', { 'data-board': '' }));
   const bunny = board.appendChild(el('div', { 'data-bunny': '' }));
   bunny.appendChild(el('canvas', { 'data-bunny-canvas': '' }));
-  root.appendChild(el('p', { 'data-status': '' })).hidden = true;
+  playScreen.appendChild(el('p', { 'data-status': '' })).hidden = true;
   const overlay = root.appendChild(el('div', { 'data-overlay': '' }));
   overlay.hidden = true;
   overlay.appendChild(el('div', { 'data-overlay-brand': '' })); // T-015 brand line
@@ -209,6 +213,6 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   // the fake (in the real browser they hit the global).
   new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
     window, document, (fn) => fn(), storage);
-  return { window, document, root, board, overlay, retryBtn, nextBtn, hub, menuBtn, helpBtn,
-           rulesBtn, rules, tutorial, devjump, storage };
+  return { window, document, root, playScreen, board, overlay, retryBtn, nextBtn, hub, menuBtn,
+           helpBtn, rulesBtn, rules, tutorial, devjump, storage };
 }
