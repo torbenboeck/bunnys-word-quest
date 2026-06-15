@@ -50,7 +50,7 @@ C = [
     ("panda",  "PANDA",  "PANDA",  "PANDA",  4, "animal"),
     ("camel",  "KAMEL",  "CAMEL",  "KAMEL",  4, "animal"),
     ("pizza",  "PIZZA",  "PIZZA",  "PIZZA",  4, "food"),
-    ("taxi",   "TAXI",   "TAXI",   "TAXI",   4, "vehicle"),
+    ("taxi",   "TAXA",   "TAXI",   "TAXI",   4, "vehicle"),
     ("chair",  "STOL",   "CHAIR",  "STUHL",  4, "household"),
     ("table",  "BORD",   "TABLE",  "TISCH",  4, "household"),
     ("glass",  "GLAS",   "GLASS",  "GLAS",   4, "household"),
