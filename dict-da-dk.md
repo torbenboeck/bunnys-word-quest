@@ -37,7 +37,8 @@
 | ui.rules | Regler |
 | ui.rulesTitle | Sådan spiller du |
 | ui.ruleSpell | Billedet viser et ord — det skal du stave! |
-| ui.ruleWalk | Gå hen på bogstaverne i rækkefølge — tryk på et felt ved siden af kaninen, eller brug piletasterne. |
+| ui.ruleWalk | Gå hen på bogstaverne i rækkefølge — stryg kaninen hen over bogstaverne (eller tryk på et felt ved siden af), eller brug piletasterne. |
+| ui.swipeTip | Tip: Stryg kaninen hen over bogstaverne for at gå! |
 | ui.ruleStart | Kaninen starter på det tomme felt. |
 | ui.ruleWall | Mørke felter er mure — dem kan du ikke gå på. |
 | ui.ruleStars | Jo færre skridt, jo flere stjerner. |

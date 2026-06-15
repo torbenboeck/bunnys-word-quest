@@ -131,14 +131,17 @@ test('tap input: adjacent cell moves, non-adjacent tap is ignored (spec/01 Movem
   const cells = board.querySelectorAll('.cell');
   const far = cells.find(c => Math.abs(Number(c.dataset.r) - st.r) > 1);
   assert.ok(far, 'expected a non-adjacent cell on a d=4 board');
-  board.fire('click', { target: far });
+  // T-032: taps are now resolved on pointerdown+pointerup (one set of pointer handlers
+  // serves both tap and swipe). A stationary tap on a cell = one step if adjacent+legal.
+  const tap = (el) => { board.fire('pointerdown', { target: el }); board.fire('pointerup', { target: el }); };
+  tap(far);
   assert.strictEqual(BWQ.state().moves, 0, 'non-adjacent tap is ignored');
   // The marker cell (the active word's first letter) is adjacent to the start by
   // construction — tapping it must move the bunny.
   const m = BWQ.solved().wordPaths[0][0];
   const marker = cells.find(c => Number(c.dataset.r) === m.r && Number(c.dataset.c) === m.c);
   assert.ok(marker, 'expected the word-start cell on the board');
-  board.fire('click', { target: marker });
+  tap(marker);
   assert.strictEqual(BWQ.state().moves, 1, 'adjacent next-letter tap moves the bunny');
 });
 

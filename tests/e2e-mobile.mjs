@@ -205,6 +205,68 @@ for (const ph of phones) {
      follow.bun.b > follow.vp.t - 1 && follow.bun.t < follow.vp.b + 1,
     'auto-follow keeps the bunny inside the panning viewport');
 
+  // 8b) SWIPE-TO-MOVE (T-032, spec/05 "Touch input — swipe to move"): a single drag that
+  //      traces the oracle route walks Bunny cell-by-cell to a real win. We drive it with
+  //      pointer events via Playwright's pointer (our handlers don't care about pointerType;
+  //      they read the cell under the finger with elementFromPoint). campaign(1) is a small
+  //      board that fits the viewport, so cell screen coords stay stable through the drag.
+  await p.evaluate(() => window.BWQ.playCampaign(1));
+  const sw = await p.evaluate(() => {
+    const g = window.BWQ.level();
+    const route = window.BWQ.solved().route;
+    const cells = document.querySelectorAll('[data-board] > .cell');
+    const centre = (r, c) => {
+      const b = cells[r * g.grid.cols + c].getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    };
+    return { centres: route.map(rc => centre(rc.r, rc.c)) };
+  });
+  await p.mouse.move(sw.centres[0].x, sw.centres[0].y);
+  await p.mouse.down();
+  for (let i = 1; i < sw.centres.length; i++) {
+    await p.mouse.move(sw.centres[i].x, sw.centres[i].y, { steps: 3 });
+  }
+  await p.mouse.up();
+  const swWon = await p.evaluate(() => ({
+    won: window.BWQ.state().won,
+    overlay: !document.querySelector('[data-overlay]').hidden
+  }));
+  ok(swWon.won && swWon.overlay, 'swipe-to-move: dragging Bunny along the route wins the level');
+
+  // 8c) an INVALID drag is a no-op (forgiving, no penalty): drag onto an adjacent decoy
+  //     whose letter is NOT the next needed one — at the start there is no history to
+  //     backtrack, so such a step is always rejected and Bunny must not move.
+  await p.evaluate(() => window.BWQ.playCampaign(1));
+  const badDrag = await p.evaluate(() => {
+    const g = window.BWQ.level();
+    const s = window.BWQ.state();
+    const cells = document.querySelectorAll('[data-board] > .cell');
+    const rows = g.cells.map(r => [...r]);
+    const need = window.BWQ.solved().wordPaths[0][0];
+    const needCh = rows[need.r][need.c];
+    const centre = (r, c) => {
+      const b = cells[r * g.grid.cols + c].getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    };
+    for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) {
+      const r = s.r + dr, c = s.c + dc;
+      if (r < 0 || c < 0 || r >= g.grid.rows || c >= g.grid.cols) continue;
+      const ch = rows[r][c];
+      if (ch === '#' || ch === '.') continue;     // prefer a lettered decoy
+      if (ch !== needCh) return { from: centre(s.r, s.c), to: centre(r, c), found: true };
+    }
+    return { found: false };
+  });
+  ok(badDrag.found, 'found an adjacent decoy cell for the invalid-drag check');
+  if (badDrag.found) {
+    await p.mouse.move(badDrag.from.x, badDrag.from.y);
+    await p.mouse.down();
+    await p.mouse.move(badDrag.to.x, badDrag.to.y, { steps: 3 });
+    await p.mouse.up();
+    const after = await p.evaluate(() => window.BWQ.state().moves);
+    ok(after === 0, `invalid drag is ignored — Bunny stays put (moves ${after})`);
+  }
+
   // 9) quiz letter buttons are >=44px touch targets and tappable
   await p.evaluate(() => window.BWQ.playCampaign(1));
   await p.locator('[data-menu]').tap();

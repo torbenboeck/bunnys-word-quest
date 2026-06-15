@@ -37,7 +37,8 @@
 | ui.rules | Rules |
 | ui.rulesTitle | How to play |
 | ui.ruleSpell | The picture shows a word — spell it! |
-| ui.ruleWalk | Walk to the letters in order — tap a cell next to the bunny, or use the arrow keys. |
+| ui.ruleWalk | Walk to the letters in order — swipe Bunny across the letters (or tap a cell next to it), or use the arrow keys. |
+| ui.swipeTip | Tip: Swipe Bunny across the letters to move! |
 | ui.ruleStart | The bunny starts on the empty cell. |
 | ui.ruleWall | Dark cells are walls — you cannot walk on those. |
 | ui.ruleStars | Fewer steps, more stars. |

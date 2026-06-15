@@ -407,3 +407,38 @@ test('routeCount saturates at the cap on a board full of interchangeable letters
   assert.strictEqual(res.minMoves, 3);
   assert.strictEqual(res.routeCount, E.ROUTE_CAP);
 });
+
+// T-032: tracePath — the swipe sampler that refills cells skipped between two finger
+// samples into a unit 8-dir line (spec/05 "Touch input — swipe to move": never a
+// teleport; only unit steps; gap-free, preserving spec/01's route invariant). Pure +
+// DOM-free, so it is exercised directly here.
+const { tracePath } = E;
+const cheby = ([r0, c0], [r1, c1]) => Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0));
+
+test('tracePath: same cell yields no steps', () => {
+  assert.deepStrictEqual(tracePath(2, 2, 2, 2), []);
+});
+
+test('tracePath: an adjacent cell is a single step (excludes start, includes end)', () => {
+  assert.deepStrictEqual(tracePath(1, 1, 1, 2), [[1, 2]]);      // E
+  assert.deepStrictEqual(tracePath(1, 1, 0, 0), [[0, 0]]);      // NW diagonal
+  assert.deepStrictEqual(tracePath(3, 5, 4, 6), [[4, 6]]);      // SE diagonal
+});
+
+test('tracePath: a fast straight swipe is refilled with unit steps, ending on the target', () => {
+  const p = tracePath(0, 0, 0, 4);
+  assert.deepStrictEqual(p, [[0, 1], [0, 2], [0, 3], [0, 4]]);
+});
+
+test('tracePath: every consecutive pair (and start->first) is 8-adjacent — never a teleport', () => {
+  const cases = [[0, 0, 5, 9], [9, 9, 0, 0], [2, 7, 6, 1], [4, 4, 4, 0], [0, 3, 7, 3]];
+  for (const [r0, c0, r1, c1] of cases) {
+    const p = tracePath(r0, c0, r1, c1);
+    assert.strictEqual(cheby([r0, c0], p[0]), 1, `start->first not unit for ${[r0, c0, r1, c1]}`);
+    for (let i = 1; i < p.length; i++) {
+      assert.strictEqual(cheby(p[i - 1], p[i]), 1, `non-unit step at ${i} for ${[r0, c0, r1, c1]}`);
+    }
+    assert.deepStrictEqual(p[p.length - 1], [r1, c1], `must end on the target ${[r1, c1]}`);
+    assert.strictEqual(p.length, cheby([r0, c0], [r1, c1]));
+  }
+});
