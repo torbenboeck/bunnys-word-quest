@@ -60,6 +60,9 @@ HANDOFF.md
 
 # Scratch workspace — image-gen pilots, per-task agent notes; never part of the repo
 tmp/
+# Test scratch — synthetic fixtures (e.g. png-lib's dark-sprite dir) are created and
+# removed in a finally; this guards against a hard kill leaving the dir behind.
+.tmp-*/
 
 # Deploy bundles — sideload/share zips can sit inside deploy/ but aren't part of the deploy
 # contract (index.html + art/ + assets/ + version.txt), so never commit them
