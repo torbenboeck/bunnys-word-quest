@@ -13,10 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-028 **Rename the rules toggle to "Vis regler ved opstart" / "Show rules at startup" /
-      "Regeln beim Start zeigen"** (`ui.rulesAtStart`, ticked by default), replacing the
-      "don't show again" wording; keep `bunnys-word-quest-rules-optout` semantics. All three
-      locales (dict-sync). Per `spec/05` "Rules explainer".
 - [ ] T-029 **da-DK word fix: taxi → "TAXA"** in `catalog.json` AND the inline `CATALOG` AND
       `dict`/`INLINE_DICTS` as needed; keep catalog-sync + dict-sync tests green.
 - [ ] T-030 **Catalog expansion: +100 concepts (80 → 180).** The 100 new concepts are already
@@ -53,6 +49,36 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-028 **Rename the rules toggle to "Vis regler ved opstart" / "Show rules at startup" /
+      "Regeln beim Start zeigen"** (`ui.rulesAtStart`, ticked by default), replacing the
+      "don't show again" wording; keep `bunnys-word-quest-rules-optout` semantics. All three
+      locales (dict-sync). Per `spec/05` "Rules explainer".
+      *(Done: spec/05 lines 88–96 already prescribed this ahead of the code — the implementation
+      was lagging the spec; this task brings it in line. Reframed the checkbox from the negative
+      "don't show again" (unticked by default) to the positive "show rules at startup" (TICKED by
+      default), per the three exact locale labels. Implementation split cleanly: the PRESENTATION
+      hooks were renamed (`data-rules-optout(-label)` → `data-rules-atstart(-label)`, CSS
+      `.rules-optout` → `.rules-atstart`, handler var `optOutBox` → `atStartBox`) so a checked box
+      no longer reads as "opt out"; the PERSISTED layer the task says to keep is untouched
+      (`bunnys-word-quest-rules-optout`, `RULES_OPTOUT_KEY`, `rulesOptedOut()`, `setRulesOptOut()`).
+      The checkbox is now the inverse of the key: `renderRules` sets `.checked = !rulesOptedOut()`
+      and the change handler calls `setRulesOptOut(!atStartBox.checked)` — ticked ⇔ key absent ⇔
+      NOT opted out. Boot gate `if (!rulesOptedOut()) openRules()` and `migrateLocalStorage()` are
+      unchanged (key + semantics preserved → no migration step needed; existing opted-out players
+      still see an unticked box). Dict-sync: `ui.rulesOptOut` → `ui.rulesAtStart` across
+      INLINE_DICTS (all 3 locales) ⇄ all three `dict-*.md`. Tests updated to the inverted
+      semantics: ui-rules (ticked-by-default, untick-persists-optout, re-tick-clears, opted-out
+      shows unticked, de-DE label), e2e-features [9] (full cold-boot→untick→reload→reopen→re-tick
+      sequence), fake-dom mirror. Determinism/engine untouched (pure presentation + dict). Build
+      v0.4.0 + 285/285 unit + 360-sweep + 3 e2e + validate (0 failures, 1 expected T-018 hat.png
+      warning) green; adversarial review PASS cycle 1 (folded in its one note — a stale
+      "don't show again" boot comment I'd missed). [PROVISIONAL] note in docs/decisions.md
+      (presentation-hook rename vs kept opt-out persisted layer; reversible by renaming back).
+      Committed 5d0d169 with explicit paths only — concurrent Codex art-track sprite deposits +
+      unrelated working-tree prep (CLAUDE.md, gen-image.mjs, T-030/T-031 prep files) parked via
+      git stash so the diff/review/commit stayed clean, restored after commit. Continuous-deploy
+      DEFERRED (same call as T-023..T-027 — the art track is still depositing raw/untrimmed
+      sprites; deploy/latest stays v0.4.0 until art lands).)*
 - [x] T-027 **Menu/mode-hub as its own full screen, NOT a board overlay** (like the math game);
       pressing MENU leaves the play screen for the hub. Rules stays an overlay. Per `spec/05` "Modes".
       *(Done: mirrored the math game's two-screen shape. The play content — header + board +
