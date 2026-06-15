@@ -37,3 +37,15 @@ markup — are never deferred here; they are fixed or escalated.)
   future-setup papercut, zero runtime impact. Suggested fix: one-line prerequisite note in
   `verification.md` or `docs/` (e.g. `npx playwright install chromium` with the full
   `playwright` package, or point `PLAYWRIGHT_BROWSERS_PATH` at an existing cache).
+
+- **T-024** · Continuous-deploy cut DEFERRED (same call as T-023). The Codex art track was
+  actively writing raw, untrimmed sprites into `art/concepts/` throughout this iteration
+  (new sprites kept appearing as modified; sizes 3-4× the trimmed originals → pre
+  `trim-sprites.mjs`), so the working tree was never the clean, validated state a deploy
+  copy needs — copying it would ship raw art that fails the T-017 bbox gate, and stash-
+  juggling a deploy around a live writer risks corrupting `deploy/latest/` (which the human
+  play-tests). T-024 landed (commit 8b4a2f0) + T-032 reconciled; `deploy/latest` stays at
+  v0.4.0 (already has T-032). Safe to defer: T-024 is a gentle-onboarding feature, not a
+  fix; no runtime regression. Suggested fix: once the art track settles (T-031), cut one
+  deploy bundling T-024 + the stabilized art (minor bump 0.4.0 → 0.5.0; prebuild = tests,
+  copy `index.html` + `art/concepts/` + `assets/`, plain-copy `deploy/latest/`).
