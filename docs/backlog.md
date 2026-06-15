@@ -49,3 +49,12 @@ markup — are never deferred here; they are fixed or escalated.)
   fix; no runtime regression. Suggested fix: once the art track settles (T-031), cut one
   deploy bundling T-024 + the stabilized art (minor bump 0.4.0 → 0.5.0; prebuild = tests,
   copy `index.html` + `art/concepts/` + `assets/`, plain-copy `deploy/latest/`).
+- **T-025** · Continuous-deploy cut DEFERRED (same call as T-023/T-024). The Codex art track is
+  STILL writing raw, untrimmed sprites into `art/concepts/` live — `foot.png` and `hand.png`
+  appeared as 499 kB raw deposits mid-iteration — so the tree is again not the clean validated
+  state a deploy copy needs, and stash-juggling a deploy around the live writer risks corrupting
+  the `deploy/latest/` the human play-tests. T-025 landed (commit 796711f) verified against the
+  committed art baseline; `deploy/latest` stays at v0.4.0. Safe to defer: T-025 is a help-flow
+  freshness fix with full test coverage, no runtime regression to the playable game. Suggested
+  fix: fold T-025 into the same post-art-settle deploy as T-024 (the next cut bundles T-024 +
+  T-025 + the stabilized art; patch the version note accordingly).
