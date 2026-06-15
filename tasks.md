@@ -13,11 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-024 **Level-start intro popup + first-encounter concept/mechanic tutorials** (like the math
-      game): a one-line "what to do" popup on level start, and a one-time, dismissible intro the
-      first time each new concept/mechanic appears (first wall, first multi-word level, start cell,
-      3-star, etc.), gated by `bunnys-word-quest-seen-<concept>` flags, trilingual. Per `spec/05`
-      "Level-start intro & new-concept tutorials".
 - [ ] T-025 **Lightbulb Help still repeats the same 5 rounds (T-019 fix not working in play-test).**
       Verify the per-press nonce actually increments and changes the masked letters/tap-tiles on
       repeated presses within the same level; add a regression test that two consecutive presses
@@ -52,19 +47,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
       loop does not generate art** — but it does keep `validate-assets.mjs` green AND **commit the
       art** once it lands (art-only, explicit paths, validate-gated — see T-033 / CLAUDE.md "art
       auto-commit").
-- [ ] T-032 **Mobile swipe-to-move** (human play-test request 2026-06-15). On touch, let the player
-      **drag/swipe Bunny along a path** instead of only tapping cell-by-cell: as the finger crosses
-      cells, step Bunny along the traced route via the existing `applyMove` (8-dir; legal next-letter
-      or backtrack only; invalid crossings ignored, no penalty). Sample fast drags so intermediate
-      adjacent cells aren't skipped (never teleport — unit 8-dir steps only, gap-free invariant
-      from `spec/01` holds). **Keep tap-adjacent and desktop arrows/WASD unchanged** — swipe is
-      additive; no auto-pathfinding (Bunny follows the *traced* cells). Per `spec/05` "Touch input —
-      swipe to move". **Update rules + popups** in the same change: the Rules explainer "how to move"
-      line and the level-start intro both say "swipe Bunny across the letters (or tap)", plus a
-      one-time first-move swipe tutorial gated by `bunnys-word-quest-seen-swipe` — all trilingual
-      (`INLINE_DICTS` ⇄ all three `dict-*.md`, dict-sync). Add **e2e-mobile** coverage: a simulated
-      touch drag walks Bunny along a valid route (and an invalid drag is a no-op); unit-test the
-      drag→steps path helper.
 - [ ] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
       if the working tree has **only** art changes (paths under `art/concepts/`, `art/assets.json`,
       `assets/` — nothing else), run `node scripts/trim-sprites.mjs` then
@@ -79,6 +61,46 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-024 **Level-start intro popup + first-encounter concept/mechanic tutorials** (like the math
+      game): a one-line "what to do" popup on level start, and a one-time, dismissible intro the
+      first time each new concept/mechanic appears, gated by `bunnys-word-quest-seen-<concept>`
+      flags, trilingual. Per `spec/05` "Level-start intro & new-concept tutorials".
+      *(Done: TWO surfaces. (1) Recurring level-start banner — a calm TOP-edge pill
+      (`ui.levelIntro`; touch variant `ui.levelIntroTouch` mentions swiping on a coarse
+      pointer), shown on every level start, `pointer-events:none` + self-retiring like the
+      T-032 swipe pill, and deferred behind any open overlay so it never paints under a modal
+      or traps the [DECISION-B] calm board. (2) First-encounter tutorial modal cards gated by
+      `bunnys-word-quest-seen-<concept>`, shown at most ONE per level start in priority order
+      welcome > wall > multiword > stars (a card fires only when its mechanic is present this
+      level): the welcome card folds the first picture/word + start cell into the level-1
+      basics; wall/multiword/stars surface on their own as difficulty introduces them — the
+      spec's list is "e.g.", so folding two into welcome is on-spec ([PROVISIONAL] in
+      docs/decisions.md). Boot now opens the rules explainer BEFORE presenting the level and
+      `maybeShowLevelTutorial` refuses to stack on an open overlay, so a cold first boot shows
+      the full explainer and the welcome card defers to the next level (no modal stack). 11 new
+      `ui.*` keys in INLINE_DICTS ⇄ all three dict-*.md (dict-sync). New seam
+      `window.BWQ_SKIP_INTRO` (mirrors BWQ_SKIP_SWIPE_TIP) suppresses both surfaces; bootPage
+      sets it unless `{intro:true}`; e2e-play/mobile/features skip by default, e2e-features
+      [11]/[11b] opt in. Tests: new tests/ui-intro.test.mjs (skip seam, trilingual welcome,
+      full priority ladder via the page's own generator, per-concept flag isolation, recurring
+      banner + touch wording, keyboard guard) + e2e [11]/[11b] real-browser path incl.
+      play-to-win after dismissal. 271/271 unit + build + 360-sweep + 3 e2e + validate green;
+      review PASS cycle 2 (cosmetic nits: bunny-canvas sizing folded in; role=dialog left to
+      match the existing rules/quiz overlays). Committed code with explicit paths only — the
+      live Codex art track was depositing raw sprites concurrently, parked via git stash so the
+      T-024 diff and review stayed clean; art stays for T-031/T-033. spec/05 reconciled.)*
+- [x] T-032 **Mobile swipe-to-move** (human play-test request 2026-06-15). On touch, drag/swipe
+      Bunny along a traced path instead of only tapping cell-by-cell; tap-adjacent + desktop
+      arrows/WASD unchanged. Rules + popups + a one-time `bunnys-word-quest-seen-swipe` tutorial,
+      trilingual; e2e-mobile + unit coverage of the drag→steps helper. Per `spec/05` "Touch input —
+      swipe to move".
+      *(Done: shipped in commit `0730b39` — `tracePath()` refills fast swipes to gap-free unit
+      8-dir steps, pointer-events drag steps via the existing `applyMove`, rules/level-start
+      wording + `seen-swipe` first-move tip across all three dict-*.md, e2e-mobile drag-to-win
+      + invalid-drag no-op, deployed v0.4.0. The original commit landed in a constrained
+      environment that could not run the e2e/review gates and skipped this bookkeeping move;
+      reconciled to Done by T-024 after re-verifying the full suite green — 271/271 unit + build
+      + 360-sweep + 3 e2e (incl. e2e-mobile drag) + validate all pass on this commit's base.)*
 - [x] T-023 **In-level hint points at the WRONG cells (bug) + tutorial first-cell-only.** The hint
       must highlight the correct next cell(s) from the oracle route (`wordPaths`/route), so the
       highlighted cell is always a valid next step. On the **first tutorial levels** it reveals
