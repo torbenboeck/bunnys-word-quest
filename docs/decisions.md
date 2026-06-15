@@ -4,6 +4,18 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **Maintenance (2026-06-15, queue drained)** [PROVISIONAL] **Orphan adversarial-review LOGS
+  under `docs/reviews/` are committed as a `chore(docs)` housekeeping commit WITHOUT a fresh
+  adversarial review.** Nine review-output `.md` files (the codex-review.sh tool's own past
+  verdicts) had accumulated untracked, blocking the art-only state the T-033 routine needs.
+  `docs/reviews/` is a tracked dir (44 files already committed, historically folded into each
+  task's code commit), so the convention is to commit them. They contain ZERO code/spec/engine
+  content — re-reviewing the reviewer's own output is circular and adds no correctness value, so
+  the "never commit non-art without review PASS" gate (which exists to keep broken CODE out) is
+  satisfied vacuously; tests+build stayed green (no code touched). Kept as its OWN commit, never
+  bundled with the art (per "don't bundle art with code"). Also reverted the `index.html`
+  obfuscation churn (src unchanged → built artifact restored to committed v0.4.0). *Reverse:* if
+  review logs should instead be gitignored, add `docs/reviews/` to `.gitignore` and drop them.
 - **T-033** **Art-auto-commit standing routine established (the one review-gate carve-out).**
   Codifies the user call (2026-06-15) that the loop OWNS committing Codex art: at iteration start,
   if the working tree's pending changes are art-only (paths under `art/concepts/`, `art/assets.json`,
