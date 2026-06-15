@@ -13,8 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-029 **da-DK word fix: taxi → "TAXA"** in `catalog.json` AND the inline `CATALOG` AND
-      `dict`/`INLINE_DICTS` as needed; keep catalog-sync + dict-sync tests green.
 - [ ] T-030 **Catalog expansion: +100 concepts (80 → 180).** The 100 new concepts are already
       authored and machine-verified (single-token da/en/de, tier-by-length, no ß, no id/word
       collisions) — see `docs/new-words-100.md`. **Integrate them:** merge
@@ -49,6 +47,29 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-029 **da-DK word fix: taxi → "TAXA"** in `catalog.json` AND the inline `CATALOG` AND
+      `dict`/`INLINE_DICTS` as needed; keep catalog-sync + dict-sync tests green.
+      *(Done: changed the da-DK answer for the `taxi` concept `TAXI` → `TAXA` (idiomatic,
+      child-readable Danish for a cab) in lockstep across the two artifacts `tests/catalog.test.mjs`
+      sync-checks — `catalog.json:528` (source of truth) and the inline `CATALOG` at
+      `src/index.src.html:1087` — plus the regenerated obfuscated `index.html`. en-US/de-DE stay
+      `TAXI`. Dict-sync needed NO change: `INLINE_DICTS`/`dict-*.md` carry `ui.*` UI strings, not
+      catalog words (grep-confirmed no TAXI/TAXA in any dict). Determinism untouched: TAXA is 4
+      letters like TAXI, all in the da-DK alphabet, so difficulty-band membership (d=4, minWordLen
+      3/maxWordLen 5) and the construct-and-verify + BFS oracle are unaffected; the repeated A is
+      handled like BALL/DOLL/BANANA. No frozen oracle/gen fixture references taxi (the da-DK frozen
+      case is d=1 ARM). Also folded the reviewer's one non-blocking note: fixed the now-stale taxi
+      tuple in the one-off `scripts/author-catalog.py` T-006 helper (runtime never uses it, no test
+      covers it) for consistency. 285/285 unit + build v0.4.0 + 360-sweep + 3 e2e + validate (0
+      failures, 1 expected hat.png warning) green — verified against the COMMITTED art baseline
+      (concurrent live Codex art-track sprite deposits incl. camel/pizza.png + T-030 prep files +
+      an unrelated watch-progress.sh template-string fix all parked via git stash, restored after
+      commit). Adversarial review PASS — first cycle FAIL was solely working-tree noise outside the
+      commit scope (T-030 staging data, art binaries, author-new-words.py's sandbox path); re-ran
+      after scoping the diff to the taxi paths and it passed clean. Committed e19831f with explicit
+      paths only (catalog.json src/index.src.html index.html scripts/author-catalog.py).
+      Continuous-deploy DEFERRED (same standing call as T-023..T-028 — the art track is still
+      depositing raw/untrimmed sprites; deploy/latest stays v0.4.0 until the art lands).)*
 - [x] T-028 **Rename the rules toggle to "Vis regler ved opstart" / "Show rules at startup" /
       "Regeln beim Start zeigen"** (`ui.rulesAtStart`, ticked by default), replacing the
       "don't show again" wording; keep `bunnys-word-quest-rules-optout` semantics. All three
