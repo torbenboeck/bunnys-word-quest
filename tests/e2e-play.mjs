@@ -21,6 +21,9 @@ p.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console.erro
 // T-015: skip the Bluestar launch splash — its capture-phase keydown handler would
 // swallow the suite's real keyboard input. The splash itself is covered in e2e-features.
 await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
+// T-024: suppress the level-start intro + first-encounter tutorial cards — a card owns the
+// keyboard while open (same as the rules explainer). They're covered in e2e-features.
+await p.addInitScript(() => { window.BWQ_SKIP_INTRO = true; });
 // T-020: opt out of the every-boot rules explainer — it owns the keyboard while open.
 // The explainer itself is covered in e2e-features [9].
 await p.addInitScript(() => {

@@ -44,3 +44,14 @@
 | ui.ruleStars | Jo færre skridt, jo flere stjerner. |
 | ui.rulesOptOut | Vis ikke igen |
 | ui.wordIs | Ordet er |
+| ui.levelIntro | Find ordet på billedet — gå hen på bogstaverne i rækkefølge. |
+| ui.levelIntroTouch | Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk). |
+| ui.tutorialOk | Forstået! |
+| ui.tutWelcomeTitle | Velkommen! |
+| ui.tutWelcome | Billedet viser et ord — stav det ved at gå hen på bogstaverne i rækkefølge. Kaninen starter på det tomme felt. |
+| ui.tutStarsTitle | Stjerner |
+| ui.tutStars | Jo færre skridt du bruger, jo flere stjerner får du! |
+| ui.tutMultiTitle | Flere ord |
+| ui.tutMulti | Denne bane har mere end ét ord — stav dem ét efter ét uden at løfte kaninen. |
+| ui.tutWallTitle | Mure |
+| ui.tutWall | Mørke felter er mure — dem kan kaninen ikke gå på. Find en vej udenom. |

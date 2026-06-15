@@ -44,3 +44,14 @@
 | ui.ruleStars | Fewer steps, more stars. |
 | ui.rulesOptOut | Don't show again |
 | ui.wordIs | The word is |
+| ui.levelIntro | Find the picture's word — walk Bunny over the letters in order. |
+| ui.levelIntroTouch | Find the picture's word — swipe Bunny over the letters (or tap). |
+| ui.tutorialOk | Got it! |
+| ui.tutWelcomeTitle | Welcome! |
+| ui.tutWelcome | The picture shows a word — spell it by walking over the letters in order. Bunny starts on the empty cell. |
+| ui.tutStarsTitle | Stars |
+| ui.tutStars | The fewer steps you take, the more stars you earn! |
+| ui.tutMultiTitle | More words |
+| ui.tutMulti | This level has more than one word — spell them one after another without lifting Bunny. |
+| ui.tutWallTitle | Walls |
+| ui.tutWall | Dark cells are walls — Bunny can't walk on them. Find a way around. |

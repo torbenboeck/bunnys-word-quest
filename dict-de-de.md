@@ -44,3 +44,14 @@
 | ui.ruleStars | Weniger Schritte, mehr Sterne. |
 | ui.rulesOptOut | Nicht mehr anzeigen |
 | ui.wordIs | Das Wort ist |
+| ui.levelIntro | Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben. |
+| ui.levelIntroTouch | Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe). |
+| ui.tutorialOk | Verstanden! |
+| ui.tutWelcomeTitle | Willkommen! |
+| ui.tutWelcome | Das Bild zeigt ein Wort — buchstabiere es, indem du der Reihe nach über die Buchstaben gehst. Der Hase startet auf dem leeren Feld. |
+| ui.tutStarsTitle | Sterne |
+| ui.tutStars | Je weniger Schritte du machst, desto mehr Sterne bekommst du! |
+| ui.tutMultiTitle | Mehr Wörter |
+| ui.tutMulti | Dieses Level hat mehr als ein Wort — buchstabiere sie nacheinander, ohne den Hasen abzusetzen. |
+| ui.tutWallTitle | Mauern |
+| ui.tutWall | Dunkle Felder sind Mauern — darauf kann der Hase nicht gehen. Finde einen Weg drumherum. |

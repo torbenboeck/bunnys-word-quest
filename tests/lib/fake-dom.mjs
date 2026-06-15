@@ -96,7 +96,7 @@ export function fakeStorage(init = {}) {
 // The rules explainer auto-shows on EVERY boot (T-020) — pre-suppressed by default
 // (rules-optout seeded) so every existing flow test starts on a bare board; pass
 // { firstRun: true } to exercise the real cold-storage boot path.
-export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = false } = {}) {
+export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = false, intro = false } = {}) {
   if (!firstRun && storage.getItem('bunnys-word-quest-rules-optout') === null) {
     storage.setItem('bunnys-word-quest-rules-optout', '1');
   }
@@ -172,6 +172,17 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   optOut.checked = false;
   rules.appendChild(el('span', { 'data-rules-optout-label': '' }));
   rules.appendChild(el('button', { 'data-rules-close': '' }));
+  // T-024: recurring level-start intro banner + the one-time first-encounter tutorial
+  // card. Suppressed by default (window.BWQ_SKIP_INTRO below) so existing flow tests
+  // stay on a bare board; pass { intro: true } to bootPage to exercise the real path.
+  const viewport2 = board.parentNode; // the .board-viewport added above
+  viewport2.appendChild(el('div', { 'data-level-intro': '' })).hidden = true;
+  const tutorial = root.appendChild(el('div', { 'data-tutorial': '' }));
+  tutorial.hidden = true;
+  tutorial.appendChild(el('h2', { 'data-tutorial-title': '' }));
+  tutorial.appendChild(el('div', { 'data-tutorial-art': '' }));
+  tutorial.appendChild(el('p', { 'data-tutorial-text': '' }));
+  tutorial.appendChild(el('button', { 'data-tutorial-ok': '' }));
 
   const document = {
     title: '',
@@ -180,11 +191,14 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
     createElement: (tag) => new FakeEl(tag.toUpperCase())
   };
   const window = { _l: {}, addEventListener(type, fn) { this._l[type] = fn; } };
+  // T-024: suppress the level-start intro banner + first-encounter tutorials by default so
+  // existing flow tests boot onto a bare board; { intro: true } leaves them live.
+  if (!intro) window.BWQ_SKIP_INTRO = true;
   // setTimeout runs synchronously: the tests assert end states, not animation timing.
   // localStorage is passed as a parameter so the page script's bare references hit
   // the fake (in the real browser they hit the global).
   new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
     window, document, (fn) => fn(), storage);
   return { window, document, root, board, overlay, retryBtn, nextBtn, hub, menuBtn, helpBtn,
-           rulesBtn, rules, storage };
+           rulesBtn, rules, tutorial, storage };
 }

@@ -13,7 +13,7 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; cons
 
 const b = await chromium.launch({ headless: true });
 
-async function fresh(initScript, { splash = false, firstRun = false } = {}) {
+async function fresh(initScript, { splash = false, firstRun = false, intro = false } = {}) {
   const ctx = await b.newContext();
   const p = await ctx.newPage();
   const errs = [];
@@ -22,6 +22,9 @@ async function fresh(initScript, { splash = false, firstRun = false } = {}) {
   // T-015: the Bluestar launch splash overlays everything on a cold load — skip it
   // by default so feature tests start on the board; section [8] opts in to cover it.
   if (!splash) await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; });
+  // T-024: the level-start intro + first-encounter tutorial cards own the keyboard / cover
+  // the board — skip by default so feature tests start clean; section [11] opts in.
+  if (!intro) await p.addInitScript(() => { window.BWQ_SKIP_INTRO = true; });
   // T-020: the rules explainer auto-shows on EVERY boot (it owns the keyboard while
   // open) — pre-opt-out so feature tests start on the board; section [9] opts in to
   // cover the real cold-boot path.
@@ -488,6 +491,48 @@ const solveQuiz = (p) => p.evaluate(() => {
   }));
   ok(m.shown, 'an existing player (old dismissal gate) sees the overlay again — intended');
   ok(m.legacy === null, 'migrateLocalStorage removed the retired key');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+{
+  console.log('[11] T-024 first-encounter tutorial card (welcome on the first level)');
+  // intro live + rules opted out (default) so the welcome card isn't behind the explainer
+  const { ctx, p, errs } = await fresh(null, { intro: true });
+  const m = await p.evaluate(() => ({
+    open: !document.querySelector('[data-tutorial]').hidden,
+    title: document.querySelector('[data-tutorial-title]').textContent,
+    ok: document.querySelector('[data-tutorial-ok]').textContent,
+    art: document.querySelectorAll('[data-tutorial-art] *').length,
+    seen: localStorage.getItem('bunnys-word-quest-seen-welcome')
+  }));
+  ok(m.open, 'welcome card opens on the first level');
+  ok(m.title.length > 0 && m.ok.length > 0, 'card carries a localized title + OK button');
+  ok(m.art > 0, 'card shows an illustration');
+  ok(m.seen === '1', 'seen-welcome persisted (never nags again)');
+  await p.click('[data-tutorial-ok]');
+  ok(await p.evaluate(() => document.querySelector('[data-tutorial]').hidden), 'OK closes the card');
+  const won = await winLevel(p);
+  ok(won.won, 'the board plays to a win after dismissing the card');
+  ok(errs.length === 0, 'no page errors');
+  await ctx.close();
+}
+
+{
+  console.log('[11b] T-024 recurring level-start banner (when every concept is seen)');
+  const { ctx, p, errs } = await fresh(() => {
+    for (const c of ['welcome', 'wall', 'multiword', 'stars']) {
+      try { localStorage.setItem('bunnys-word-quest-seen-' + c, '1'); } catch (e) {}
+    }
+  }, { intro: true });
+  const m = await p.evaluate(() => ({
+    card: !document.querySelector('[data-tutorial]').hidden,
+    bannerHidden: document.querySelector('[data-level-intro]').hidden,
+    bannerText: document.querySelector('[data-level-intro]').textContent
+  }));
+  ok(!m.card, 'no card once every concept is seen');
+  ok(!m.bannerHidden, 'the recurring level-start banner shows instead');
+  ok(m.bannerText.length > 0, 'banner carries the localized reminder');
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }

@@ -129,11 +129,21 @@ advances; the same beat plays on the final round before the series closes.
 - A short **intro popup on level start** that, in one friendly line + a small illustration,
   reminds the child what to do ("Find the picture's word — walk Bunny over the letters in order").
   On touch, the movement wording must mention swiping ("swipe Bunny across the letters, or tap").
+  Implemented (T-024) as a calm, non-blocking **top-edge banner** (`ui.levelIntro`; the touch
+  variant `ui.levelIntroTouch` mentions swiping), shown on every level start and self-retiring like
+  the swipe tip so it never traps the calm board ([DECISION-B]).
 - **First-encounter tutorials:** the first time a new concept/mechanic appears, show a quick,
   dismissible introduction for it — e.g. the first **wall**, the first **multi-word** level, the
   first **picture/word** itself, the **start cell**, the **3-star** idea. Each is shown **once**,
   gated by a `bunnys-word-quest-seen-<concept>` flag (so it never nags), trilingual, child-friendly.
   This is exactly how the math game introduces each operator/mechanic as it first appears.
+  Implemented (T-024) as one-line modal cards shown **at most one per level start**, in priority
+  order **welcome > wall > multiword > stars** (a card fires only when its mechanic is present this
+  level): the **welcome** card folds the first picture/word + the start cell into the level-1
+  basics, and **wall / multiword / stars** surface on their own as difficulty introduces them. The
+  banner is suppressed on a level where a card is shown (no double-teaching), and a card never
+  stacks on the rules explainer — on a cold first boot the explainer wins and the welcome card
+  defers to the next level start.
 - `[DECISION]` (play-test 2026-06-15) Add a **first-move "swipe to move" tutorial** on touch: the
   very first time the player can move, show a one-time dismissible hint (with a small swipe
   illustration/animation) — "Swipe Bunny across the letters" — gated by

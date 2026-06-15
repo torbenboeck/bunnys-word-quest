@@ -4,6 +4,34 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-024 [PROVISIONAL]** **Level-start intro = recurring non-blocking banner; first-encounter
+  tutorials = one-time modal cards, ONE per level start.** spec/05 lists two things (a recurring
+  "what to do" popup on level start, AND one-time gated intros for each new concept/mechanic) and
+  is silent on form and on the level-1 pile-up. Chosen split: (1) a calm TOP-edge banner
+  (`ui.levelIntro` / `ui.levelIntroTouch` on a coarse pointer), shown on every level start,
+  `pointer-events:none` + self-retiring like the T-032 swipe pill so it never traps the
+  [DECISION-B] calm board; (2) modal cards gated by `bunnys-word-quest-seen-<concept>`, with at
+  most ONE shown per level start in priority order **welcome > wall > multiword > stars**, and a
+  card only fires when its mechanic is actually present this level. The spec's "start cell / first
+  picture-word" are folded into the **welcome** card (they're all the level-1 basics) — the spec
+  lists those with "e.g.", so the set is illustrative, not mandatory-separate. One-per-level avoids
+  stacking 3 modals on level 1; walls/multiword then surface naturally as difficulty introduces
+  them. Rejected: a modal every level (nags, fights the calm board) and showing all eligible cards
+  at once (overwhelming on level 1). Reverse by deleting the T-024 block in the UI region + the
+  `data-tutorial`/`data-level-intro` markup; the swipe tip (T-032) is independent and untouched.
+- **T-024 [PROVISIONAL]** **The cold-boot rules explainer outranks the tutorial card.** Boot now
+  calls `openRules()` BEFORE presenting the level, and `maybeShowLevelTutorial` refuses to stack on
+  any open overlay — so on a not-opted-out cold boot the full rules explainer (T-020) shows and the
+  welcome card defers to the next level start (no double-teaching, no modal stack). Opted-out
+  players (the common case after first run) get the welcome card on level 1. The recurring banner
+  also defers behind any open overlay (so it never paints under the cold-boot explainer). Reverse
+  by moving `openRules()` back after the resume block.
+- **T-024** Test/e2e seam `window.BWQ_SKIP_INTRO` (mirrors `BWQ_SKIP_SWIPE_TIP`/`BWQ_SKIP_SPLASH`)
+  suppresses BOTH the banner and the cards; `bootPage` sets it unless `{ intro: true }`, and
+  e2e-play/e2e-mobile/e2e-features skip by default (a card owns the keyboard while open, like the
+  rules overlay). e2e-features [11]/[11b] opt in to cover the real path. The banner's 5s auto-hide
+  uses `setTimeout`, which the fake-dom runs synchronously, so unit tests pin the banner's WORDING
+  (set before the hide) rather than its `.hidden` flag.
 - **T-033 [DECISION]** **Loop owns art commits; art-only commits gated by `validate-assets`,
   not the code review (user call, 2026-06-15).** Codex generates sprites (its native image
   track), but committing them is now the loop's job: when the tree has *only* art changes
