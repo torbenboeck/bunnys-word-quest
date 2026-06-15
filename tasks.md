@@ -13,16 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-030 **Catalog expansion: +100 concepts (80 → 180).** The 100 new concepts are already
-      authored and machine-verified (single-token da/en/de, tier-by-length, no ß, no id/word
-      collisions) — see `docs/new-words-100.md`. **Integrate them:** merge
-      `art/new-concepts-100.json` into `catalog.json` `concepts[]` AND the inline `CATALOG` in
-      `src/index.src.html` (keep the catalog-sync + dict-sync tests green; update tier-count
-      assertions to the new totals — 52 easy / 76 core / 52 long); merge
-      `art/new-concepts-100.manifest.json` into `art/assets.json` `assets[]`. Sprites for the new
-      ids come from the **Codex art track** (`art/GENERATE-WITH-CODEX.md`), so `validate-assets`
-      will report them missing until Codex generates them — gate that expectation as the art track
-      dictates (don't block the catalog wiring on art).
 - [ ] T-031 **Art (re)generation via the Codex track — NOT loop-generated, NO API key.** Codex
       generates each sprite itself (native image generation, like ChatGPT) and saves
       `art/concepts/<id>.png`, matching the bunny mascot (`assets/bunny-style-ref.png`) — full
@@ -47,6 +37,38 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-030 **Catalog expansion: +100 concepts (80 → 180).** The 100 new concepts are already
+      authored and machine-verified (single-token da/en/de, tier-by-length, no ß, no id/word
+      collisions) — see `docs/new-words-100.md`. **Integrate them:** merge
+      `art/new-concepts-100.json` into `catalog.json` `concepts[]` AND the inline `CATALOG` in
+      `src/index.src.html`; merge `art/new-concepts-100.manifest.json` into `art/assets.json`.
+      Sprites come from the Codex art track — gate the missing-art expectation without blocking
+      the wiring.
+      *(Done: merged the 100 concepts into `catalog.json` (source of truth) and the inline
+      `CATALOG` in lockstep via `scripts/merge-new-concepts-100.mjs` (CRLF/style-preserving,
+      dup-guarded) — `tests/catalog.test.mjs` deep-equality sync stays green; tier-count
+      assertions updated to 52/76/52 = 180. Manifest entries merged into `art/assets.json` with
+      `pending:true`. **Art wired ahead of the Codex track:** generalised `validate-assets.mjs`
+      `pending` from 3D to 2D concept sprites — a missing pending sprite WARNs by default but
+      FAILs under `--strict` (release gate); pendingness threaded into the catalog coverage
+      check. Fallback emoji added to `PICTO` for all 100 new ids (spec/05: the picture must never
+      become the word). Guard/test updates (spec-consistent, not weakened): refroze the three
+      generator-sourced oracle cases (the larger eligible pool legitimately changed the
+      deterministic per-(d,seed) selection — gen-d4-en→CORN+GNOME, gen-d9-de→…+PRINZ; correctness
+      reconfirmed by the 360-sweep + oracle-agreement); engine-purity guard excludes the CATALOG
+      data literal so new id `window` (`art/concepts/window.png`) stops false-positiving the
+      `/window./` DOM check; `ui.test` 1:1 sprite check tolerates pending (no-orphan + every
+      non-pending present, robust to art landing incrementally); e2e suites ignore expected
+      pending-sprite 404s and the quiz backdrop assertion branches on the drawn concept's
+      pendingness. 285/285 unit + build v0.4.0 + 360-sweep + 3 e2e + validate (0 failures, 201
+      warnings = 200 pending + 1 T-018 hat.png dark) green — verified against the COMMITTED art
+      baseline (concurrent Codex art-track PNG deposits parked via `git stash`, restored after
+      commit; pre-existing non-T-030 working-tree edits parked too). Adversarial review PASS cycle
+      1; folded observation #3 (ui.test orphan relaxation). spec/02 reconciled (size table +
+      image-1:1 rule); [PROVISIONAL]/[REVISIT] in docs/decisions.md (pending-art gate, e2e 404
+      tolerance, refreeze). Committed b0e922a with explicit paths only. Continuous-deploy DEFERRED
+      (same standing call as T-023..T-029 — art track still depositing raw/untrimmed sprites;
+      deploy/latest stays v0.4.0 until art lands and the pending flags clear).)*
 - [x] T-029 **da-DK word fix: taxi → "TAXA"** in `catalog.json` AND the inline `CATALOG` AND
       `dict`/`INLINE_DICTS` as needed; keep catalog-sync + dict-sync tests green.
       *(Done: changed the da-DK answer for the `taxi` concept `TAXI` → `TAXA` (idiomatic,
