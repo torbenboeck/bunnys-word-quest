@@ -8,19 +8,19 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.3.0 (102.4 kB) — css 11452b, js 85478b obfuscated |
-| 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | # tests 253 / # pass 253 / # fail 0 |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.4.0 (148.7 kB) — css 13878b, js 126385b obfuscated |
+| 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
-| 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | # tests 253 / # pass 253 / # fail 0 |
-| 5 | No stranded letters / unreachable word cells | `cd tests && node --test` | ✅ | # tests 253 / # pass 253 / # fail 0 |
-| 6 | Trilingual dict-sync holds (INLINE_DICTS ⇄ dict-*.md) | `cd tests && node --test` | ✅ | # tests 253 / # pass 253 / # fail 0 |
-| 7 | Concept catalog: every concept has image + da/en/de + difficulty | `cd tests && node --test` | ✅ | # tests 253 / # pass 253 / # fail 0 |
+| 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 5 | No stranded letters / unreachable word cells | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 6 | Trilingual dict-sync holds (INLINE_DICTS ⇄ dict-*.md) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 7 | Concept catalog: every concept has image + da/en/de + difficulty | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
 | 8 | e2e: play a campaign level to win in the built HTML | `cd tests && node e2e-play.mjs` | ✅ | PLAY PROBLEMS: 0 |
 | 9 | e2e: hangman quiz + help flow work | `cd tests && node e2e-features.mjs` | ✅ | FEATURE PROBLEMS: 0 |
 | 10 | Mobile viewports + touch | `cd tests && node e2e-mobile.mjs` | ✅ | MOBILE PROBLEMS: 0 |
-| 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 160 entries, 0 failures, 1 warnings. |
-| 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | # tests 253 / # pass 253 / # fail 0 |
-| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test of v0.3.0 round-2 fixes (never auto-flips) |
+| 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 172 warnings. |
+| 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); 100 new-concept sprites still partly pending |
 
 Rows 1–12 are objective and the loop drives them green. Row 13 is human-gated (yours/mentor's)
 and never auto-flips to DONE.
@@ -49,3 +49,20 @@ _(appended by /verify on each run)_
   word reveal, v0.3.0). The 1 validate-assets warning is the intended T-018 dark-art
   advisory for hat.png (warn-not-fail). Play-test `deploy/latest/index.html` (v0.3.0);
   when row 13 is marked ✅, re-run /verify to write the DONE signal.
+
+## Run — 2026-06-16 (refresh)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: refreshed stale rows to current state — build v0.4.0, unit suite grown
+  253 → 285 (all green), engine sweep 360/0, all three e2e suites 0 problems,
+  validate-assets 360 entries / 0 failures / 172 warnings (= pending 100-concept
+  sprites still on the Codex art track + 1 T-018 hat.png dark advisory; all
+  warn-not-fail). Task queue drained (T-001..T-033 all Done); the T-033 art-auto-commit
+  routine committed one freshly-deposited Codex sprite this iteration (`knee.png`,
+  trim→validate green, art-only explicit-path commit) and reverted an obfuscation-churn-only
+  `index.html` (src unchanged); the warning count fell 174 → 172 as `knee.png` landed. Row 13
+  is the human play-test gate — left ⏸ (no answer this run; never auto-flips). No DONE
+  signal written. Play-test `deploy/latest/index.html` (v0.4.0); mark row 13 ✅ and
+  re-run /verify to write DONE.
