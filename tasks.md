@@ -13,8 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-027 **Menu/mode-hub as its own full screen, NOT a board overlay** (like the math game);
-      pressing MENU leaves the play screen for the hub. Rules stays an overlay. Per `spec/05` "Modes".
 - [ ] T-028 **Rename the rules toggle to "Vis regler ved opstart" / "Show rules at startup" /
       "Regeln beim Start zeigen"** (`ui.rulesAtStart`, ticked by default), replacing the
       "don't show again" wording; keep `bunnys-word-quest-rules-optout` semantics. All three
@@ -55,6 +53,30 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-027 **Menu/mode-hub as its own full screen, NOT a board overlay** (like the math game);
+      pressing MENU leaves the play screen for the hub. Rules stays an overlay. Per `spec/05` "Modes".
+      *(Done: mirrored the math game's two-screen shape. The play content — header + board +
+      status — is wrapped in a new `[data-play-screen]` element; `openHub()` hides it
+      (`display:none`) and shows the hub, `closeHub()` reverses, via a small `showPlayScreen()`
+      helper. The hub element changed from a translucent `.overlay` (rgba dim, board showing
+      through) to an opaque full-viewport `.hub-screen` (page background, `position:fixed; inset:0;
+      z-index:5`) so MENU reads as a real screen change. z-index 5 sits BELOW the modal `.overlay`
+      (10), so Rules / quiz / win / dev-jump still layer above the hub (verified: the version-tag
+      triple-tap dev panel opens over the hub, e2e [12] still green). Boot still resumes play
+      directly — the T-008 "hub sits behind MENU; boot goes straight into play" decision is
+      preserved (the task is about the hub being a SCREEN when opened, not changing the boot
+      destination; many e2e tests rely on a level at boot); rejected boot-into-hub as a separate
+      product call out of scope ([PROVISIONAL] in docs/decisions.md). Determinism / dict-sync
+      untouched (pure presentation; no new strings, no generation change). fake-dom mirror grew the
+      `[data-play-screen]` wrapper (header/board/status reparented). Tests: ui-modes (MENU hides the
+      play screen / a mode + BACK restore it / source markup is `.hub-screen` not `.overlay`) +
+      e2e-features [13] (real browser: fixed opaque full-viewport hub, play screen hidden while
+      open). 287/287 unit + build (v0.4.0) + 360-sweep + 3 e2e + validate green (verified against
+      the committed art baseline — concurrent Codex art-track deposits incl. late lion.png parked
+      via git stash, restored after commit); adversarial review PASS cycle 1. Committed 1afd2a4 with
+      explicit paths only. Continuous-deploy DEFERRED (same call as T-023/T-024/T-025/T-026 — the
+      art track is still depositing raw/untrimmed sprites; deploy/latest stays v0.4.0 until art
+      lands).)*
 - [x] T-026 **Version triple-tap → hidden level jump** (go to any campaign `d` / preset level),
       like the math game's debug jump; not advertised in the UI. Per `spec/05` "Level jump".
       *(Done: mirrored Bunny's Math Quest's debug jump. Triple-tapping the hub version tag
