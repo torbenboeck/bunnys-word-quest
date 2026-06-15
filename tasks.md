@@ -13,10 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-025 **Lightbulb Help still repeats the same 5 rounds (T-019 fix not working in play-test).**
-      Verify the per-press nonce actually increments and changes the masked letters/tap-tiles on
-      repeated presses within the same level; add a regression test that two consecutive presses
-      differ. Per `spec/05` `[DECISION-H]` (T-019 revision).
 - [ ] T-026 **Version triple-tap → hidden level jump** (go to any campaign `d` / preset level),
       like the math game's debug jump; not advertised in the UI. Per `spec/05` "Level jump".
 - [ ] T-027 **Menu/mode-hub as its own full screen, NOT a board overlay** (like the math game);
@@ -61,6 +57,27 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-025 **Lightbulb Help still repeats the same 5 rounds (T-019 fix not working in play-test).**
+      Verify the per-press nonce actually increments and changes the masked letters/tap-tiles on
+      repeated presses within the same level; add a regression test that two consecutive presses
+      differ. Per `spec/05` `[DECISION-H]` (T-019 revision).
+      *(Done: runtime probe FIRST — the T-019 nonce already works (`genHelp(d,locale,0/1/2)` deal
+      different masked positions AND tap-tiles; deployed build v0.4.0 > T-019's v0.3.0), so the
+      "nonce not incrementing" diagnosis was wrong. Real cause of the play-test repeat: the press
+      counter was IN-MEMORY and reset to 0 every session, so a child who reopened the game and
+      pressed Help replayed the identical nonce-0 series each time. Fix: persist the counter in
+      localStorage (`bunnys-word-quest-help-nonce`) via `loadHelpNonce`/`nextHelpNonce`; the first
+      press after any reload now continues the stream. Fresh/empty storage still starts at 0, so the
+      nonce-0 streams are byte-identical and every existing pin/back-compat test stays green; word
+      selection stays nonce-independent ([DECISION-H] gentleness). No new Math.random/wall-clock —
+      determinism untouched. New `window.BWQ.helpNonce()` test hook. Tests: DOM-signature regression
+      (consecutive same-level presses change on-screen masks/tap-tiles, same words) + reload
+      persistence (reopened game resumes at nonce 1, never replays nonce 0). spec/05 [DECISION] +
+      key list reconciled; [PROVISIONAL][REVISIT] in docs/decisions.md. 273/273 unit + build +
+      360-sweep + 3 e2e + validate green (verified against the committed art baseline — concurrent
+      Codex art-track deposits parked via git stash, restored after commit); review PASS cycle 1.
+      Continuous-deploy DEFERRED (commit c279f12, same call as T-023/T-024 — art track still
+      writing raw sprites; deploy/latest stays v0.4.0). Committed 796711f.)*
 - [x] T-024 **Level-start intro popup + first-encounter concept/mechanic tutorials** (like the math
       game): a one-line "what to do" popup on level start, and a one-time, dismissible intro the
       first time each new concept/mechanic appears, gated by `bunnys-word-quest-seen-<concept>`
