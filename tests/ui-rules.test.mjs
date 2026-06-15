@@ -3,8 +3,9 @@
 //   1. the three top-bar buttons are icon buttons with per-locale aria-label/title
 //      (re-applied on language switch) and never get their svg wiped by localize();
 //   2. the rules overlay: illustrated trilingual rows, auto-shown on EVERY boot
-//      unless bunnys-word-quest-rules-optout is ticked (persisted on change, never
-//      on dismissal), legacy tutorial-seen retired by migrateLocalStorage(),
+//      unless the "show rules at startup" checkbox is UNticked (T-028; ticked by
+//      default, persisted as bunnys-word-quest-rules-optout on change, never on
+//      dismissal), legacy tutorial-seen retired by migrateLocalStorage(),
 //      re-openable any time, keyboard guarded while open, and never stacking on
 //      another open overlay.
 import { test } from 'node:test';
@@ -67,28 +68,30 @@ test('every boot: the explainer auto-shows; dismissing writes NOTHING; next boot
   assert.strictEqual(second.rules.hidden, false, 'auto-shows again on the next start');
 });
 
-test('opt-out checkbox: localized label, persists on change, unticking re-enables', () => {
+test('show-at-startup checkbox: localized label, persists on change, re-ticking re-enables', () => {
   const storage = fakeStorage();
   const { root, rules, window } = bootPage(script, storage, { firstRun: true });
-  const box = root.querySelector('[data-rules-optout]');
-  const label = root.querySelector('[data-rules-optout-label]');
-  assert.strictEqual(label.textContent, INLINE_DICTS['da-DK'].ui['ui.rulesOptOut'],
+  const box = root.querySelector('[data-rules-atstart]');
+  const label = root.querySelector('[data-rules-atstart-label]');
+  assert.strictEqual(label.textContent, INLINE_DICTS['da-DK'].ui['ui.rulesAtStart'],
     'da-DK checkbox label');
-  assert.strictEqual(box.checked, false, 'unticked by default');
-  box.checked = true;
-  box.fire('change');
-  assert.strictEqual(storage.getItem(OPTOUT_KEY), '1',
-    'tick persists IMMEDIATELY (no save-on-dismiss seam)');
-  // overlay stays open after ticking — the choice applies from the next start
-  assert.strictEqual(rules.hidden, false, 'ticking does not slam the overlay shut');
+  // T-028 positive framing: ticked by default (rules show at startup), and ticked ⇔ NOT
+  // opted out, so the persisted key stays absent until the child UNticks.
+  assert.strictEqual(box.checked, true, 'ticked by default — rules show at startup');
   box.checked = false;
   box.fire('change');
-  assert.strictEqual(storage.getItem(OPTOUT_KEY), null, 'unticking removes the key');
+  assert.strictEqual(storage.getItem(OPTOUT_KEY), '1',
+    'unticking persists the opt-out IMMEDIATELY (no save-on-dismiss seam)');
+  // overlay stays open after toggling — the choice applies from the next start
+  assert.strictEqual(rules.hidden, false, 'toggling does not slam the overlay shut');
+  box.checked = true;
+  box.fire('change');
+  assert.strictEqual(storage.getItem(OPTOUT_KEY), null, 're-ticking removes the key');
   // de-DE re-render localizes the label too
   root.querySelector('[data-rules-close]').fire('click');
   window.BWQ.setLang('de-DE');
   window.BWQ.openRules();
-  assert.strictEqual(label.textContent, INLINE_DICTS['de-DE'].ui['ui.rulesOptOut'],
+  assert.strictEqual(label.textContent, INLINE_DICTS['de-DE'].ui['ui.rulesAtStart'],
     'de-DE checkbox label after switching');
 });
 
@@ -98,8 +101,8 @@ test('opted out: no auto-show at boot; the book icon still reopens it, tick mirr
   assert.strictEqual(rules.hidden, true, 'no auto-show once opted out');
   rulesBtn.fire('click');
   assert.strictEqual(rules.hidden, false, 're-openable any time from the icon (c)');
-  assert.strictEqual(root.querySelector('[data-rules-optout]').checked, true,
-    'a re-opened overlay shows the persisted tick');
+  assert.strictEqual(root.querySelector('[data-rules-atstart]').checked, false,
+    'a re-opened overlay shows the persisted opt-out (UNticked = will not show at startup)');
   assert.strictEqual(root.querySelector('[data-rules-close]').textContent, 'SPIL',
     'the dismiss button reuses the localized PLAY label');
 });

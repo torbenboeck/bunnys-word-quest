@@ -42,7 +42,7 @@
 | ui.ruleStart | The bunny starts on the empty cell. |
 | ui.ruleWall | Dark cells are walls — you cannot walk on those. |
 | ui.ruleStars | Fewer steps, more stars. |
-| ui.rulesOptOut | Don't show again |
+| ui.rulesAtStart | Show rules at startup |
 | ui.wordIs | The word is |
 | ui.levelIntro | Find the picture's word — walk Bunny over the letters in order. |
 | ui.levelIntroTouch | Find the picture's word — swipe Bunny over the letters (or tap). |

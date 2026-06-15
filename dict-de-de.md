@@ -42,7 +42,7 @@
 | ui.ruleStart | Der Hase startet auf dem leeren Feld. |
 | ui.ruleWall | Dunkle Felder sind Mauern — auf die kannst du nicht gehen. |
 | ui.ruleStars | Weniger Schritte, mehr Sterne. |
-| ui.rulesOptOut | Nicht mehr anzeigen |
+| ui.rulesAtStart | Regeln beim Start zeigen |
 | ui.wordIs | Das Wort ist |
 | ui.levelIntro | Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben. |
 | ui.levelIntroTouch | Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe). |

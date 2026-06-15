@@ -4,6 +4,19 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-028** **Rules toggle reframed to the positive "show rules at startup" (ticked by
+  default); persisted layer stays opt-out.** spec/05 (revised) explicitly prescribes the
+  `ui.rulesAtStart` label ("Vis regler ved opstart" / "Show rules at startup" / "Regeln beim
+  Start zeigen"), ticked by default, while keeping `bunnys-word-quest-rules-optout` as the
+  persisted key. Implementation split: the **presentation hooks** were renamed
+  `data-rules-optout(-label)` → `data-rules-atstart(-label)` and CSS `.rules-optout` →
+  `.rules-atstart` so a checked box no longer reads as "opt out", while the **persisted layer**
+  (`RULES_OPTOUT_KEY`, `rulesOptedOut()`, `setRulesOptOut()`) keeps the opt-out naming the task
+  says to preserve — the checkbox is the inverse of the key (ticked ⇔ key absent ⇔ NOT opted
+  out). `renderRules` sets `.checked = !rulesOptedOut()`; the change handler calls
+  `setRulesOptOut(!box.checked)`. No migration change (the key and its semantics are unchanged).
+  Reversible by renaming the four presentation hooks back. Tests (ui-rules, e2e-features [9],
+  fake-dom) updated to the inverted semantics; spec/05 was already reconciled ahead of the code.
 - **T-027 [PROVISIONAL]** **Hub = its own full screen by hiding the play screen + opaque
   `.hub-screen`; boot still resumes play directly (no boot-to-hub).** spec/05 "Modes" (revised
   play-test 2026-06-12) binds the hub to be "its own full screen, NOT an overlay drawn on top of

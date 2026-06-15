@@ -420,16 +420,16 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
-/* ---- 9. T-020 rules explainer: every-boot auto-show, opt-out, reopen ---- */
+/* ---- 9. T-020/T-028 rules explainer: every-boot auto-show, show-at-startup toggle, reopen ---- */
 {
-  console.log('[9] T-020 rules explainer (every boot + opt-out + migration)');
+  console.log('[9] T-020/T-028 rules explainer (every boot + show-at-startup toggle + migration)');
   const { ctx, p, errs } = await fresh(null, { firstRun: true });
   const first = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
     rows: document.querySelectorAll('.rules-row').length,
     title: document.querySelector('[data-rules-title]').textContent,
-    label: document.querySelector('[data-rules-optout-label]').textContent,
-    ticked: document.querySelector('[data-rules-optout]').checked
+    label: document.querySelector('[data-rules-atstart-label]').textContent,
+    ticked: document.querySelector('[data-rules-atstart]').checked
   }));
   ok(first.shown && first.rows === 5,
     `cold boot opens the illustrated rules explainer (${first.rows} rows)`);
@@ -438,26 +438,26 @@ const solveQuiz = (p) => p.evaluate(() => {
     return !!img && getComputedStyle(img).backgroundImage !== 'none';
   }), 'rules-explainer hat picto img carries the T-018 light backdrop');
   ok(first.title === 'Sådan spiller du', `da-DK how-to title (got "${first.title}")`);
-  ok(first.label === 'Vis ikke igen' && !first.ticked,
-    `da-DK opt-out label, unticked by default (got "${first.label}")`);
+  ok(first.label === 'Vis regler ved opstart' && first.ticked,
+    `da-DK show-at-startup label, ticked by default (got "${first.label}")`);
   await p.click('[data-rules-close]');
   const closed = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
     optout: localStorage.getItem('bunnys-word-quest-rules-optout')
   }));
   ok(!closed.shown && closed.optout === null,
-    'dismissing writes NOTHING (only the checkbox suppresses)');
+    'dismissing writes NOTHING (only unticking the checkbox suppresses)');
   await p.reload();
   ok(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden),
     'a reload auto-shows the explainer AGAIN (every-boot behavior)');
-  // tick the opt-out: persists immediately, suppresses the next boot
-  await p.click('[data-rules-optout]');
-  const ticked = await p.evaluate(() => ({
+  // untick "show at startup": persists the opt-out immediately, suppresses the next boot
+  await p.click('[data-rules-atstart]');
+  const unticked = await p.evaluate(() => ({
     optout: localStorage.getItem('bunnys-word-quest-rules-optout'),
     shown: !document.querySelector('[data-rules-overlay]').hidden
   }));
-  ok(ticked.optout === '1' && ticked.shown,
-    'ticking persists rules-optout immediately and leaves the overlay open');
+  ok(unticked.optout === '1' && unticked.shown,
+    'unticking persists rules-optout immediately and leaves the overlay open');
   await p.click('[data-rules-close]');
   await p.reload();
   ok(!(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden)),
@@ -465,16 +465,16 @@ const solveQuiz = (p) => p.evaluate(() => {
   await p.click('[data-rules]');
   const reopened = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
-    ticked: document.querySelector('[data-rules-optout]').checked,
+    ticked: document.querySelector('[data-rules-atstart]').checked,
     aria: document.querySelector('[data-rules]').getAttribute('aria-label')
   }));
-  ok(reopened.shown && reopened.ticked,
-    'the book icon reopens the explainer regardless, tick mirrored');
+  ok(reopened.shown && !reopened.ticked,
+    'the book icon reopens the explainer regardless; checkbox mirrors the opt-out (UNticked)');
   ok(reopened.aria === 'Regler', `the book icon carries a localized aria-label (got "${reopened.aria}")`);
-  // unticking re-enables the auto-show
-  await p.click('[data-rules-optout]');
+  // re-ticking re-enables the auto-show
+  await p.click('[data-rules-atstart]');
   ok(await p.evaluate(() => localStorage.getItem('bunnys-word-quest-rules-optout')) === null,
-    'unticking removes the opt-out key');
+    're-ticking removes the opt-out key');
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }

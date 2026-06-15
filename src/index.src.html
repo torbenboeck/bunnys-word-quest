@@ -381,14 +381,16 @@
   .rules-icon canvas{ width:80%; height:80%; image-rendering:pixelated; }
   .rules-stars{ font-size:20px; letter-spacing:2px; line-height:1; }
   .rules-text{ margin:0; font-size:13px; line-height:1.45; color:var(--text); }
-  /* T-020 opt-out: a quiet one-line checkbox row above the PLAY button. The label is
-     the tap target (whole row toggles), kept >=44px tall for the mobile floor. */
-  .rules-optout{
+  /* T-020 / T-028 show-at-startup: a quiet one-line checkbox row above the PLAY button.
+     The label is the tap target (whole row toggles), kept >=44px tall for the mobile
+     floor. T-028 reframed this from "don't show again" to the positive "show rules at
+     startup" (ticked by default); the persisted layer is still the opt-out key. */
+  .rules-atstart{
     display:flex; align-items:center; justify-content:center; gap:8px;
     min-height:44px; margin-top:6px; cursor:pointer;
     font-size:13px; color:var(--muted); user-select:none; -webkit-user-select:none;
   }
-  .rules-optout input{ width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
+  .rules-atstart input{ width:20px; height:20px; accent-color:var(--accent); cursor:pointer; }
 
   /* --- T-015: Bluestar launch splash — cold load only, above everything (overlays are
          z-10). Click/key/timer dismiss; tests skip via window.BWQ_SKIP_SPLASH.
@@ -532,18 +534,18 @@
       </div>
     </div>
   </div>
-  <!-- Rules explainer (T-016, revised T-020, spec/05): illustrated how-to-play rows,
-       built per locale in renderRules(). Opens automatically on EVERY app start (after
-       the splash) unless the child ticked the in-overlay "don't show again" checkbox
-       (bunnys-word-quest-rules-optout); the book icon re-opens it any time regardless.
-       Reference-only. -->
+  <!-- Rules explainer (T-016, revised T-020/T-028, spec/05): illustrated how-to-play
+       rows, built per locale in renderRules(). Opens automatically on EVERY app start
+       (after the splash) unless the child UNticks the in-overlay "show rules at startup"
+       checkbox (ticked by default; persisted as bunnys-word-quest-rules-optout — ticked
+       ⇔ key absent); the book icon re-opens it any time regardless. Reference-only. -->
   <div class="overlay" data-rules-overlay hidden>
     <div class="panel rules-panel">
       <h2 class="hub-title" data-rules-title></h2>
       <div data-rules-list></div>
-      <label class="rules-optout">
-        <input type="checkbox" data-rules-optout>
-        <span data-rules-optout-label></span>
+      <label class="rules-atstart">
+        <input type="checkbox" data-rules-atstart>
+        <span data-rules-atstart-label></span>
       </label>
       <div class="overlay-actions">
         <button type="button" data-rules-close></button>
@@ -616,7 +618,7 @@ const INLINE_DICTS = {
       'ui.ruleStart': 'Kaninen starter på det tomme felt.',
       'ui.ruleWall': 'Mørke felter er mure — dem kan du ikke gå på.',
       'ui.ruleStars': 'Jo færre skridt, jo flere stjerner.',
-      'ui.rulesOptOut': 'Vis ikke igen',
+      'ui.rulesAtStart': 'Vis regler ved opstart',
       'ui.wordIs': 'Ordet er',
       'ui.levelIntro': 'Find ordet på billedet — gå hen på bogstaverne i rækkefølge.',
       'ui.levelIntroTouch': 'Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk).',
@@ -648,7 +650,7 @@ const INLINE_DICTS = {
       'ui.ruleStart': 'The bunny starts on the empty cell.',
       'ui.ruleWall': 'Dark cells are walls — you cannot walk on those.',
       'ui.ruleStars': 'Fewer steps, more stars.',
-      'ui.rulesOptOut': "Don't show again",
+      'ui.rulesAtStart': 'Show rules at startup',
       'ui.wordIs': 'The word is',
       'ui.levelIntro': "Find the picture's word — walk Bunny over the letters in order.",
       'ui.levelIntroTouch': "Find the picture's word — swipe Bunny over the letters (or tap).",
@@ -680,7 +682,7 @@ const INLINE_DICTS = {
       'ui.ruleStart': 'Der Hase startet auf dem leeren Feld.',
       'ui.ruleWall': 'Dunkle Felder sind Mauern — auf die kannst du nicht gehen.',
       'ui.ruleStars': 'Weniger Schritte, mehr Sterne.',
-      'ui.rulesOptOut': 'Nicht mehr anzeigen',
+      'ui.rulesAtStart': 'Regeln beim Start zeigen',
       'ui.wordIs': 'Das Wort ist',
       'ui.levelIntro': 'Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben.',
       'ui.levelIntroTouch': 'Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe).',
@@ -1530,10 +1532,10 @@ const RANDOM_SPREAD = 5; // Random d lands in [min, min+4] ([PROVISIONAL], docs/
 function migrateLocalStorage() {
   try {
     // T-020: retire the T-016 tutorial-seen gate (written on dismissal). The rules
-    // overlay now auto-shows on EVERY start, suppressed only by the explicit
-    // rules-optout checkbox — existing players see the overlay again until they tick
-    // it (intended: the behavior changed, not a bug). Idempotent: removing a missing
-    // key is a no-op, so no version gating is needed for this step.
+    // overlay now auto-shows on EVERY start, suppressed only when the child UNticks the
+    // "show rules at startup" checkbox (T-028) — existing players see the overlay again
+    // until they opt out (intended: the behavior changed, not a bug). Idempotent:
+    // removing a missing key is a no-op, so no version gating is needed for this step.
     localStorage.removeItem(STORE + 'tutorial-seen');
     localStorage.setItem(VERSION_KEY, window.BWQ_VERSION || 'dev');
   } catch (e) { /* storage unavailable */ }
@@ -2176,10 +2178,11 @@ function startHelp() {
 /* ----- rules explainer (T-016, revised T-020, spec/05): the book icon opens an
    illustrated, trilingual how-to-play overlay — picture→word, walking the letters,
    the empty start cell, walls, the star rating. Opens automatically on EVERY app
-   start (after the splash) UNLESS the child ticked the in-overlay "don't show again"
-   checkbox; the tick persists immediately (bunnys-word-quest-rules-optout), and
-   unticking brings the auto-show back. Dismissal itself writes nothing — the T-016
-   written-on-dismissal tutorial-seen gate is retired by migrateLocalStorage().
+   start (after the splash) UNLESS the child UNticks the in-overlay "show rules at
+   startup" checkbox (T-028; ticked by default); the choice persists immediately
+   (bunnys-word-quest-rules-optout — ticked ⇔ key absent), and re-ticking brings the
+   auto-show back. Dismissal itself writes nothing — the T-016 written-on-dismissal
+   tutorial-seen gate is retired by migrateLocalStorage().
    Reference-only: it changes no game state. ----- */
 const RULES_OPTOUT_KEY = STORE + 'rules-optout';
 
@@ -2241,10 +2244,11 @@ function renderRules() {
   stars.className = 'rules-stars';
   stars.textContent = '⭐⭐⭐';
   ruleRow(list, [stars], t('ui.ruleStars'));
-  // T-020 opt-out row: label per locale, tick mirrors the persisted state so a
-  // re-opened overlay shows the truth (and unticking there re-enables auto-show).
-  $('[data-rules-optout-label]').textContent = t('ui.rulesOptOut');
-  $('[data-rules-optout]').checked = rulesOptedOut();
+  // T-028 show-at-startup row: label per locale, tick mirrors the persisted state.
+  // The checkbox is the POSITIVE framing ("show rules at startup", ticked by default),
+  // so it reads as the inverse of the kept opt-out key — ticked ⇔ NOT opted out.
+  $('[data-rules-atstart-label]').textContent = t('ui.rulesAtStart');
+  $('[data-rules-atstart]').checked = !rulesOptedOut();
   $('[data-rules-close]').textContent = t('ui.play');
 }
 
@@ -2547,10 +2551,11 @@ function bindInput() {
   // T-024 first-encounter tutorial: the only action is "got it" -> close (reference-only,
   // the board underneath is untouched). The element is absent under the fake-dom harness.
   { const ok = $('[data-tutorial-ok]'); if (ok) ok.addEventListener('click', closeTutorial); }
-  // T-020: the opt-out tick persists the moment it changes (no save-on-dismiss seam —
-  // a crash or reload right after ticking still honours the child's choice).
-  const optOutBox = $('[data-rules-optout]');
-  optOutBox.addEventListener('change', () => setRulesOptOut(optOutBox.checked));
+  // T-020/T-028: the choice persists the moment it changes (no save-on-dismiss seam —
+  // a crash or reload right after toggling still honours the child's choice). The
+  // checkbox is "show at startup", so ticked means NOT opted out (inverse of the key).
+  const atStartBox = $('[data-rules-atstart]');
+  atStartBox.addEventListener('change', () => setRulesOptOut(!atStartBox.checked));
   $('[data-hub-back]').addEventListener('click', () => {
     if (game.hubView === 'main') closeHub(); else hubView('main');
   });
@@ -2719,7 +2724,7 @@ function showSplash() {
     bindInput();
     // T-020: the rules explainer opens over the fresh level on EVERY start (under the
     // splash, which sits at z-60 — so the visible order is splash → rules → game) unless
-    // the child ticked "don't show again" inside the overlay. Opened BEFORE the level
+    // the child UNticked "show rules at startup" inside the overlay (T-028). Opened BEFORE the level
     // present so the T-024 first-encounter tutorial defers under it (no modal stacking on
     // a cold boot); the board still renders behind both.
     if (!rulesOptedOut()) openRules();

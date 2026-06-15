@@ -167,14 +167,14 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   quiz.appendChild(el('button', { 'data-quiz-back': '' }));
   quiz.appendChild(el('button', { 'data-quiz-next': '' })).hidden = true;
   // Rules explainer (T-016, opt-out T-020): title + row list built by renderRules +
-  // the "don't show again" checkbox + close button.
+  // the "show rules at startup" checkbox + close button.
   const rules = root.appendChild(el('div', { 'data-rules-overlay': '' }));
   rules.hidden = true;
   rules.appendChild(el('h2', { 'data-rules-title': '' }));
   rules.appendChild(el('div', { 'data-rules-list': '' }));
-  const optOut = rules.appendChild(el('input', { 'data-rules-optout': '' }));
-  optOut.checked = false;
-  rules.appendChild(el('span', { 'data-rules-optout-label': '' }));
+  const atStart = rules.appendChild(el('input', { 'data-rules-atstart': '' }));
+  atStart.checked = false;
+  rules.appendChild(el('span', { 'data-rules-atstart-label': '' }));
   rules.appendChild(el('button', { 'data-rules-close': '' }));
   // T-024: recurring level-start intro banner + the one-time first-encounter tutorial
   // card. Suppressed by default (window.BWQ_SKIP_INTRO below) so existing flow tests
