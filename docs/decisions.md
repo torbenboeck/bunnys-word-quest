@@ -4,6 +4,30 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-031** **Visual review rejected 2 of 57 regenerated sprites; the loop committed the 55 good
+  ones.** The Codex art track regenerated the 80 original-catalog sprites to fix artifact-laden
+  art; 55 came back clean (reviewed by eye — the carve-out gate `validate-assets` cannot catch
+  wrong-subject/baked-photo failures), but `bread.png` regenerated as a dark Taj-Mahal photo and
+  `mango.png` as a dark revolution painting (both the "Common failures" mode in
+  `art/GENERATE-WITH-CODEX.md`). Chosen: `git checkout HEAD --` reverts those two to their committed
+  correct-subject sprites (artifact-laden but recognisable) and backlog them for re-generation;
+  commit the 55 good ones (validate green, 0 failures). *Rejected:* (a) commit all 57 — ships two
+  wrong-subject images a child can't read against the word; (b) hold the whole batch until bread+
+  mango are re-done — forfeits 55 genuine improvements (incl. a bright `hat.png` that fixes T-018
+  at the source) on two stragglers. *Reverse:* re-run the Codex track for bread/mango, review, commit.
+- **T-031** **The T-018 dark-sprite WARN test now owns a synthetic fixture (was pinned to
+  `hat.png`).** `tests/png-lib.test.mjs` asserted `hat.png` (~53/255) triggers `validate-assets`'
+  dark-sprite WARNING; the regenerated bright `hat.png` removed the only dark shipped sprite, so the
+  test went red. The test comment pre-sanctioned dropping the assertion, but instead the integration
+  test now synthesises a 64×64 opaque dark-grey sprite under a throwaway `--catalog` and asserts the
+  warn-not-fail contract end-to-end — strictly stronger than the drop (real WARN exercised, no
+  dependence on which shipped sprite is dark). Not a test weakening: the metric stays unit-tested and
+  the contract is now verified against a controlled input. *Reverse:* delete the synthetic block and
+  re-pin to any committed dark sprite. Reviewed PASS (commit d9af91e).
+- **T-031** **Continuous-deploy cut DEFERRED (same standing call as T-023..T-030).** 55 sprites
+  landed but the 100 new-concept sprites are still pending (validate: 200 pending warnings) and the
+  art track is writing live (corn/doll/kiwi/pear/soup deposited mid-iteration). `deploy/latest` stays
+  v0.4.0 until the art set settles and the pending flags clear, per the backlog deferral rationale.
 - **T-030 [PROVISIONAL] [REVISIT]** **`validate-assets.mjs` `"pending": true` generalised from
   3D to 2D concept sprites — a missing pending sprite WARNs (default) / FAILs (`--strict`).** The
   task wires 100 new concepts into the catalog ahead of their Codex-generated art, but spec/02

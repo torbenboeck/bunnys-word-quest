@@ -13,16 +13,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 > **Round 3 — human play-test findings (2026-06-12, verification row 13).** Row 13 stays ⏸ until
 > these land and the human re-tests. See the revised `spec/05-modes-and-ui.md` sections.
 
-- [ ] T-031 **Art (re)generation via the Codex track — NOT loop-generated, NO API key.** Codex
-      generates each sprite itself (native image generation, like ChatGPT) and saves
-      `art/concepts/<id>.png`, matching the bunny mascot (`assets/bunny-style-ref.png`) — full
-      procedure in `art/GENERATE-WITH-CODEX.md`. Subjects come from `art/assets.json` (80) and
-      `art/new-concepts-100.manifest.json` (100). This fixes the artifact-laden sprites
-      (black-filled interiors, baked text, remnants, weird shadows). `scripts/gen-image.mjs` is an
-      alternate API route (unused here); `art/CONCEPT-IMAGE-PROMPT.md` is a hand fallback. **The
-      loop does not generate art** — but it does keep `validate-assets.mjs` green AND **commit the
-      art** once it lands (art-only, explicit paths, validate-gated — see T-033 / CLAUDE.md "art
-      auto-commit").
 - [ ] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
       if the working tree has **only** art changes (paths under `art/concepts/`, `art/assets.json`,
       `assets/` — nothing else), run `node scripts/trim-sprites.mjs` then
@@ -37,6 +27,31 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Done
 
+- [x] T-031 **Art (re)generation via the Codex track — NOT loop-generated, NO API key.** Codex
+      generates each sprite, saved to `art/concepts/<id>.png`; the loop does not generate art but
+      keeps `validate-assets.mjs` green and commits the art once it lands (art-only, validate-gated).
+      *(Done — loop-side deliverable for the batch that landed this iteration: the Codex track had
+      regenerated the 80 original-catalog sprites (fixing artifact-laden art). Ran
+      `scripts/trim-sprites.mjs` (16 cropped, rest already in-band) then `validate-assets.mjs`
+      (360 entries, **0 failures**, 200 pending warnings). **Visual review (human+Claude — the
+      carve-out gate can't catch wrong-subject/baked-photo art) of all regenerated sprites:**
+      55 clean and child-readable (incl. a now-bright `hat.png` that resolves T-018 at the source,
+      and 5 concurrent mid-iteration deposits corn/doll/kiwi/pear/soup), **2 rejected** — `bread.png`
+      regenerated as a dark Taj-Mahal photo and `mango.png` as a dark revolution painting; both
+      `git checkout HEAD --` reverted to their committed correct-subject sprites and **backlogged**
+      for re-generation (docs/backlog.md T-031). Committed the 55 good sprites art-only, explicit
+      paths (commit 5592340, `chore(art): commit Codex-generated sprites`). The bright `hat.png`
+      legitimately removed the only dark shipped sprite, turning the T-018 warn-not-fail test
+      (`tests/png-lib.test.mjs`, pinned to `hat.png`) red; reconciled by giving that integration
+      test its **own synthetic dark fixture** (art-independent, strictly stronger than the
+      author-sanctioned drop) — adversarial review PASS cycle 1 (commit d9af91e), one nit folded
+      (.gitignore `.tmp-*/`). 285/285 unit + validate green. The 100 new-concept sprites remain
+      pending on the ongoing Codex track (200 validate warnings) — handled by the standing T-033
+      routine; `assets/bunny-style-ref.png` left untracked for T-033 (assets/ carve-out path).
+      Continuous-deploy DEFERRED (same standing call as T-023..T-030 — art set not yet settled,
+      pending flags uncleared; deploy/latest stays v0.4.0). [PROVISIONAL] entries in
+      docs/decisions.md. Unrelated working-tree changes (CLAUDE.md art-rule, art-track
+      scripts/docs) belong to T-033 and were left untouched.)*
 - [x] T-030 **Catalog expansion: +100 concepts (80 → 180).** The 100 new concepts are already
       authored and machine-verified (single-token da/en/de, tier-by-length, no ß, no id/word
       collisions) — see `docs/new-words-100.md`. **Integrate them:** merge

@@ -58,3 +58,12 @@ markup — are never deferred here; they are fixed or escalated.)
   freshness fix with full test coverage, no runtime regression to the playable game. Suggested
   fix: fold T-025 into the same post-art-settle deploy as T-024 (the next cut bundles T-024 +
   T-025 + the stabilized art; patch the version note accordingly).
+- **T-031** · Re-generate `bread.png` and `mango.png` via the Codex art track. Both regenerated
+  into wrong-subject, dark, noisy images (bread → a Taj-Mahal photo; mango → a dark revolution
+  painting) — the "Common failures" mode `validate-assets` can't detect but visual review caught.
+  The loop reverted both to their committed correct-subject (but artifact-laden) sprites and
+  committed the other 55 regenerations (commit 5592340). Why deferred: art is a human/Codex track,
+  not loop-generated (CLAUDE.md "art auto-commit"); the game stays playable on the reverted sprites.
+  Suggested fix: re-prompt the Codex track for these two ids per `art/GENERATE-WITH-CODEX.md`
+  (subject + bunny-style match, transparent bg, no baked photo), trim, validate, visual-review, then
+  the T-033 art-only routine commits them.
