@@ -2,10 +2,11 @@
 // the in-level board hint. Two layers:
 //   1. genHelp (engine region): a pure function of (d, nonce, locale) returning the
 //      hangman-round pool (the quizRound shape genQuiz also emits) — words drawn from the
-//      player's current difficulty window (the 5 shortest eligible; NONCE-INDEPENDENT for
-//      now — T-037 makes the WORD vary per press), falling back to a fixed easy set at
-//      d = 1; nonce varies the masks/tiles per press (nonce 0 == the T-016 streams); every
-//      round obeys [DECISION-G]. The UI deals ONE round per press: genHelp(...)[0].
+//      player's current difficulty window (the eligible pool, ordered gentlest-first),
+//      falling back to a fixed easy set at d = 1. T-037: the nonce ROTATES the word
+//      selection (and the masks/tiles) per press, so consecutive presses deal a DIFFERENT
+//      word; nonce 0 starts on the shortest words == the T-016 streams. Every round obeys
+//      [DECISION-G]. The UI deals ONE round per press: genHelp(...)[0].
 //   2. The help-round UI under the fake DOM (T-036): the lightbulb opens ONE hangman round
 //      with an incrementing, persisted nonce (blocked presses never burn one). SOLVING the
 //      round grants the earned in-level hint (game.hintEarned → markers on the board, even
@@ -119,23 +120,40 @@ test('genHelp: 5 well-formed, deterministic hangman rounds across d × locales',
   }
 });
 
-test('genHelp nonce (T-019): fresh masks per press, same words, nonce-0 back-compat', () => {
+test('genHelp nonce (T-037): each press deals a FRESH word; nonce-0 back-compat; bounded by d', () => {
   for (const locale of LOCALES) {
     for (const d of [1, 4, 9, 20]) {
       const n0 = genHelp(d, locale, 0);
-      // omitted nonce === nonce 0 (the T-016 streams — frozen expectations stay valid)
+      // omitted nonce === nonce 0 (the gentlest words first + the T-016 mask streams —
+      // every nonce-0 back-compat pin stays valid)
       assert.deepStrictEqual(genHelp(d, locale), n0, 'omitted nonce defaults to 0');
-      const n1 = genHelp(d, locale, 1);
       // pure per (d, nonce, locale)
-      assert.deepStrictEqual(genHelp(d, locale, 1), n1, 'deterministic for a fixed nonce');
-      // a fresh nonce deals different rounds (deterministic inequality — both sides
-      // are pure, so this can never flake)
-      assert.notDeepStrictEqual(n1, n0, `d=${d} ${locale}: nonce 1 differs from nonce 0`);
-      // ...but the WORD selection is nonce-independent ([DECISION-H] gentleness rule)
-      assert.deepStrictEqual(n1.map(r => r.concept), n0.map(r => r.concept),
-        'the word set/order never varies with the nonce');
-      // every nonce-dealt round still obeys the [DECISION-G] mask scaling
-      for (const round of n1) {
+      assert.deepStrictEqual(genHelp(d, locale, 1), genHelp(d, locale, 1),
+        'deterministic for a fixed nonce');
+      // T-037: consecutive presses deal DIFFERENT words — assert both the full concept-id
+      // SEQUENCE and the dealt word (picks[0], what the UI shows) change. Rotation of a
+      // distinct-element list guarantees this deterministically (it can never flake).
+      for (let n = 0; n < 4; n++) {
+        const seqA = genHelp(d, locale, n).map(r => r.concept);
+        const seqB = genHelp(d, locale, n + 1).map(r => r.concept);
+        assert.notDeepStrictEqual(seqB, seqA,
+          `d=${d} ${locale}: nonce ${n + 1} word sequence differs from nonce ${n}`);
+        assert.notStrictEqual(seqB[0], seqA[0],
+          `d=${d} ${locale}: the dealt word (picks[0]) changes between presses ${n}->${n + 1}`);
+      }
+      // words stay bounded by the level's difficulty window (age-appropriate), and every
+      // nonce-dealt round still obeys the [DECISION-G] mask scaling
+      const params = difficultyParams(d);
+      params.d = d;
+      const eligibleIds = new Set(eligibleConcepts(params, locale).map(c => c.id));
+      for (const round of genHelp(d, locale, 3)) {
+        const concept = CATALOG.find(c => c.id === round.concept);
+        assert.ok(concept.difficulty <= d, 'help word has unlocked at this difficulty');
+        // d=1 draws from the fixed easy set, which may sit outside the d=1 length window
+        if (d !== 1) {
+          assert.ok(eligibleIds.has(round.concept),
+            'help word is drawn from the eligible difficulty window');
+        }
         const letters = [...round.word];
         assert.strictEqual(round.masked.length,
           Math.min(letters.length - 1, 1 + Math.floor((d - 1) / 3)),

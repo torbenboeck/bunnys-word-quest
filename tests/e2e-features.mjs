@@ -252,7 +252,8 @@ const solveQuiz = (p) => p.evaluate(() => {
       shown: !document.querySelector('[data-quiz]').hidden,
       help: q.help,
       title: document.querySelector('[data-quiz-title]').textContent,
-      matches: JSON.stringify(q.data) === JSON.stringify(expect[0])
+      matches: JSON.stringify(q.data) === JSON.stringify(expect[0]),
+      word: q.data.word, concept: q.data.concept // T-037: capture the dealt picture word
     };
   });
   ok(h0.shown && h0.help === true, 'the lightbulb opens ONE help round (the hint gate)');
@@ -278,16 +279,20 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(h1.cells === boardBefore.cells && h1.moves === boardBefore.moves,
     'the level underneath is UNCHANGED (no regeneration, progress kept)');
   ok(h1.reached === reachedBefore, 'help rounds never unlock campaign progress');
-  // T-036/T-025: a SECOND press deals the next nonce (1) — fresh masks/tiles
+  // T-036/T-025: a SECOND press deals the next nonce (1) — fresh round.
+  // T-037: that fresh round must be a DIFFERENT picture word, not just fresh masks.
   await p.click('[data-help]');
   const h2 = await p.evaluate(() => {
     const data = window.BWQ.quiz().data;
     const lang = window.BWQ.lang();
     return {
-      isNonce1: JSON.stringify(data) === JSON.stringify(window.BWQ.genHelp(2, lang, 1)[0])
+      isNonce1: JSON.stringify(data) === JSON.stringify(window.BWQ.genHelp(2, lang, 1)[0]),
+      word: data.word, concept: data.concept
     };
   });
   ok(h2.isNonce1, 'pressing help again advances to the next nonce (1) — a fresh round');
+  ok(h2.concept !== h0.concept,
+    `T-037: the second press shows a DIFFERENT picture word (press1="${h0.word}", press2="${h2.word}")`);
   await p.click('[data-quiz-back]'); // leave the second round
 
   console.log('[5] language switch');

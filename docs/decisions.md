@@ -4,6 +4,21 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-037 (2026-06-17, fresh help words)** [PROVISIONAL] **The nonce ROTATES the gentle word
+  ordering rather than seed-shuffling it.** Spec/05 says each lightbulb press deals a fresh word by
+  having the nonce "shuffle/sample" the eligible pool. Chose a deterministic ROTATION: order the
+  eligible pool gentlest-first (shortest words; the d=1 fixed easy set keeps its order), then take
+  `HELP_ROUNDS` words starting at offset `nonce % poolLen` (wrapping). Picked rotation over a
+  nonce-seeded shuffle because a rotation-by-1 of a distinct-element list is *guaranteed* to differ
+  from its neighbour — so "consecutive presses show a different word" is deterministic and the unit
+  pin can never flake, whereas two independent random shuffles can coincide. Nonce 0 starts at
+  offset 0 = the shortest words, so it reproduces the pre-T-037 word set/order AND the byte-identical
+  T-016 mask streams — every nonce-0 back-compat pin stays valid. The dealt word (the UI shows
+  `picks[0]`) thus cycles shortest->longest through the difficulty window, staying bounded by it.
+  *Supersedes* the earlier "[DECISION-H] word selection is nonce-independent" rule (now retired in
+  spec/05 and the genHelp comment). *Reverse:* swap the rotation for a nonce-seeded `pickDistinct`
+  shuffle of `ordered` if a more scrambled order is ever wanted (drop the guaranteed-differ unit
+  assertion to `notDeepStrictEqual` on the sequence only).
 - **T-033 (2026-06-15, art routine)** **Rejected the Codex `guitar.png` regeneration; reverted to
   the committed sprite.** The standing art-auto-commit routine fired on a single pending art-only
   change (`art/concepts/guitar.png`). `trim-sprites` + `validate-assets` would have passed, but the

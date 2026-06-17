@@ -1463,13 +1463,20 @@ const HELP_FIXED = ['hat', 'bus', 'arm', 'ear', 'car'];
 
 // genHelp(d, locale, nonce) -> HELP_ROUNDS hangman rounds (the quizRound shape), a
 // pure function of (d, nonce, locale) — help still draws no runtime seed inside the
-// engine; the UI supplies the nonce (T-019: an incrementing per-session press counter,
-// so every lightbulb press deals FRESH masks/tiles; nonce 0 reproduces the T-016
-// streams exactly, which is also the omitted-argument default). The WORD selection is
-// deliberately nonce-independent — [DECISION-H]'s gentleness rule stands: the player's
-// CURRENT difficulty window — the HELP_ROUNDS shortest eligible words (ties keep
-// catalog order; sort is stable) — falling back to the fixed easy set at d = 1. The
-// eligible pool always supplies the distractors, even for the fixed set (whose
+// engine; the UI supplies the nonce (an incrementing, persisted per-press counter).
+// T-037: the nonce now drives the WORD selection too, not just the
+// masks/tiles — so consecutive lightbulb presses deal a DIFFERENT picture word, cycling
+// through the player's CURRENT difficulty window rather than one fixed set (this
+// supersedes the earlier "word selection is nonce-independent" rule). Mechanism: order
+// the eligible pool gentlest-first (shortest words; ties keep catalog order — the sort is
+// stable; the fixed easy set keeps its given order at d = 1), then take HELP_ROUNDS words
+// starting at offset (nonce % poolLen), wrapping around. A rotation-by-1 of a
+// distinct-element list is GUARANTEED to differ from its neighbour (the UI shows
+// picks[0]), so freshness is deterministic — never a flaky "maybe it repeats" sample.
+// Nonce 0 starts at offset 0 = the shortest words, reproducing the pre-T-037 word
+// set/order AND (with the unchanged per-round rng) the byte-identical T-016 mask streams,
+// which is also the omitted-argument default — every nonce-0 back-compat pin stays valid.
+// The eligible pool always supplies the distractors, even for the fixed set (whose
 // concepts may sit outside the d=1 length window — quizRound only reads the pool for
 // distractor letters). Campaign/Preset LEVEL generation determinism is untouched.
 function genHelp(d, locale, nonce) {
@@ -1480,11 +1487,16 @@ function genHelp(d, locale, nonce) {
   if (pool.length === 0) {
     throw new Error('genHelp: no catalog words for d=' + d + ' ' + locale);
   }
-  const picks = d === 1
+  const ordered = d === 1
     ? HELP_FIXED.map(id => CATALOG.find(c => c.id === id))
     : pool.slice()
-        .sort((a, b) => [...a.words[locale]].length - [...b.words[locale]].length)
-        .slice(0, HELP_ROUNDS);
+        .sort((a, b) => [...a.words[locale]].length - [...b.words[locale]].length);
+  // Rotate the gentle ordering by the nonce so press N starts on a different word.
+  const start = ordered.length ? n % ordered.length : 0;
+  const picks = [];
+  for (let i = 0; i < HELP_ROUNDS; i++) {
+    picks.push(ordered[(start + i) % ordered.length]);
+  }
   return picks.map((concept, i) => {
     // Math.imul(0, k) === 0, so n = 0 leaves the original T-016 per-round seed intact.
     const rng = mulberry32(
@@ -2320,10 +2332,11 @@ function tapQuizLetter(i, el) {
 // it in-memory and reset to 0 each session, so a child who reopened the game and
 // pressed Help replayed the IDENTICAL nonce-0 series every time — read as "Help still
 // repeats the same 5 rounds". Persisting it means the very first press after any
-// reload continues where the last session left off, so the masks/tap-tiles are always
-// fresh. Fresh/empty storage still starts at 0, so the nonce-0 back-compat (the frozen
-// genHelp streams + the unit/e2e pins) is untouched. Word selection stays
-// nonce-independent ([DECISION-H] gentleness rule) — only masks/tiles vary per press.
+// reload continues where the last session left off, so the dealt word AND its
+// masks/tap-tiles are always fresh. Fresh/empty storage still starts at 0, so the
+// nonce-0 back-compat (the frozen genHelp streams + the unit/e2e pins) is untouched.
+// T-037: the nonce now also rotates the WORD selection, so consecutive presses cycle
+// through different picture words (genHelp does the cycling — see its comment).
 function loadHelpNonce() {
   try {
     const v = parseInt(localStorage.getItem(HELP_NONCE_KEY), 10);
@@ -2347,8 +2360,9 @@ function startHelp() {
   // The guard sits BEFORE the nonce bump, so blocked presses never burn a nonce.
   if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
       !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return;
-  // T-036: ONE round (the press's word from genHelp's set). The persisted nonce still
-  // varies the masking per press; T-037 makes the WORD itself vary per press too.
+  // T-036: ONE round (the press's word from genHelp's set). T-037: the persisted nonce
+  // now varies the WORD itself per press (genHelp rotates the eligible pool), not just
+  // the masking — so consecutive presses on the same level deal different picture words.
   quiz.help = true;
   openQuizRound(genHelp(game.d, LANG, nextHelpNonce())[0], null);
 }
