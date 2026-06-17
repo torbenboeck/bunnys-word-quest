@@ -7,6 +7,14 @@
      from INLINE_DICTS[locale].meta.appName, which also drives the per-locale PWA manifest
      name when the manifest lands (spec/05 Branding). -->
 <title>Bunnys Sprogeventyr</title>
+<meta name="theme-color" content="#0f0f1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/bunny-icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bunnys Sprogeventyr">
 <style>
   /* Presentation layer (T-007, polish pass T-015). Palette + card/button patterns
      ported from Bunny's Math Quest so the sibling look carries over; pixel-art feel
@@ -2892,6 +2900,7 @@ window.BWQ = {
   parFor, starsFor,
   genLevel, solveLevel, hintCells, detSeed, genQuiz, genHelp
 };
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('service-worker.js').catch(function(){})});}
 // @@UI_END@@
 </script>
 </body>

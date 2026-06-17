@@ -769,3 +769,16 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   (`tests/lib/schema-validator.mjs`) rather than an `ajv` devDependency — keeps the
   test suite zero-dep (Node 16 `node --test`), and unknown schema keywords THROW so
   the subset can't be outgrown silently. Negative-mutation tests pin the constraints.
+
+## [PROVISIONAL] 2026-06-17 — PWA (installable) + Bluestar logo shipped (v0.5.0)
+- **Choice:** The deploy runnable set now ALSO includes `manifest.webmanifest` + `service-worker.js`
+  (alongside `index.html` + `art/concepts/` + `assets/`). The app is installable: web app manifest
+  (name/icons/theme), the head meta block, and a registered service worker. The SW is **network-first**
+  (always-fresh online for the frequently-redeployed build) with an offline fallback served from a
+  runtime cache (`bwq-runtime-v1`).
+- **Rationale:** Codex sprite track is complete (180/180), so the PWA + logo feature can land. Network-first
+  keeps the continuously-redeployed online build current while still working offline once cached.
+- **Branding:** light Bluestar logos are committed as assets with **no consumer yet** (dark theme only for now);
+  the manifest `name` uses the da-DK default ("Bunnys Sprogeventyr") to match the `<title>`.
+- **Reverse:** drop the two PWA files from the deploy set, remove the head/meta + SW-registration lines from
+  `src/index.src.html`, and delete `manifest.webmanifest` + `service-worker.js`.
