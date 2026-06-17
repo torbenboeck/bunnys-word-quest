@@ -5,6 +5,24 @@ later without large blast-radius, and not blocking other tasks. Newest first. Ea
 task id · the finding · why it was safe to defer · suggested fix. Review these with the
 human at the end alongside docs/decisions.md.
 
+- **T-034** · Deploy area is inconsistent and unscripted — fold the cleanup into T-034's
+  `deploy.mjs` work. Found while attempting the T-035 continuous-deploy cut (2026-06-17):
+  (a) **both** `deploy/0.5.0/` **and** `deploy/latest/` carry **doubly-nested cruft** —
+  `art/concepts/concepts/*.png` and `assets/assets/*` — *alongside* the correct flat copies
+  (`art/concepts/*.png` ×180, `assets/*.png`). The flat copies resolve the `index.html` refs, so
+  **both directories still render**; the nesting is harmless dead-weight bloat, not a render-breaker
+  (`0.5.0` has the full 180 nested, `latest` a partial 43). (b) `deploy/latest/` additionally
+  carries a stray `bunny-word.zip` with no provenance; (c) there is no deploy script, so a hand
+  `cp -r art …` pulls the whole authoring tree (`art/_incomming/` raw sheets, `*.md`, `*.json`,
+  `style.md`) into the release instead of just `art/concepts/`. Why deferred: both deploy dirs
+  render (the human's `deploy/latest/` play-test target works), and T-034 already owns adding
+  `deploy.mjs` + the one-tree asset-layout fix (`assets/_src/`) + SW-precache shipping — the correct
+  place to define the canonical runnable set once. Suggested fix (in T-034): `deploy.mjs` copies
+  exactly `index.html` + `manifest.webmanifest` + `service-worker.js` + `art/concepts/` +
+  `assets/` (minus `assets/_src/`) + `version.txt`, flat; re-points `deploy/latest/` as a plain
+  copy; and the script (or a one-off) strips the nested cruft from **both** `deploy/0.5.0/` and
+  `deploy/latest/` and removes the stray zip.
+
 (CRITICAL items — correctness, determinism, security, rules fidelity, invalid a11y
 markup — are never deferred here; they are fixed or escalated.)
 

@@ -782,3 +782,32 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   the manifest `name` uses the da-DK default ("Bunnys Sprogeventyr") to match the `<title>`.
 - **Reverse:** drop the two PWA files from the deploy set, remove the head/meta + SW-registration lines from
   `src/index.src.html`, and delete `manifest.webmanifest` + `service-worker.js`.
+
+## [PROVISIONAL][REVISIT] 2026-06-17 — T-035 continuous-deploy deferred to T-034 (deploy tooling)
+- **Context:** T-035 (calm-board hint) landed (commit 4a806e3) and, in the same iteration, the
+  long-standing art deferral condition finally cleared: the Codex new-concept sprites had all
+  landed but were committed raw/untrimmed, so `validate-assets` was RED (18 sub-85% sprites).
+  The art-auto-commit routine fixed it — `trim-sprites.mjs` over the batch (35 sprites normalised
+  to ~92%, idempotent/byte-stable verified), committed art-only (765505a). `validate-assets` is
+  now **360 entries, 0 failures, 0 pending, 3 dark-sprite warn-not-fail advisories**.
+- **Choice:** Per the CLAUDE.md continuous-deploy standing instruction I attempted a v0.6.0 cut,
+  but **deferred it to T-034** instead. The deploy area is currently **unscripted and
+  inconsistent**: there is no `deploy.mjs`; **both** `deploy/0.5.0/` and `deploy/latest/` carry
+  doubly-nested cruft (`art/concepts/concepts/*`, `assets/assets/*`) *alongside* the correct flat
+  copies (`art/concepts/*.png`, `assets/*.png`) — the flat copies resolve the `index.html`
+  references so **both directories still render** (the nesting is harmless dead-weight, not a
+  render-breaker; `latest`'s nested set is a partial 43 sprites, `0.5.0`'s is the full 180), and
+  `latest` additionally carries a stray `bunny-word.zip`; and the runnable set now spans PWA files.
+  A naive `cp -r art` also drags the whole authoring tree (`art/_incomming/` raw sheets, `*.md`,
+  `*.json`) into the release. T-034 is queued specifically to add `deploy.mjs` + the SW precache
+  shipping logic + the one-tree asset-layout fix (`assets/_src/`), which is exactly the tooling a
+  correct cut needs.
+- **Rationale:** Hand-establishing a correct deploy layout now is throwaway work T-034 redoes, and
+  `rm`-based cleanup of a mis-copy is permission-gated. Reverted the 0.6.0 bump + rebuild back to
+  the committed v0.5.0 state; no half-built artifact left behind. `deploy/latest/` (what the human
+  play-tests) renders correctly (its flat copies resolve), so play-testing of T-035 is **still
+  possible by rebuilding `index.html`** — only the versioned `deploy/<version>/` cut is deferred.
+- **Reverse:** once T-034 lands `deploy.mjs` + the asset-layout fix, cut the accumulated changes
+  (T-035 + any since) as the next deploy (minor → v0.6.0). Rejected alternative: hand-roll the
+  PWA cut now (premature; would bake an ad-hoc layout T-034 supersedes and risks shipping the
+  authoring tree).

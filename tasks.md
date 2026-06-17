@@ -41,10 +41,19 @@ its start (commit pending art-only changes, validate-gated) even though the queu
       oracle route); new e2e-features [14] proves the same in the built page (d=4 calm at start +
       post-word, d=1/d=3 tutorials still auto-hint). 15/15 unit files (285 subtests) + build
       v0.5.0 + 360-sweep + all 3 e2e suites green; adversarial review PASS cycle 1. Committed code
-      with explicit paths only (index.html src/index.src.html + the two test files). Continuous-
-      deploy DEFERRED — same standing call as T-023..T-033: the Codex art set is not yet settled
-      (validate-assets currently RED with 18 untrimmed-sprite failures + 3 warnings, handled
-      separately by the art routine); deploy/latest stays at the last cut until art clears.)*
+      with explicit paths only (index.html src/index.src.html + the two test files). **Art
+      settled this iteration:** the Codex new-concept sprites had all landed but were committed
+      raw/untrimmed (validate-assets RED, 18 sub-85% sprites); the art-auto-commit routine ran
+      `trim-sprites.mjs` (35 sprites normalised to ~92%, idempotent/byte-stable verified) and
+      committed art-only (765505a) → validate now 360 entries / 0 failures / 0 pending / 3
+      dark-sprite warn-not-fail advisories. **Continuous-deploy DEFERRED to T-034:** the art
+      deferral lifted, but the deploy area is unscripted/inconsistent (no `deploy.mjs`;
+      both `deploy/0.5.0/` and `deploy/latest/` carry nested cruft alongside flat copies; stray
+      `bunny-word.zip`; a naive copy would ship the authoring tree) — T-034 owns `deploy.mjs` + the
+      asset-layout fix, the right place to cut a clean release. Reverted the attempted 0.6.0 bump
+      back to v0.5.0; both deploy dirs still render (the flat copies resolve), so play-testing is
+      unaffected. [PROVISIONAL][REVISIT] in docs/decisions.md; deploy-hygiene item filed under
+      T-034 in docs/backlog.md.)*
 
 - [x] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
       if the working tree has **only** art changes (paths under `art/concepts/`, `art/assets.json`,
