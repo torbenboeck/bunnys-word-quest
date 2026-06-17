@@ -2900,7 +2900,7 @@ window.BWQ = {
   parFor, starsFor,
   genLevel, solveLevel, hintCells, detSeed, genQuiz, genHelp
 };
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('service-worker.js').catch(function(){})});}
+if(typeof navigator!=='undefined'&&'serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('service-worker.js').catch(function(){})});}
 // @@UI_END@@
 </script>
 </body>
