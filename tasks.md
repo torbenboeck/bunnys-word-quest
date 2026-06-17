@@ -10,7 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-037 **Hangman deals FRESH words each press (not the same set).** `genHelp(d, locale, nonce)` must use the nonce to shuffle/sample the eligible pool so consecutive presses yield a DIFFERENT word, bounded by the difficulty window. Supersedes the "word selection stays nonce-independent" rule. **Acceptance (unit + e2e):** unit — for representative d, the concept-id sequences of `genHelp(d,loc,n)` vs `genHelp(d,loc,n+1)` differ; e2e — two consecutive lightbulb presses on the same level show different picture words. One tested change; review per CLAUDE.md.
 - [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md.
 - [ ] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — add a copy as `docs/series-conventions.md`. (1) Make **`main`** the default + production branch and retire the stale `master` (it silently breaks Cloudflare deploys). (2) **One-tree asset layout:** move `art/`'s authoring contents AND the stray **`assets/bunny-style-ref.png`** into **`assets/_src/`**, retire the now-empty `art/`, and make **`deploy.mjs` + the SW precache ship all of `assets/` EXCEPT `assets/_src/`**. (3) `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`; document in `assets/README.md` + CLAUDE.md that `assets/` is ship-only minus `_src/`. One tested PR — build + e2e + dict-sync + validate-assets green, **no broken asset paths**; review per CLAUDE.md.
 
@@ -21,6 +20,35 @@ routine**, not a one-shot: each future iteration still runs the art-auto-commit 
 its start (commit pending art-only changes, validate-gated) even though the queue is empty.
 
 ## Done
+
+- [x] T-037 **Hangman deals FRESH words each press (not the same set).** `genHelp(d, locale,
+      nonce)` uses the nonce to select the WORD, so consecutive lightbulb presses deal a DIFFERENT
+      picture word, bounded by the difficulty window. Supersedes the old "word selection stays
+      nonce-independent" rule. Per revised `spec/05` "Help flow" [DECISION] (2026-06-17).
+      *(Done: `genHelp` now orders the eligible pool gentlest-first — shortest words; the fixed easy
+      set `HELP_FIXED` at d=1 — and ROTATES it by the nonce: press n starts at offset `n % len`,
+      wrapping, taking `HELP_ROUNDS` words. The UI consumes `picks[0]`, and rotation-by-1 of a
+      distinct-element list is GUARANTEED to differ from its neighbour, so freshness is
+      deterministic (never a flaky "maybe it repeats" sample). **Nonce-0 back-compat preserved
+      byte-for-byte:** at `n=0` `start=0` so `picks = ordered[0..4]` = the old shortest-first set,
+      and `Math.imul(0,k)===0` leaves the per-round rng untouched, so the T-016/T-019 mask streams
+      and every nonce-0 unit/e2e pin stay valid; nonce 0 is also the omitted-arg default.
+      Determinism untouched (pure per `(d, nonce, locale)`; no wall-clock/random); Campaign/Preset
+      LEVEL generation unaffected — this is help-quiz selection only. The persisted
+      `bunnys-word-quest-help-nonce` counter (T-025) now also advances the WORD across reloads, not
+      just the masks. Tests: ui-help `genHelp nonce` test rewritten (T-037) — asserts the concept
+      SEQUENCE and `picks[0]` change across nonces 0→4, words stay inside the eligibility/difficulty
+      window, `[DECISION-G]` mask scaling still holds for any nonce; e2e-features [4] asserts the
+      second lightbulb press shows a DIFFERENT concept (picture word). Stale "nonce-independent"
+      comments reconciled across the engine + UI layers. 15/15 unit files + build v0.5.0 + 360-sweep
+      + all 3 e2e suites + validate (360 entries, 0 failures, 3 dark-sprite advisories) green;
+      adversarial review PASS cycle 1 (two strictly-true/unreachable nits, no action). [PROVISIONAL]
+      rotation-vs-shuffle entry in docs/decisions.md (spec says "shuffles/samples"; rotation
+      satisfies the intent with a guaranteed-differ, non-flaky cycle — reversible by swapping the
+      rotation for a per-nonce shuffle). Committed code with explicit paths only (07ed332).
+      **Continuous-deploy DEFERRED to T-034** — same standing call as T-035/T-036: the deploy area
+      is unscripted/inconsistent (no `deploy.mjs`) until T-034 lands the tooling + asset-layout fix;
+      `deploy/latest` still renders for play-testing via a rebuild.)*
 
 - [x] T-036 **Lightbulb is a hangman GATE to the board hint.** Tapping the lightbulb deals ONE
       hangman round; **solving** it highlights the next ~3 genuinely-steppable cells of the current
