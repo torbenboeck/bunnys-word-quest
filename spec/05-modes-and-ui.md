@@ -72,7 +72,8 @@ route* and Bunny follows as far as it's valid.
 `[DECISION]` The top bar uses compact **icon buttons**, not text labels (matching Bunny's Math
 Quest's look):
 - **Menu** — opens the mode hub (home/hamburger icon).
-- **Help** — a **lightbulb** icon ("a bright idea"); launches the hangman help rounds (below).
+- **Help** — a **lightbulb** icon ("a bright idea"); deals one hangman round that **gates** the in-level board hint (below).
+- **Restart** — a circular-arrow ("begin again") icon; restarts the current level (same `d`/seed) from the start cell, without leaving the play screen or changing progress.
 - **Rules** — a book/"?" icon; opens the **rules explainer** overlay.
 - Language stays reachable from the menu (per-locale `nativeName`).
 Every icon has an accessible per-locale label (`aria-label`/`title`) and a large tap target.
@@ -107,28 +108,23 @@ every few Campaign levels (e.g. every 3rd). Letters are entered by **tapping fro
 letter set** (the missing letters plus a few distractors), never from the board. Number of
 masked letters scales with difficulty. Forgiving: wrong taps shake gently, no fail.
 
-## Help flow — a series of hangman rounds
-`[DECISION-H]` **(revised)** The **Help** button (the **lightbulb** icon) launches a short
-**series of hangman picture-quiz rounds** (reusing the Hangman quiz above) — **not** a sequence
-of mini-levels. A handful of rounds (≈5) drawn from the player's current difficulty (fixed easy
-set at `d = 1`); each round shows a picture with masked letters to fill in — a gentle
-practice/learning break. Finishing or closing returns to the interrupted level unchanged and
-never alters campaign progress. *(This supersedes the "guided 5 mini-level walkthrough" built in
-T-010 — see T-016.)*
-`[DECISION]` (revised, T-019 — human play-test call 2026-06-12; persistence added T-025
-2026-06-15) **Every press deals fresh rounds:** `genHelp(d, locale, nonce)` is pure per
-`(d, nonce, locale)`; the UI passes an **incrementing press counter persisted in localStorage**
-(`bunnys-word-quest-help-nonce`) as the nonce, so repeated lightbulb presses on the same level
-vary the masked letters and tap-tile sets — **and so does the first press after a reload** (T-025
-fix: the counter no longer resets to 0 each session, which had made a reopened game replay the
-identical nonce-0 series — read as "Help still repeats the same 5 rounds"). Fresh/empty storage
-still starts at 0, so the nonce-0 streams stay byte-identical. The **word selection stays
-nonce-independent**
-(the gentleness rule above — shortest eligible words, fixed set at `d = 1`); Campaign/Preset
-LEVEL generation determinism is untouched. **Reveal the solution:** when a round is completed,
-the full word gets a brief success beat — every tile lights up as one revealed word and the
-complete word is spelled out next to its picture (`ui.wordIs`, trilingual) — before NEXT
-advances; the same beat plays on the final round before the series closes.
+## Help flow — the lightbulb is a hangman GATE to the board hint
+`[DECISION-H]` **(revised 2026-06-17 — play-test)** The **Help** button (the **lightbulb**) deals
+**one hangman picture-quiz round** (reusing the Hangman quiz above) from the player's current
+difficulty. It is the **gate** to the in-level board hint (next section): **solving the round**
+grants the hint (the next cell(s) light up on the board); **closing without solving** grants
+nothing and returns to the level unchanged. Campaign progress is never altered.
+`[DECISION]` (play-test 2026-06-17 — supersedes the earlier "fixed shortest words; nonce varies
+only the masking" rule, which made every press show the SAME words) **Each press deals a FRESH
+WORD.** `genHelp(d, locale, nonce)` stays pure per `(d, nonce, locale)`, and the UI passes an
+**incrementing press counter persisted in localStorage** (`bunnys-word-quest-help-nonce`) as the
+nonce — but the nonce now **also drives the word selection** (it shuffles/samples the eligible,
+age-appropriate pool), not just the masked letters and tap tiles. So repeated presses on the same
+level cycle through **different words**, not one fixed set. Word difficulty stays bounded by the
+level's difficulty window; Campaign/Preset LEVEL generation determinism is untouched. **Reveal the
+solution:** on completing the round the full word gets a brief success beat (tiles light up, the
+word spelled next to its picture, `ui.wordIs`) before the hint is granted. The hangman quiz also
+remains available **standalone in the hub's Quiz tile** (unchanged).
 
 ## Level-start intro & new-concept tutorials (like the math game)
 `[DECISION]` (play-test 2026-06-12) Mirror the math game's gentle onboarding:
@@ -155,20 +151,19 @@ advances; the same beat plays on the final round before the series closes.
   illustration/animation) — "Swipe Bunny across the letters" — gated by
   `bunnys-word-quest-seen-swipe`, trilingual. Tap still works and is mentioned as the alternative.
 
-## In-level hint (must point at the RIGHT cell)
-`[DECISION]` (play-test 2026-06-12 — current behaviour is BROKEN: the hint does not highlight the
-correct cells to step on) The in-level hint must highlight the **correct next cell(s)** toward a
-valid completion, computed from the **live game state** by the same oracle transition the runtime
-uses (`applyStep`) — not from a precomputed route snapshot, which can stop being adjacent once the
-player completes a word on a different valid walk. (T-023 revised the original "from the oracle's
-`wordPaths`" wording for exactly this reason — see `docs/decisions.md`.) The highlighted cell is
-therefore always genuinely steppable next.
-- **On the first tutorial levels** the hint reveals **only the very first letter cell of the
-  current word** (not the whole route) — a gentle nudge, not the answer.
-- On later levels the hint may reveal more of the path (tunable), but never a cell that isn't a
-  valid next step.
-(NB: this in-level *path hint* is distinct from the lightbulb **Help → hangman rounds**; keep them
-separate.)
+## In-level hint — auto-shown on tutorials, otherwise EARNED via the lightbulb (hangman gate)
+`[DECISION]` (play-test 2026-06-17) **Tutorial levels (the first 3, `d <= 3`): the hint IS
+auto-shown** at word start — a gentle nudge (the next cell(s) of the current word) — because these
+levels teach the mechanic. **Later levels (`d > 3`): the board is calm at start** — no path/marker
+cells are highlighted automatically; the hint is instead **earned** by tapping the lightbulb and
+solving one hangman round (the gate above), which then highlights the next steppable cell(s). This
+supersedes the old always-on auto-cue that lit up the first 1-3 letters at *every* level start.
+- Highlighted cells come from the **live game state** via `applyStep`/`hintCells` — always
+  genuinely steppable next, never a stale precomputed snapshot.
+- Reveal up to the next **~3 cells** of the current word (tunable), cleared the moment the player
+  begins the word; never across the next word boundary, never the whole route.
+- On later levels (`d > 3`), before a hint is earned and at level start, the board shows **zero**
+  `.marker`/hint cells.
 
 ## Level jump via version triple-tap (like the math game)
 `[DECISION]` (play-test 2026-06-12) **Triple-tapping the version label** opens a hidden level-jump

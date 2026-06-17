@@ -10,6 +10,12 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
+- [ ] T-035 **Calm board at start on LATER levels; keep the auto-hint on tutorials.** On later levels (`d > 3`) the board must show NO highlighted path/marker cells at level start or word start (remove the always-on auto-reveal). On the **first 3 tutorial levels (`d <= 3`)** the gentle auto-hint at word start **STAYS** (teaching). Per revised `spec/05` "In-level hint". **Acceptance (e2e):** a `d>3` level shows ZERO `.cell.marker` at level start AND right after a word completes; a `d<=3` tutorial level DOES show hint cell(s) at start. One tested change — build + tests + e2e green; review per CLAUDE.md.
+- [ ] T-036 **Lightbulb is a hangman GATE to the board hint.** Tapping the lightbulb deals ONE hangman round; **solving** it highlights the next ~3 genuinely-steppable cells of the current word (via `hintCells` from live state); **closing without solving** grants no hint. Per revised `spec/05` "Help flow" + "In-level hint". **Acceptance (e2e):** on a `d>3` level, before press no `.marker`; press lightbulb → solve the round → assert `.marker` cells now mark steppable next cells; a press closed without solving leaves the board calm. One tested change; review per CLAUDE.md.
+- [ ] T-037 **Hangman deals FRESH words each press (not the same set).** `genHelp(d, locale, nonce)` must use the nonce to shuffle/sample the eligible pool so consecutive presses yield a DIFFERENT word, bounded by the difficulty window. Supersedes the "word selection stays nonce-independent" rule. **Acceptance (unit + e2e):** unit — for representative d, the concept-id sequences of `genHelp(d,loc,n)` vs `genHelp(d,loc,n+1)` differ; e2e — two consecutive lightbulb presses on the same level show different picture words. One tested change; review per CLAUDE.md.
+- [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md.
+- [ ] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — add a copy as `docs/series-conventions.md`. (1) Make **`main`** the default + production branch and retire the stale `master` (it silently breaks Cloudflare deploys). (2) **One-tree asset layout:** move `art/`'s authoring contents AND the stray **`assets/bunny-style-ref.png`** into **`assets/_src/`**, retire the now-empty `art/`, and make **`deploy.mjs` + the SW precache ship all of `assets/` EXCEPT `assets/_src/`**. (3) `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`; document in `assets/README.md` + CLAUDE.md that `assets/` is ship-only minus `_src/`. One tested PR — build + e2e + dict-sync + validate-assets green, **no broken asset paths**; review per CLAUDE.md.
+
 _Queue drained — every authored task is in `## Done`._ The Round-3 play-test fixes
 (T-019..T-033) have all landed. The one remaining gate is **verification.md row 13**
 (human play-test of look & difficulty) — it never auto-flips. T-033 is a **standing
@@ -696,12 +702,4 @@ its start (commit pending art-only changes, validate-gated) even though the queu
       conditionals, ß excluded per `[DECISION-D]`, 12×12 cap), normative companion
       `spec/oracle/README.md` (cell encoding, route semantics, L1–L8 cross-field
       invariants, `maxMoves` = solver bound per `[DECISION-C]`), one hand-verified
-      example per locale, and `tests/level-schema.test.mjs` + zero-dep subset validator
-      `tests/lib/schema-validator.mjs` — 42 tests incl. negative mutations.)*
-- [x] T-001 Bootstrap the harness: copy `build.mjs`, `scripts/ralph.*`, `.claude/hooks/*`,
-      `scripts/codex-review.sh`, `scripts/gen-image.mjs`, `scripts/validate-assets.mjs`,
-      `package.json` scripts, and `tests/` scaffolding from the template + math game.
-      Confirm `smoke-perms` passes and `npm test` runs (empty-but-green). *(Done: harness
-      was pre-copied by `scripts/bootstrap-harness.ps1`; this task added `.gitignore`, fixed
-      the Windows path-containment bug in `pre_tool_write.sh` (+ UNC/traversal hardening per
-      Codex review), extended `smoke-perms.sh` regressions — all checks green, Codex PASS.)*
+      example per locale, and `tests/l
