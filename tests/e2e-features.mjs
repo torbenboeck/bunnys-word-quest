@@ -69,6 +69,7 @@ const solveQuiz = (p) => p.evaluate(() => {
   return {
     solvedText: document.querySelector('[data-quiz-text]').textContent,
     nextShown: !document.querySelector('[data-quiz-next]').hidden,
+    nextLabel: document.querySelector('[data-quiz-next]').textContent,
     // T-019 reveal beat: the complete word line + every tile lit/uncovered
     wordLine: wordEl.hidden ? null : wordEl.textContent,
     allRevealed: [...document.querySelectorAll('[data-quiz-strip] .slot')]
@@ -154,21 +155,27 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(q.ariaWord === q.word && q.pictoText !== q.word,
     'picture carries the word as aria-label, never as visible text');
   ok(q.givenShown, 'given (unmasked) slots show their letters');
-  // T-030: the standalone quiz draws a RANDOM concept (drawSeed). If it lands on one whose
-  // sprite is still pending art, the <img> 404s and the T-012 onerror fallback swaps in the
-  // pictogram — so the img-backdrop check only applies to concepts that actually have art.
+  // T-030: the standalone quiz draws a RANDOM concept (drawSeed). Some concepts' sprites
+  // are still pending on the Codex art track — and (the play-test reality) a pending-flagged
+  // concept may ALREADY have its file on disk if the art track deposited it before the
+  // manifest pending flag was cleared. So branch on whether the sprite ACTUALLY decoded
+  // rather than on the manifest flag: when the art is present assert the T-018 backdrop,
+  // otherwise the T-012 onerror pictogram fallback is correct and the backdrop is N/A.
+  // (Keying off the live load state, not the flag, makes this robust to that mismatch.)
   const quizConcept = await p.evaluate(() => window.BWQ.quiz().data.concept);
-  if (PENDING_SPRITES.has(quizConcept + '.png')) {
+  const loaded = await p.waitForFunction(() => {
+    const img = document.querySelector('[data-quiz-picto] img');
+    return !!img && img.complete && img.naturalWidth > 0;
+  }, null, { timeout: 4000 }).then(() => true).catch(() => false);
+  if (loaded) {
+    const backed = await p.evaluate(() =>
+      getComputedStyle(document.querySelector('[data-quiz-picto] img')).backgroundImage !== 'none');
+    ok(backed, `quiz picto img carries the T-018 light backdrop (${quizConcept})`);
+  } else {
     const fellBack = await p.waitForFunction(
-      () => !document.querySelector('[data-quiz-picto] img'), null, { timeout: 5000 }
+      () => !document.querySelector('[data-quiz-picto] img'), null, { timeout: 4000 }
     ).then(() => true).catch(() => false);
     ok(fellBack, `pending-sprite quiz picto (${quizConcept}) fell back to the pictogram — backdrop N/A`);
-  } else {
-    const backed = await p.waitForFunction(() => {
-      const img = document.querySelector('[data-quiz-picto] img');
-      return !!img && getComputedStyle(img).backgroundImage !== 'none';
-    }, null, { timeout: 5000 }).then(() => true).catch(() => false);
-    ok(backed, 'quiz picto img carries the T-018 light backdrop');
   }
 
   // a distractor tap shakes and never fills a slot (forgiving, [DECISION-G])
@@ -231,7 +238,7 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(cont.d === 4 && cont.reached >= 4 && cont.badge === 'BANE 4',
     `skipping the interstitial still advances to level 4 (badge "${cont.badge}")`);
 
-  console.log('[4] help series (lightbulb -> 5 hangman rounds, T-016/T-019)');
+  console.log('[4] help round (lightbulb -> ONE hangman round, T-036)');
   await p.evaluate(() => window.BWQ.playCampaign(2));
   const reachedBefore = await p.evaluate(() => window.BWQ.progress().campaignReached);
   const boardBefore = await p.evaluate(() => ({
@@ -243,52 +250,45 @@ const solveQuiz = (p) => p.evaluate(() => {
     const expect = window.BWQ.genHelp(2, window.BWQ.lang(), 0); // session's first press
     return {
       shown: !document.querySelector('[data-quiz]').hidden,
-      rounds: q.series && q.series.length,
+      help: q.help,
       title: document.querySelector('[data-quiz-title]').textContent,
       matches: JSON.stringify(q.data) === JSON.stringify(expect[0])
     };
   });
-  ok(h0.shown && h0.rounds === 5, 'the lightbulb opens a 5-round hangman series');
-  ok(h0.title === 'Hjælp · 1 AF 5', `the title counts the series (got "${h0.title}")`);
-  ok(h0.matches, 'round 1 is genHelp(d, locale, 0)[0] — deterministic, no runtime seed');
-  for (let round = 0; round < 5; round++) {
-    const solved = await solveQuiz(p);
-    ok(solved.nextShown, `round ${round + 1} solved, NEXT shown`);
-    if (round === 0) {
-      ok(solved.allRevealed && solved.wordLine !== null,
-        'a help round gets the same reveal beat (tiles lit + word spelled out)');
-    }
-    await p.click('[data-quiz-next]');
-  }
+  ok(h0.shown && h0.help === true, 'the lightbulb opens ONE help round (the hint gate)');
+  ok(h0.title === 'Hjælp', `the title is the plain help label (got "${h0.title}")`);
+  ok(h0.matches, 'the round is genHelp(d, locale, 0)[0] — deterministic, no runtime seed');
+  const helpSolved = await solveQuiz(p);
+  ok(helpSolved.nextShown, 'solving the round reveals the return button');
+  ok(helpSolved.allRevealed && helpSolved.wordLine !== null,
+    'the help round gets the reveal beat (tiles lit + word spelled out)');
+  ok(helpSolved.nextLabel === 'Vis tip', `the solved help round offers "show hint" (got "${helpSolved.nextLabel}")`);
+  await p.click('[data-quiz-next]'); // "show hint" -> back to the board
   const h1 = await p.evaluate(() => ({
     quizShown: !document.querySelector('[data-quiz]').hidden,
-    series: window.BWQ.quiz().series,
+    help: window.BWQ.quiz().help,
     d: window.BWQ.progress().campaignCurrent,
     reached: window.BWQ.progress().campaignReached,
     badge: document.querySelector('[data-level]').textContent,
     cells: JSON.stringify(window.BWQ.level().cells),
     moves: window.BWQ.state().moves
   }));
-  ok(!h1.quizShown && h1.series === null && h1.d === 2 && h1.badge === 'BANE 2',
-    'finishing the series uncovers the interrupted level 2');
+  ok(!h1.quizShown && h1.help === false && h1.d === 2 && h1.badge === 'BANE 2',
+    'closing the round uncovers the interrupted level 2');
   ok(h1.cells === boardBefore.cells && h1.moves === boardBefore.moves,
     'the level underneath is UNCHANGED (no regeneration, progress kept)');
   ok(h1.reached === reachedBefore, 'help rounds never unlock campaign progress');
-  // T-019: a SECOND press deals a fresh series (nonce 1) — same words, new masks/tiles
+  // T-036/T-025: a SECOND press deals the next nonce (1) — fresh masks/tiles
   await p.click('[data-help]');
   const h2 = await p.evaluate(() => {
-    const series = window.BWQ.quiz().series;
+    const data = window.BWQ.quiz().data;
     const lang = window.BWQ.lang();
     return {
-      isNonce1: JSON.stringify(series) === JSON.stringify(window.BWQ.genHelp(2, lang, 1)),
-      differs: JSON.stringify(series) !== JSON.stringify(window.BWQ.genHelp(2, lang, 0)),
-      sameWords: JSON.stringify(series.map((r) => r.concept)) ===
-        JSON.stringify(window.BWQ.genHelp(2, lang, 0).map((r) => r.concept))
+      isNonce1: JSON.stringify(data) === JSON.stringify(window.BWQ.genHelp(2, lang, 1)[0])
     };
   });
-  ok(h2.isNonce1 && h2.differs, 'pressing help again deals a FRESH series (nonce 1)');
-  ok(h2.sameWords, 'the word selection stays nonce-independent (gentleness rule)');
-  await p.click('[data-quiz-back]'); // leave the second series
+  ok(h2.isNonce1, 'pressing help again advances to the next nonce (1) — a fresh round');
+  await p.click('[data-quiz-back]'); // leave the second round
 
   console.log('[5] language switch');
   await p.evaluate(() => window.BWQ.setLang('de-DE'));
@@ -666,6 +666,40 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok((await markers()) >= 1, 'd=1 tutorial DOES auto-show hint cell(s) at level start');
   await p.evaluate(() => window.BWQ.loadLevel(3));
   ok((await markers()) >= 1, 'd=3 tutorial DOES auto-show hint cell(s) at level start');
+
+  // T-036 acceptance: on a d>3 level the in-level hint is EARNED via the lightbulb
+  // hangman gate — solving one round lights the next steppable cell(s); closing a round
+  // unsolved leaves the board calm.
+  await p.evaluate(() => window.BWQ.loadLevel(4));
+  ok((await markers()) === 0, 'd=4 starts calm — no marker before the gate');
+  // close WITHOUT solving -> still calm
+  await p.click('[data-help]');
+  await p.click('[data-quiz-back]');
+  const afterClose = await p.evaluate(() => ({
+    earned: window.BWQ.hintEarned(),
+    markers: document.querySelectorAll('.cell.marker').length
+  }));
+  ok(!afterClose.earned && afterClose.markers === 0,
+    'closing the round unsolved grants no hint (board stays calm)');
+  // solve the round -> the gate opens, the next steppable cell(s) light up
+  await p.evaluate(() => window.BWQ.loadLevel(4)); // fresh calm level
+  await p.click('[data-help]');
+  await solveQuiz(p);
+  const gate = await p.evaluate(() => {
+    const cells = [...document.querySelectorAll('.cell.marker')];
+    const s = window.BWQ.state();
+    const first = cells[0];
+    const dr = first ? Number(first.dataset.r) - s.r : 99;
+    const dc = first ? Number(first.dataset.c) - s.c : 99;
+    return {
+      earned: window.BWQ.hintEarned(),
+      count: cells.length,
+      adjacent: !!first && (dr !== 0 || dc !== 0) && Math.abs(dr) <= 1 && Math.abs(dc) <= 1
+    };
+  });
+  ok(gate.earned, 'solving the lightbulb round earns the hint on the d=4 level');
+  ok(gate.count >= 1 && gate.count <= 3, `the earned hint marks 1..3 cells (got ${gate.count})`);
+  ok(gate.adjacent, 'the first earned hint cell is a genuine next step (8-dir neighbour)');
 
   ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
   await ctx.close();

@@ -811,3 +811,35 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   (T-035 + any since) as the next deploy (minor → v0.6.0). Rejected alternative: hand-roll the
   PWA cut now (premature; would bake an ad-hoc layout T-034 supersedes and risks shipping the
   authoring tree).
+
+## T-036 — Lightbulb is a hangman GATE to the in-level board hint (2026-06-17)
+- **Context:** spec/05 [DECISION-H] was revised (2026-06-17) so the lightbulb deals **one**
+  hangman round that **gates** the board hint — solving grants the hint, closing unsolved grants
+  nothing. The shipped code still ran the superseded T-016 **5-round practice series**.
+- **[PROVISIONAL] Retired the help SERIES for a single gating round.** `startHelp` now opens ONE
+  round (`genHelp(d, locale, nextHelpNonce())[0]`); the `quiz.series/.si` state was replaced by a
+  `quiz.help` boolean. `genHelp` itself is unchanged (still returns the 5-round pool; the UI uses
+  `[0]` — T-037 will make the WORD vary per press). *Rationale:* the spec explicitly supersedes the
+  series; keeping `genHelp`'s shape avoids churning the frozen engine streams and the nonce
+  back-compat. *Reverse:* restore the series loop in the NEXT handler + `quiz.series`.
+- **[PROVISIONAL] Hint granted on SOLVE, consumed by the next move, reset at level start.**
+  `tapQuizLetter` sets `game.hintEarned` the moment a help round is solved (so markers paint on the
+  board behind the overlay, revealed when it closes); `move()` clears the flag on the next
+  successful step; `presentLevel` resets it. *Rationale:* "solving grants the hint" reads most
+  naturally as immediate; consuming on the first step keeps the calm-board philosophy (one reveal
+  per earn). *Reverse:* grant in `closeQuiz` instead, or keep the flag across the word.
+- **[PROVISIONAL] The earned hint works MID-word, not only at word start.** spec/05 says the gate
+  highlights "the next ~3 genuinely-steppable cells of the current word (via `hintCells` from live
+  state)" — so `setMarker` shows an earned hint regardless of `matched`, overriding the word-start
+  guard that still governs the AUTO (tutorial) hint. *Rationale:* a player pressing help mid-word
+  should not get a silent no-op. *Reverse:* gate the earned branch behind `matched === 0` too.
+- **New string `ui.showHint`** ("Vis tip" / "Show hint" / "Tipp zeigen") labels the solved
+  help round's return button; added across `INLINE_DICTS` ⇄ all three `dict-*.md` (dict-sync).
+- **Incidental (pre-existing flake fix), e2e-features [2]:** the standalone-quiz backdrop check
+  keyed off the manifest `pending` flag, but the Codex art track has deposited several
+  pending-flagged sprites' files (e.g. `rope.png`, `moss.png`) — so a random draw of one made the
+  `<img>` load (no onerror fallback) and the "expected fallback" branch timed out (~1-in-N flake).
+  Re-keyed the branch on the sprite's **actual** load state (`img.naturalWidth > 0`) instead of the
+  flag: present art asserts the T-018 backdrop, absent art asserts the pictogram fallback. Strict
+  improvement, no weakening; verified 6 consecutive green runs. *Reverse:* re-key on the manifest
+  flag once the pending flags are cleared when the art set settles.

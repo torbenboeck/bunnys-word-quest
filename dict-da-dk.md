@@ -44,6 +44,7 @@
 | ui.ruleStars | Jo færre skridt, jo flere stjerner. |
 | ui.rulesAtStart | Vis regler ved opstart |
 | ui.wordIs | Ordet er |
+| ui.showHint | Vis tip |
 | ui.levelIntro | Find ordet på billedet — gå hen på bogstaverne i rækkefølge. |
 | ui.levelIntroTouch | Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk). |
 | ui.tutorialOk | Forstået! |

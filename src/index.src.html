@@ -628,6 +628,7 @@ const INLINE_DICTS = {
       'ui.ruleStars': 'Jo færre skridt, jo flere stjerner.',
       'ui.rulesAtStart': 'Vis regler ved opstart',
       'ui.wordIs': 'Ordet er',
+      'ui.showHint': 'Vis tip',
       'ui.levelIntro': 'Find ordet på billedet — gå hen på bogstaverne i rækkefølge.',
       'ui.levelIntroTouch': 'Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk).',
       'ui.tutorialOk': 'Forstået!',
@@ -660,6 +661,7 @@ const INLINE_DICTS = {
       'ui.ruleStars': 'Fewer steps, more stars.',
       'ui.rulesAtStart': 'Show rules at startup',
       'ui.wordIs': 'The word is',
+      'ui.showHint': 'Show hint',
       'ui.levelIntro': "Find the picture's word — walk Bunny over the letters in order.",
       'ui.levelIntroTouch': "Find the picture's word — swipe Bunny over the letters (or tap).",
       'ui.tutorialOk': 'Got it!',
@@ -692,6 +694,7 @@ const INLINE_DICTS = {
       'ui.ruleStars': 'Weniger Schritte, mehr Sterne.',
       'ui.rulesAtStart': 'Regeln beim Start zeigen',
       'ui.wordIs': 'Das Wort ist',
+      'ui.showHint': 'Tipp zeigen',
       'ui.levelIntro': 'Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben.',
       'ui.levelIntroTouch': 'Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe).',
       'ui.tutorialOk': 'Verstanden!',
@@ -1741,6 +1744,10 @@ const game = {
   hubView: 'main',     // which hub panel is showing: 'main' | 'preset' | 'random'
   facing: 'F',         // sprite pose (T-012): 'L' | 'R' | 'F'(ront) — cosmetic only
   hopping: false,      // sprite mid-hop frame is showing (T-012) — cosmetic only
+  hintEarned: false,   // T-036: the player solved a lightbulb hangman round, so the
+                       // EARNED in-level hint is granted for the current word on a later
+                       // (d > 3) calm level. Reset at level start and consumed by the
+                       // first successful move (tutorials d <= 3 auto-show regardless).
   devJump: false       // T-026: the live level was reached via the hidden dev jump —
                        // an INSPECTION that must never record campaign progress (onWin
                        // is gated on it). The three play* mode loaders clear it; the dev
@@ -1878,21 +1885,40 @@ function renderHud() {
 // completes; the hint there is EARNED via the lightbulb hangman gate (T-036). This
 // supersedes the always-on auto-cue that lit the next 1-3 cells at every level start.
 //
+// T-036 (play-test 2026-06-17): on a later (d > 3) calm level the hint is EARNED — solving
+// one lightbulb hangman round sets game.hintEarned, and setMarker then reveals the next
+// few cells of the current word exactly like a tutorial preview (still from the LIVE state
+// via hintCells, so every marker is a genuine next step). The grant is consumed by the
+// first successful move (move() clears the flag), so it lights at most one word's start.
+//
 // Shown as a gentle word-START cue only (cleared the moment the word is begun), keeping
 // the calm board of the original [DECISION-B] marker:
 //   - First tutorial levels (d <= HINT_TUTORIAL_MAX_D): the gentlest nudge — only the
 //     current word's first letter cell.
-//   - Remaining tutorial level (d == 3): a short preview of the next few cells of the
-//     current word (HINT_REVEAL_LATER), never the whole route and never across a boundary.
+//   - Remaining tutorial level (d == 3) AND earned later-level hints: a short preview of
+//     the next few cells of the current word (HINT_REVEAL_LATER), never the whole route
+//     and never across a word boundary.
 const HINT_AUTO_MAX_D = 3;       // [T-035] only the first 3 tutorial levels auto-show the hint
 const HINT_TUTORIAL_MAX_D = 2;   // within tutorials, the gentlest tier reveals only one cell
-const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells (d == 3)
+const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells (d == 3 / earned)
 function setMarker() {
   for (const row of game.cellEls) for (const el of row) el.classList.remove('marker');
-  // Word-start only: once the bunny has begun the word (matched > 0) the cue clears.
-  if (!game.state || game.state.won || game.state.matched > 0) return;
-  // T-035: later levels (d > 3) — and any mode without a difficulty — stay calm; the hint
-  // there is earned via the lightbulb (T-036), never auto-shown at level/word start.
+  if (!game.state || game.state.won) return;
+  // T-036: an EARNED hint (the lightbulb gate was solved) reveals the next steppable
+  // cell(s) from the LIVE state — including mid-word — and is consumed by the next move
+  // (move() clears the flag), so it lights at most one reveal. It overrides the calm
+  // board on later (d > 3) levels and is honoured on tutorials too (harmless: those
+  // already auto-show).
+  if (game.hintEarned) {
+    for (const cell of hintCells(game.grid, game.state, HINT_REVEAL_LATER)) {
+      game.cellEls[cell.r][cell.c].classList.add('marker');
+    }
+    return;
+  }
+  // The AUTO (teaching) hint is a word-START cue only: once the bunny has begun the word
+  // (matched > 0) it clears, and only the first 3 tutorial levels (d <= HINT_AUTO_MAX_D)
+  // show it at all — later levels stay calm until the hint is earned via the gate (above).
+  if (game.state.matched > 0) return;
   if (game.d == null || game.d > HINT_AUTO_MAX_D) return;
   const maxCells = (game.d <= HINT_TUTORIAL_MAX_D) ? 1 : HINT_REVEAL_LATER;
   for (const cell of hintCells(game.grid, game.state, maxCells)) {
@@ -1942,6 +1968,10 @@ function move(dr, dc) {
   }
   game.history = res.history;
   game.state = res.history[res.history.length - 1];
+  // T-036: a successful move consumes any EARNED later-level hint — the grant lights the
+  // current word's start once, then the board returns to calm (the next word must earn
+  // its own hint via the lightbulb). Tutorials (d <= 3) ignore the flag and auto-show.
+  game.hintEarned = false;
   // Sprite pose only (T-012) — rules came from applyMove above; vertical steps keep
   // the front pose like the math game.
   if (dc !== 0) game.facing = dc < 0 ? 'L' : 'R'; else game.facing = 'F';
@@ -1980,6 +2010,7 @@ function presentLevel(level) {
   game.solved = solveLevel(level);
   game.facing = 'F';
   game.hopping = false;
+  game.hintEarned = false; // T-036: a new level starts calm — the hint must be re-earned
   $('[data-overlay]').hidden = true;
   buildBoard();
   renderHud();
@@ -2152,8 +2183,8 @@ function startLevel(d, seed) {
   game.seed = seed;
   // An explicit level load discards any open quiz (e.g. picking a mode from the hub
   // mid-quiz) — its pending continuation must not fire later against the new level —
-  // and any running help series (same rule, T-016).
-  quiz.data = null; quiz.after = null; quiz.series = null; quiz.si = 0;
+  // and any open help round (same rule, T-016/T-036).
+  quiz.data = null; quiz.after = null; quiz.help = false;
   $('[data-quiz]').hidden = true;
   presentLevel(genLevel(d, seed, LANG));
 }
@@ -2169,8 +2200,9 @@ const quizSeed = (d) => (detSeed(d) ^ QUIZ_SALT) >>> 0;
 
 // quiz.filled[m] mirrors quiz.data.masked[m]; quiz.used[i] mirrors quiz.data.choices[i];
 // quiz.after is the interstitial continuation (null for the standalone quiz);
-// quiz.series/.si carry the T-016 help series (genHelp rounds, null outside help).
-const quiz = { data: null, filled: null, used: null, after: null, series: null, si: 0 };
+// quiz.help marks a lightbulb HELP round (T-036): a single hangman round that GATES the
+// in-level board hint — solving it grants the earned hint, closing unsolved grants nothing.
+const quiz = { data: null, filled: null, used: null, after: null, help: false };
 
 const quizSolved = () => quiz.data !== null && quiz.filled.every(f => f);
 
@@ -2186,28 +2218,28 @@ function openQuizRound(data, after) {
 }
 
 function startQuiz(d, seed, after) {
-  quiz.series = null; quiz.si = 0; // a standalone/interstitial quiz is never a help series
+  quiz.help = false; // a standalone/interstitial quiz never gates the board hint
   openQuizRound(genQuiz(d, seed, LANG), after);
 }
 
 // Closing always succeeds (forgiving — the quiz never blocks): the interstitial's
-// continuation runs whether the child solved or skipped, and closing mid-help-series
-// just uncovers the untouched level ([DECISION-H]: "finishing or closing returns to
-// the interrupted level unchanged").
+// continuation runs whether the child solved or skipped, and closing a help round just
+// uncovers the untouched level ([DECISION-H]: "finishing or closing returns to the
+// interrupted level unchanged"). A help round that was SOLVED has already granted the
+// board hint (game.hintEarned, set in tapQuizLetter); closing UNSOLVED grants nothing —
+// so closing here never needs to touch the hint, only to drop the round state.
 function closeQuiz() {
   $('[data-quiz]').hidden = true;
   const after = quiz.after;
-  quiz.data = null; quiz.after = null; quiz.series = null; quiz.si = 0;
+  quiz.data = null; quiz.after = null; quiz.help = false;
   if (after) after();
 }
 
 function renderQuiz() {
   const letters = [...quiz.data.word];
   const solved = quizSolved();
-  // In the help series the title doubles as the progress counter ("Hjælp · 1 AF 5").
-  $('[data-quiz-title]').textContent = quiz.series
-    ? t('ui.help') + ' · ' + (quiz.si + 1) + ' ' + t('ui.of') + ' ' + quiz.series.length
-    : t('ui.quiz');
+  // A lightbulb help round (T-036) is titled "Hjælp"; a standalone/interstitial quiz "Quiz".
+  $('[data-quiz-title]').textContent = quiz.help ? t('ui.help') : t('ui.quiz');
   renderPicto($('[data-quiz-picto]'), quiz.data.concept, quiz.data.word);
   const strip = $('[data-quiz-strip]');
   strip.textContent = '';
@@ -2245,7 +2277,9 @@ function renderQuiz() {
   $('[data-quiz-text]').textContent = solved ? t('ui.wellDone') : '';
   $('[data-quiz-back]').textContent = t('ui.back');
   const next = $('[data-quiz-next]');
-  next.textContent = t('ui.nextLevel');
+  // T-036: on a solved HELP round the button returns to the board and reveals the earned
+  // hint ("Vis tip"); a standalone/interstitial quiz keeps the "next" wording.
+  next.textContent = quiz.help ? t('ui.showHint') : t('ui.nextLevel');
   next.hidden = !solved;
 }
 
@@ -2265,15 +2299,21 @@ function tapQuizLetter(i, el) {
   }
   quiz.filled[m] = true;
   quiz.used[i] = true;
+  // T-036: solving a lightbulb HELP round is the GATE — grant the earned in-level hint the
+  // moment the round is complete. setMarker paints it on the board underneath (revealed
+  // when the overlay closes); on later (d > 3) calm levels this is the only way a marker
+  // appears, and a round closed UNSOLVED never reaches here, so it grants nothing.
+  if (quiz.help && quizSolved()) { game.hintEarned = true; setMarker(); }
   renderQuiz();
 }
 
-/* ----- help flow (T-016, spec/05 [DECISION-H] revised): the lightbulb launches a
-   short SERIES of hangman rounds (reusing the T-009 quiz overlay) — a gentle
-   practice break, not a walkthrough. The overlay sits ABOVE the board, so the
+/* ----- help flow (T-016, revised T-036, spec/05 [DECISION-H]): the lightbulb deals
+   ONE hangman round (reusing the T-009 quiz overlay) that GATES the in-level board
+   hint — SOLVING it grants the next steppable cell(s) (game.hintEarned → setMarker),
+   CLOSING it unsolved grants nothing. The overlay sits ABOVE the board, so the
    interrupted level is literally untouched: finishing or closing just uncovers it,
    and quiz rounds never call onWin, so campaign progress cannot change. ----- */
-// Help-press counter — every lightbulb press deals a FRESH series (genHelp is pure
+// Help-press counter — every lightbulb press deals a FRESH round (genHelp is pure
 // per (d, nonce, locale); the nonce is the only run-to-run input, and it lives out
 // here so the engine stays deterministic/testable).
 // T-025 (human play-test 2026-06-15): PERSIST the counter across reloads. T-019 kept
@@ -2307,9 +2347,10 @@ function startHelp() {
   // The guard sits BEFORE the nonce bump, so blocked presses never burn a nonce.
   if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
       !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return;
-  quiz.series = genHelp(game.d, LANG, nextHelpNonce());
-  quiz.si = 0;
-  openQuizRound(quiz.series[0], null);
+  // T-036: ONE round (the press's word from genHelp's set). The persisted nonce still
+  // varies the masking per press; T-037 makes the WORD itself vary per press too.
+  quiz.help = true;
+  openQuizRound(genHelp(game.d, LANG, nextHelpNonce())[0], null);
 }
 
 /* ----- rules explainer (T-016, revised T-020, spec/05): the book icon opens an
@@ -2478,9 +2519,9 @@ function devJump(d) {
   game.devJump = true;              // set BEFORE present so this win records nothing
   game.d = d;
   game.seed = detSeed(d);
-  // Mirror startLevel's open-overlay/series teardown, but keep devJump set (startLevel
+  // Mirror startLevel's open-overlay/help teardown, but keep devJump set (startLevel
   // would not clear it either — it is only cleared by a real play* mode entry).
-  quiz.data = null; quiz.after = null; quiz.series = null; quiz.si = 0;
+  quiz.data = null; quiz.after = null; quiz.help = false;
   $('[data-quiz]').hidden = true;
   presentLevel(genLevel(d, game.seed, LANG));
 }
@@ -2710,12 +2751,7 @@ function bindInput() {
   });
   $('[data-quiz-back]').addEventListener('click', closeQuiz);
   $('[data-quiz-next]').addEventListener('click', () => {
-    if (quiz.series) {
-      // help series (T-016): advance; after the last round, uncover the level
-      quiz.si++;
-      if (quiz.si < quiz.series.length) openQuizRound(quiz.series[quiz.si], null);
-      else closeQuiz();
-    }
+    if (quiz.help) closeQuiz();                      // help round (T-036): back to the board, hint already granted
     else if (quiz.after) closeQuiz();               // interstitial: continue the campaign
     else startQuiz(game.d, drawSeed(), null);       // standalone: another quiz
   });
@@ -2902,6 +2938,7 @@ window.BWQ = {
   quiz: () => quiz,
   startHelp,
   helpNonce: () => helpNonce, // T-025: observe the persisted help-press counter
+  hintEarned: () => game.hintEarned, // T-036: observe the earned-hint gate flag
   openRules, closeRules,
   openDevPanel, closeDevPanel, devJump, // T-026 hidden level jump (triple-tap the version tag)
   devJumped: () => game.devJump,        // observe whether the live level is an inspection

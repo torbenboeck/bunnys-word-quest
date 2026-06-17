@@ -44,6 +44,7 @@
 | ui.ruleStars | Fewer steps, more stars. |
 | ui.rulesAtStart | Show rules at startup |
 | ui.wordIs | The word is |
+| ui.showHint | Show hint |
 | ui.levelIntro | Find the picture's word — walk Bunny over the letters in order. |
 | ui.levelIntroTouch | Find the picture's word — swipe Bunny over the letters (or tap). |
 | ui.tutorialOk | Got it! |

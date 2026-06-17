@@ -10,7 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-036 **Lightbulb is a hangman GATE to the board hint.** Tapping the lightbulb deals ONE hangman round; **solving** it highlights the next ~3 genuinely-steppable cells of the current word (via `hintCells` from live state); **closing without solving** grants no hint. Per revised `spec/05` "Help flow" + "In-level hint". **Acceptance (e2e):** on a `d>3` level, before press no `.marker`; press lightbulb → solve the round → assert `.marker` cells now mark steppable next cells; a press closed without solving leaves the board calm. One tested change; review per CLAUDE.md.
 - [ ] T-037 **Hangman deals FRESH words each press (not the same set).** `genHelp(d, locale, nonce)` must use the nonce to shuffle/sample the eligible pool so consecutive presses yield a DIFFERENT word, bounded by the difficulty window. Supersedes the "word selection stays nonce-independent" rule. **Acceptance (unit + e2e):** unit — for representative d, the concept-id sequences of `genHelp(d,loc,n)` vs `genHelp(d,loc,n+1)` differ; e2e — two consecutive lightbulb presses on the same level show different picture words. One tested change; review per CLAUDE.md.
 - [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md.
 - [ ] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — add a copy as `docs/series-conventions.md`. (1) Make **`main`** the default + production branch and retire the stale `master` (it silently breaks Cloudflare deploys). (2) **One-tree asset layout:** move `art/`'s authoring contents AND the stray **`assets/bunny-style-ref.png`** into **`assets/_src/`**, retire the now-empty `art/`, and make **`deploy.mjs` + the SW precache ship all of `assets/` EXCEPT `assets/_src/`**. (3) `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`; document in `assets/README.md` + CLAUDE.md that `assets/` is ship-only minus `_src/`. One tested PR — build + e2e + dict-sync + validate-assets green, **no broken asset paths**; review per CLAUDE.md.
@@ -22,6 +21,41 @@ routine**, not a one-shot: each future iteration still runs the art-auto-commit 
 its start (commit pending art-only changes, validate-gated) even though the queue is empty.
 
 ## Done
+
+- [x] T-036 **Lightbulb is a hangman GATE to the board hint.** Tapping the lightbulb deals ONE
+      hangman round; **solving** it highlights the next ~3 genuinely-steppable cells of the current
+      word (via `hintCells` from live state); **closing without solving** grants no hint. Per
+      revised `spec/05` "Help flow" + "In-level hint".
+      *(Done: the superseded T-016 5-round help SERIES is retired in favour of a single GATING
+      round — `quiz.series/.si` state replaced by a `quiz.help` boolean; `startHelp` now opens ONE
+      round `genHelp(d, locale, nextHelpNonce())[0]` (genHelp engine unchanged — still the 5-round
+      pool; the UI uses `[0]`, and T-037 will make the WORD vary per press). New `game.hintEarned`
+      gate flag: `tapQuizLetter` sets it the moment a help round is SOLVED (markers paint on the
+      board behind the overlay via `setMarker`, revealed when it closes); a round closed UNSOLVED
+      never reaches that path so it grants nothing; `move()` consumes the flag on the next
+      successful step (calm board returns) and `presentLevel`/`startLevel`/`devJump`/`closeQuiz`
+      reset it. `setMarker` now shows an EARNED hint from the LIVE state regardless of `matched`
+      (so a MID-word press is not a silent no-op — spec "from live state"), overriding the calm
+      board on `d > 3`; the AUTO tutorial hint keeps its word-start-only `matched>0` guard and the
+      `d <= HINT_AUTO_MAX_D` cutoff. New trilingual `ui.showHint` ("Vis tip" / "Show hint" /
+      "Tipp zeigen") labels the solved help round's return button (INLINE_DICTS ⇄ all three
+      dict-*.md, dict-sync). Determinism/engine untouched (genHelp + nonce persistence unchanged).
+      Tests: ui-help rewritten to the single-round gate — solve-grants/close-unsolved-grants-nothing
+      on a calm d=4 board (1..3 adjacent steppable cells), mid-word earning, tutorials ignore the
+      gate, the reveal beat, nonce-advance + reload persistence, all overlay no-op guards,
+      explicit-load discards the round; e2e-features [4] (one round + reveal + "Vis tip" + untouched
+      level + nonce 1) and [14] (d=4 calm→gate: close-unsolved stays calm, solve earns an adjacent
+      hint). Incidental pre-existing-flake fix in e2e-features [2]: the standalone-quiz backdrop
+      check now branches on the sprite's ACTUAL load state (`naturalWidth>0`) rather than the
+      manifest `pending` flag — the Codex art track has deposited several pending-flagged sprites'
+      files (rope/moss), which made the old flag-keyed branch time out ~1-in-N (verified 6
+      consecutive green runs after). 15/15 unit files + build v0.5.0 + 360-sweep + all 3 e2e suites
+      + validate (360 entries, 0 failures, 3 dark-sprite advisories) green; adversarial review PASS
+      (the first review noted the mid-word gap, which this addressed; final review on the committed
+      code PASS, no actionable findings). [PROVISIONAL] entries in docs/decisions.md. Committed code
+      with explicit paths only. **Continuous-deploy DEFERRED to T-034** — same standing call as
+      T-035: the deploy area is unscripted/inconsistent (no `deploy.mjs`) until T-034 lands the
+      tooling + asset-layout fix; `deploy/latest` still renders for play-testing via a rebuild.)*
 
 - [x] T-035 **Calm board at start on LATER levels; keep the auto-hint on tutorials.** On later
       levels (`d > 3`) the board shows NO highlighted path/marker cells at level start or word

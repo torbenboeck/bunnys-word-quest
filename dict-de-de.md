@@ -44,6 +44,7 @@
 | ui.ruleStars | Weniger Schritte, mehr Sterne. |
 | ui.rulesAtStart | Regeln beim Start zeigen |
 | ui.wordIs | Das Wort ist |
+| ui.showHint | Tipp zeigen |
 | ui.levelIntro | Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben. |
 | ui.levelIntroTouch | Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe). |
 | ui.tutorialOk | Verstanden! |

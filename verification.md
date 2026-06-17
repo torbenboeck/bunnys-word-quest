@@ -66,3 +66,17 @@ _(appended by /verify on each run)_
   is the human play-test gate — left ⏸ (no answer this run; never auto-flips). No DONE
   signal written. Play-test `deploy/latest/index.html` (v0.4.0); mark row 13 ✅ and
   re-run /verify to write DONE.
+
+## Run — 2026-06-17 (T-036 landed)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-036 landed — the lightbulb is now a hangman GATE to the in-level board hint
+  (solve → earned hint via `hintCells` from live state, incl. mid-word; close-unsolved →
+  calm board). Build v0.5.0, all 15 unit files green, engine sweep 360/0, all 3 e2e suites
+  0 problems (e2e-features hardened against a pre-existing pending-sprite flake — 6
+  consecutive green), validate-assets 360 entries / 0 failures / 3 dark-sprite advisories.
+  Row 13 stays the human play-test gate (⏸, never auto-flips). No DONE signal written.
+  Continuous-deploy still DEFERRED to T-034 (deploy area unscripted). Tasks remaining:
+  T-037, T-038, T-034.

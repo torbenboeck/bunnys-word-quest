@@ -1,15 +1,17 @@
-// T-016 help flow (spec/05 [DECISION-H] revised), freshness + reveal revised by T-019.
-// Two layers:
-//   1. genHelp (engine region): a pure function of (d, nonce, locale) returning 5
-//      hangman rounds (the quizRound shape genQuiz also emits) — words drawn from the
-//      player's current difficulty window (the 5 shortest eligible; NONCE-INDEPENDENT),
-//      falling back to a fixed easy set at d = 1; nonce varies the masks/tiles per
-//      press (nonce 0 == the T-016 streams); every round obeys [DECISION-G].
-//   2. The help-series UI under the fake DOM: the lightbulb opens the quiz overlay on
-//      round 1 with an incrementing per-session nonce (blocked presses never burn one),
-//      NEXT advances through all 5 rounds, finishing or closing uncovers the
-//      interrupted level UNCHANGED (no regeneration, no progress change), explicit
-//      level loads discard the series, and the open-overlay guard holds.
+// Help flow (spec/05 [DECISION-H], revised by T-036): the lightbulb is a hangman GATE to
+// the in-level board hint. Two layers:
+//   1. genHelp (engine region): a pure function of (d, nonce, locale) returning the
+//      hangman-round pool (the quizRound shape genQuiz also emits) — words drawn from the
+//      player's current difficulty window (the 5 shortest eligible; NONCE-INDEPENDENT for
+//      now — T-037 makes the WORD vary per press), falling back to a fixed easy set at
+//      d = 1; nonce varies the masks/tiles per press (nonce 0 == the T-016 streams); every
+//      round obeys [DECISION-G]. The UI deals ONE round per press: genHelp(...)[0].
+//   2. The help-round UI under the fake DOM (T-036): the lightbulb opens ONE hangman round
+//      with an incrementing, persisted nonce (blocked presses never burn one). SOLVING the
+//      round grants the earned in-level hint (game.hintEarned → markers on the board, even
+//      on a calm d>3 level); CLOSING it unsolved grants nothing. Closing always uncovers
+//      the interrupted level UNCHANGED (no regeneration, no progress change), explicit
+//      level loads discard the round, and the open-overlay guard holds.
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -155,52 +157,133 @@ test('genHelp: the d=1 fixed easy set is short in EVERY locale', () => {
   }
 });
 
-/* ===== help-series UI (fake DOM) ===== */
+/* ===== help-round UI: the lightbulb is a hangman GATE to the board hint (T-036, fake DOM) ===== */
 
-test('lightbulb: a 5-round hangman series over the UNTOUCHED interrupted level', () => {
-  const storage = fakeStorage();
-  const { window, root, helpBtn } = bootPage(script, storage);
+// On-screen signature of the CURRENT freshly-opened help round: which slots are masked
+// (no .given class) + the tap-tile letters in DOM order — exactly what the child sees.
+function roundDomSignature(root) {
+  const slots = root.querySelector('[data-quiz-strip]').querySelectorAll('.slot');
+  const masked = slots.map((s, i) => i).filter(i => !slots[i].classList.contains('given'));
+  const tiles = root.querySelector('[data-quiz-letters]').children.map(b => b.textContent);
+  return masked.join(',') + '|' + tiles.join('');
+}
+
+test('lightbulb: ONE hangman round over the UNTOUCHED interrupted level (T-036)', () => {
+  const { window, root, helpBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   const levelBefore = JSON.stringify(BWQ.level());
-  // walk one step first — the board must keep this progress through the whole series
+  // walk one step first — the board must keep this progress while the round is open
   const route0 = BWQ.solved().route;
   BWQ.move(route0[1].r - route0[0].r, route0[1].c - route0[0].c);
   const movesBefore = BWQ.state().moves;
   helpBtn.fire('click');
-  const expected = BWQ.genHelp(1, 'da-DK', 0); // the session's FIRST press uses nonce 0
   const quizEl = root.querySelector('[data-quiz]');
   assert.strictEqual(quizEl.hidden, false, 'the quiz overlay opens');
-  assert.deepStrictEqual(BWQ.quiz().data, expected[0], 'round 1 is genHelp(d, locale, 0)[0]');
-  assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Hjælp · 1 AF 5',
-    'the title doubles as the series counter');
-  for (let round = 0; round < 5; round++) {
-    assert.deepStrictEqual(BWQ.quiz().data, expected[round], `round ${round + 1} data`);
-    assert.strictEqual(root.querySelector('[data-quiz-title]').textContent,
-      `Hjælp · ${round + 1} AF 5`, `round ${round + 1} counter`);
-    solveQuizRound(root, window);
-    assert.strictEqual(root.querySelector('[data-quiz-next]').hidden, false,
-      'solving a round reveals NEXT');
-    assert.strictEqual(BWQ.progress().campaignReached, 1,
-      'a help round never unlocks campaign levels');
-    root.querySelector('[data-quiz-next]').fire('click');
-  }
-  // after the 5th round the overlay closes and the level underneath was never touched
-  assert.strictEqual(quizEl.hidden, true, 'the series ended');
-  assert.strictEqual(BWQ.quiz().series, null, 'no series state lingers');
+  assert.strictEqual(BWQ.quiz().help, true, 'it is flagged a help round (gates the hint)');
+  // the round is genHelp(d, locale, 0)[0] — the session's first press uses nonce 0
+  assert.deepStrictEqual(BWQ.quiz().data, BWQ.genHelp(1, 'da-DK', 0)[0],
+    'the round is genHelp(d, locale, 0)[0] — deterministic, no runtime seed');
+  // the title is the plain help label, NOT a "1 of 5" series counter any more
+  assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Hjælp',
+    'the help round title is the plain label, not a series counter');
+  // closing returns to the same level with its progress kept (help never reloads it)
+  root.querySelector('[data-quiz-back]').fire('click');
+  assert.strictEqual(quizEl.hidden, true, 'closing the round uncovers the level');
+  assert.strictEqual(BWQ.quiz().data, null, 'no round state lingers');
   assert.strictEqual(JSON.stringify(BWQ.level()), levelBefore, 'the interrupted level is back');
   assert.strictEqual(BWQ.state().moves, movesBefore,
     'the board kept its progress — help never reloads the level');
   assert.strictEqual(root.querySelector('[data-level]').textContent, 'BANE 1',
-    'the level badge never left normal play');
+    'play never left normal play');
 });
 
-test('T-019: each lightbulb press deals a FRESH series; solving shows the reveal beat', () => {
+test('T-036: the lightbulb is a GATE — solving grants the board hint, closing unsolved grants nothing', () => {
+  const { window, root, board, helpBtn } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+  const markers = () => board.querySelectorAll('.marker');
+  const adjacent = (cell, s) => {
+    const dr = Number(cell.dataset.r) - s.r, dc = Number(cell.dataset.c) - s.c;
+    return (dr !== 0 || dc !== 0) && Math.abs(dr) <= 1 && Math.abs(dc) <= 1;
+  };
+
+  // ---- closing WITHOUT solving grants nothing: the calm d>3 board stays calm ----
+  BWQ.loadLevel(4);                                       // a later level (T-035: calm at start)
+  assert.strictEqual(markers().length, 0, 'd=4 starts calm — no markers before the gate');
+  assert.strictEqual(BWQ.hintEarned(), false, 'no hint earned at level start');
+  helpBtn.fire('click');
+  assert.strictEqual(root.querySelector('[data-quiz]').hidden, false, 'the round opens');
+  assert.strictEqual(markers().length, 0, 'opening (unsolved) grants nothing yet');
+  root.querySelector('[data-quiz-back]').fire('click');  // close WITHOUT solving
+  assert.strictEqual(BWQ.hintEarned(), false, 'closing unsolved earns no hint');
+  assert.strictEqual(markers().length, 0, 'the board is still calm after an unsolved round');
+
+  // ---- solving the round GRANTS the next steppable cell(s) ----
+  BWQ.loadLevel(4);                                       // fresh later level — re-calm
+  assert.strictEqual(markers().length, 0, 'calm again on the fresh d=4 level');
+  helpBtn.fire('click');
+  assert.strictEqual(markers().length, 0, 'still calm while the round is unsolved');
+  solveQuizRound(root, window);                          // solve -> the gate opens
+  assert.strictEqual(BWQ.hintEarned(), true, 'solving the round earns the hint');
+  assert.strictEqual(root.querySelector('[data-quiz-next]').textContent, 'Vis tip',
+    'a solved help round offers "show hint" (da-DK ui.showHint)');
+  const mk = markers();
+  assert.ok(mk.length >= 1 && mk.length <= 3, `the hint marks 1..3 cells (got ${mk.length})`);
+  assert.ok(adjacent(mk[0], BWQ.state()),
+    'the first hint cell is a genuine next step (an 8-dir neighbour of the bunny)');
+  // "show hint" returns to the board; the markers stay, the level is untouched
+  root.querySelector('[data-quiz-next]').fire('click');
+  assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'back to the board');
+  assert.strictEqual(BWQ.state().moves, 0, 'the round never touched the level');
+  assert.ok(markers().length >= 1, 'the earned hint is on the board after closing');
+  // following the hint is a LEGAL step (genuinely steppable, as advertised)...
+  const first = markers()[0], s = BWQ.state();
+  BWQ.move(Number(first.dataset.r) - s.r, Number(first.dataset.c) - s.c);
+  assert.ok(BWQ.state().matched > 0 || BWQ.state().wordIndex > 0 || BWQ.state().won,
+    'stepping onto the hint cell advances the word — the marker was steppable');
+  // ...and that move CONSUMES the grant — the calm board returns until it is re-earned
+  assert.strictEqual(BWQ.hintEarned(), false, 'the move consumes the earned hint');
+  assert.strictEqual(markers().length, 0, 'the board is calm again after the step');
+});
+
+test('T-036: an earned hint works MID-word too (from the live state, not only word start)', () => {
+  const { window, root, board, helpBtn } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+  const markers = () => board.querySelectorAll('.marker');
+  BWQ.loadLevel(4); // calm later level
+  // take one real step into the first word (matched > 0) — the auto-hint would have cleared
+  const route = BWQ.solved().route;
+  BWQ.move(route[1].r - route[0].r, route[1].c - route[0].c);
+  assert.ok(BWQ.state().matched > 0, 'the word is begun (mid-word)');
+  assert.strictEqual(markers().length, 0, 'no marker mid-word before the gate (calm)');
+  // now earn a hint mid-word — it must reveal the next steppable cell(s) from HERE
+  helpBtn.fire('click');
+  solveQuizRound(root, window);
+  assert.strictEqual(BWQ.hintEarned(), true, 'the mid-word round earns a hint');
+  const mk = markers();
+  assert.ok(mk.length >= 1, 'the earned hint reveals the next cell(s) even mid-word');
+  const dr = Number(mk[0].dataset.r) - BWQ.state().r, dc = Number(mk[0].dataset.c) - BWQ.state().c;
+  assert.ok((dr !== 0 || dc !== 0) && Math.abs(dr) <= 1 && Math.abs(dc) <= 1,
+    'the mid-word hint cell is a genuine next step from the current position');
+});
+
+test('T-036: tutorials (d<=3) ignore the gate — the hint still auto-shows at word start', () => {
+  const { window, root, board } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+  const markers = () => board.querySelectorAll('.marker').length;
+  // d=1: auto-shown WITHOUT any lightbulb press (teaching levels keep the gentle nudge)
+  BWQ.loadLevel(1);
+  assert.strictEqual(BWQ.hintEarned(), false, 'no gate solved');
+  assert.ok(markers() >= 1, 'd=1 tutorial auto-shows the hint with no gate');
+  // d=3: still auto-previews the upcoming cells
+  BWQ.loadLevel(3);
+  assert.ok(markers() >= 1, 'd=3 tutorial auto-shows the hint with no gate');
+});
+
+test('T-036: solving a help round shows the reveal beat (tiles lit + word spelled out)', () => {
   const { window, root, helpBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
-  // press 1 -> nonce 0
   helpBtn.fire('click');
-  assert.deepStrictEqual(BWQ.quiz().series, BWQ.genHelp(1, 'da-DK', 0), 'press 1 = nonce 0');
-  // the reveal beat: solving uncovers the whole word — every tile lit, word spelled out
+  assert.deepStrictEqual(BWQ.quiz().data, BWQ.genHelp(1, 'da-DK', 0)[0], 'press 1 = nonce 0');
   solveQuizRound(root, window);
   const slots = root.querySelector('[data-quiz-strip]').querySelectorAll('.slot');
   assert.ok(slots.length > 0 && slots.every(s => s.classList.contains('reveal')),
@@ -210,109 +293,52 @@ test('T-019: each lightbulb press deals a FRESH series; solving shows the reveal
   assert.strictEqual(wordLine.hidden, false, 'the word line shows on solve');
   assert.strictEqual(wordLine.textContent, 'Ordet er ' + BWQ.quiz().data.word,
     'the complete word is spelled out (da-DK ui.wordIs)');
-  // the beat resets when the next round opens
-  root.querySelector('[data-quiz-next]').fire('click');
-  assert.strictEqual(root.querySelector('[data-quiz-word]').hidden, true,
-    'the word line hides again for the next round');
-  // bail out, press again -> nonce 1: a genuinely fresh series, same words
-  root.querySelector('[data-quiz-back]').fire('click');
-  helpBtn.fire('click');
-  const second = BWQ.quiz().series;
-  assert.deepStrictEqual(second, BWQ.genHelp(1, 'da-DK', 1), 'press 2 = nonce 1');
-  assert.notDeepStrictEqual(second, BWQ.genHelp(1, 'da-DK', 0),
-    'the second press deals different rounds');
 });
 
-// Capture the on-screen signature of the CURRENT freshly-opened (unsolved) help round:
-// which slots are masked (no .given class) and the tap-tile letters in DOM order — i.e.
-// exactly what the child sees and must fill in.
-function roundDomSignature(root) {
-  const slots = root.querySelector('[data-quiz-strip]').querySelectorAll('.slot');
-  const masked = slots.map((s, i) => i).filter(i => !slots[i].classList.contains('given'));
-  const tiles = root.querySelector('[data-quiz-letters]').children.map(b => b.textContent);
-  return masked.join(',') + '|' + tiles.join('');
-}
-
-// Press the lightbulb and walk the whole series, recording each round's word + on-screen
-// signature (captured before solving), then advancing (the last NEXT closes the series).
-function pressHelpAndCapture(root, window) {
-  root.querySelector('[data-help]').fire('click');
-  const len = window.BWQ.quiz().series.length;
-  const rounds = [];
-  for (let r = 0; r < len; r++) {
-    rounds.push({ word: window.BWQ.quiz().data.word, sig: roundDomSignature(root) });
-    solveQuizRound(root, window);
-    root.querySelector('[data-quiz-next]').fire('click');
-  }
-  return rounds;
-}
-
-test('T-025: consecutive presses on the SAME level deal fresh on-screen masks/tap-tiles', () => {
-  const { window, root } = bootPage(script, fakeStorage());
-  const BWQ = window.BWQ;
-  const before = JSON.stringify(BWQ.level());
-  const first = pressHelpAndCapture(root, window);   // nonce 0
-  assert.strictEqual(BWQ.quiz().series, null, 'the first series closed after its last round');
-  const second = pressHelpAndCapture(root, window);  // nonce 1
-  // the interrupted level is untouched across both presses (help never reloads it)
-  assert.strictEqual(JSON.stringify(BWQ.level()), before, 'the interrupted level is unchanged');
-  // word selection is nonce-independent ([DECISION-H] gentleness) — the SAME pictures...
-  assert.deepStrictEqual(second.map(r => r.word), first.map(r => r.word),
-    'the 5 words/pictures stay the same across presses (gentleness rule)');
-  // ...but the masks + tap-tiles the child actually sees genuinely change — this is the
-  // play-test "Help still repeats the same 5 rounds" fix, asserted from the DOM.
-  assert.notDeepStrictEqual(second.map(r => r.sig), first.map(r => r.sig),
-    'the on-screen masks/tap-tiles change between two consecutive presses');
-});
-
-test('T-025: the help-press counter persists across reloads (no nonce-0 replay)', () => {
+test('T-036/T-025: each press deals the next nonce; the press counter persists across reloads', () => {
   const storage = fakeStorage();
-  // session 1: the first-ever press uses nonce 0 (back-compat) and persists the next count
+  // session 1: two presses on the SAME level — nonce 0 then nonce 1 (back-compat + advance)
   {
-    const { window, root } = bootPage(script, storage);
-    assert.strictEqual(window.BWQ.helpNonce(), 0, 'a cold session starts at nonce 0');
-    root.querySelector('[data-help]').fire('click');
-    assert.deepStrictEqual(window.BWQ.quiz().series, window.BWQ.genHelp(1, 'da-DK', 0),
-      'the first-ever press is nonce 0 — the frozen back-compat stream');
+    const { window, root, helpBtn } = bootPage(script, storage);
+    const BWQ = window.BWQ;
+    BWQ.loadLevel(9); // a deeper word window so the masking genuinely varies per press
+    assert.strictEqual(BWQ.helpNonce(), 0, 'a cold session starts at nonce 0');
+    helpBtn.fire('click');
+    assert.deepStrictEqual(BWQ.quiz().data, BWQ.genHelp(9, 'da-DK', 0)[0], 'press 1 = nonce 0');
+    const sig0 = roundDomSignature(root);
+    root.querySelector('[data-quiz-back]').fire('click');
+    helpBtn.fire('click');
+    assert.deepStrictEqual(BWQ.quiz().data, BWQ.genHelp(9, 'da-DK', 1)[0], 'press 2 = nonce 1');
+    // the on-screen masks/tap-tiles genuinely change between the two presses
+    assert.notStrictEqual(roundDomSignature(root), sig0,
+      'consecutive presses show different masks/tap-tiles (the play-test fix)');
+    root.querySelector('[data-quiz-back]').fire('click');
   }
-  assert.strictEqual(storage.getItem('bunnys-word-quest-help-nonce'), '1',
+  assert.strictEqual(storage.getItem('bunnys-word-quest-help-nonce'), '2',
     'the advanced counter is persisted for the next session');
   // session 2: reboot over the SAME storage — a reopened game must NOT replay nonce 0
   {
-    const { window, root } = bootPage(script, storage);
-    assert.strictEqual(window.BWQ.helpNonce(), 1, 'the reloaded session resumes the counter');
-    root.querySelector('[data-help]').fire('click');
-    assert.deepStrictEqual(window.BWQ.quiz().series, window.BWQ.genHelp(1, 'da-DK', 1),
-      'after reload the first press is nonce 1 — a fresh series');
-    assert.notDeepStrictEqual(window.BWQ.quiz().series, window.BWQ.genHelp(1, 'da-DK', 0),
-      'the reopened game never repeats the identical nonce-0 series');
+    const { window, root, helpBtn } = bootPage(script, storage);
+    const BWQ = window.BWQ;
+    assert.strictEqual(BWQ.helpNonce(), 2, 'the reloaded session resumes the counter');
+    BWQ.loadLevel(9);
+    helpBtn.fire('click');
+    assert.deepStrictEqual(BWQ.quiz().data, BWQ.genHelp(9, 'da-DK', 2)[0],
+      'after reload the first press is nonce 2 — never replays nonce 0');
   }
 });
 
-test('BACK mid-series closes the whole series; the board underneath is untouched', () => {
-  const { window, root, helpBtn } = bootPage(script, fakeStorage());
-  const BWQ = window.BWQ;
-  const levelBefore = JSON.stringify(BWQ.level());
-  helpBtn.fire('click');
-  solveQuizRound(root, window);
-  root.querySelector('[data-quiz-next]').fire('click'); // into round 2
-  root.querySelector('[data-quiz-back]').fire('click'); // bail out
-  assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'overlay closed');
-  assert.strictEqual(BWQ.quiz().series, null, 'series discarded');
-  assert.strictEqual(JSON.stringify(BWQ.level()), levelBefore, 'level untouched');
-  assert.strictEqual(BWQ.state().moves, 0, 'board state untouched');
-});
-
-test('an explicit level load mid-series discards the help flow', () => {
+test('an explicit level load mid-help discards the help round', () => {
   const { window, root, menuBtn, nextBtn, overlay } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   root.querySelector('[data-help]').fire('click');
-  assert.ok(BWQ.quiz().series, 'help series running');
+  assert.ok(BWQ.quiz().help, 'help round running');
   // the child opens the menu and jumps into Preset instead of finishing help
   menuBtn.fire('click');
   root.querySelector('[data-mode-preset]').fire('click');
   root.querySelector('[data-preset-grid]').children[9].fire('click'); // d=10
-  assert.strictEqual(BWQ.quiz().series, null, 'help was discarded by the explicit load');
+  assert.strictEqual(BWQ.quiz().help, false, 'help was discarded by the explicit load');
+  assert.strictEqual(BWQ.quiz().data, null, 'no round state lingers');
   assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'overlay closed');
   assert.strictEqual(BWQ.level().d, 10, 'preset level loaded');
   // NEXT behaves preset-normal afterwards — no help continuation survives
@@ -322,14 +348,14 @@ test('an explicit level load mid-series discards the help flow', () => {
   assert.strictEqual(BWQ.level().d, 11, 'preset NEXT advances normally');
 });
 
-test('a standalone quiz after a discarded series carries no series counter', () => {
+test('a standalone quiz after a closed help round carries no help flag', () => {
   const { window, root, helpBtn, menuBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   helpBtn.fire('click');
-  root.querySelector('[data-quiz-back]').fire('click'); // close the series
+  root.querySelector('[data-quiz-back]').fire('click'); // close the help round
   menuBtn.fire('click');
   withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
-  assert.strictEqual(BWQ.quiz().series, null, 'hub quiz is not a series');
+  assert.strictEqual(BWQ.quiz().help, false, 'a hub quiz is not a help round');
   assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Quiz',
     'standalone quiz shows the plain quiz title');
 });
@@ -341,32 +367,32 @@ test('Help is a no-op while any overlay is open (hub / quiz / win / rules)', () 
   // focus / programmatic activation could — the guard must hold for those too
   menuBtn.fire('click');
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the open hub');
+  assert.strictEqual(BWQ.quiz().data, null, 'no help round behind the open hub');
   assert.strictEqual(root.querySelector('[data-hub]').hidden, false, 'the hub stays open');
   root.querySelector('[data-hub-back]').fire('click');
   // standalone quiz open
   menuBtn.fire('click');
   withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the open quiz');
+  assert.strictEqual(BWQ.quiz().help, false, 'no help round behind the open quiz');
   root.querySelector('[data-quiz-back]').fire('click');
   // rules overlay open
   rulesBtn.fire('click');
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the rules overlay');
+  assert.strictEqual(BWQ.quiz().data, null, 'no help round behind the rules overlay');
   root.querySelector('[data-rules-close]').fire('click');
   // win overlay open
   winLevel(BWQ);
   assert.strictEqual(overlay.hidden, false);
   helpBtn.fire('click');
-  assert.strictEqual(BWQ.quiz().series, null, 'no help series behind the win overlay');
+  assert.strictEqual(BWQ.quiz().data, null, 'no help round behind the win overlay');
   // once everything is closed, Help works again — and since every earlier press was
-  // blocked by the guard, this FIRST real series still uses nonce 0 (T-019: blocked
-  // presses never burn a nonce)
+  // blocked by the guard, this FIRST real round still uses nonce 0 (blocked presses
+  // never burn a nonce)
   root.querySelector('[data-retry]').fire('click');
   helpBtn.fire('click');
-  assert.ok(BWQ.quiz().series, 'Help starts normally once the overlays are closed');
-  assert.deepStrictEqual(BWQ.quiz().series, BWQ.genHelp(1, 'da-DK', 0),
+  assert.ok(BWQ.quiz().help, 'Help starts normally once the overlays are closed');
+  assert.deepStrictEqual(BWQ.quiz().data, BWQ.genHelp(1, 'da-DK', 0)[0],
     'blocked presses never burn a nonce');
 });
 
@@ -376,10 +402,8 @@ test('help from a Random-mode board leaves the SAME drawn level on screen', () =
   withRandom(0.5, () => BWQ.playRandom());
   const drawn = JSON.stringify(BWQ.level());
   root.querySelector('[data-help]').fire('click');
-  for (let round = 0; round < 5; round++) {
-    solveQuizRound(root, window);
-    root.querySelector('[data-quiz-next]').fire('click');
-  }
+  solveQuizRound(root, window);
+  root.querySelector('[data-quiz-next]').fire('click'); // "show hint" -> back to the board
   assert.strictEqual(JSON.stringify(BWQ.level()), drawn, 'the drawn board is still there');
-  assert.strictEqual(BWQ.progress().mode, 'random', 'mode untouched by the help series');
+  assert.strictEqual(BWQ.progress().mode, 'random', 'mode untouched by the help round');
 });
