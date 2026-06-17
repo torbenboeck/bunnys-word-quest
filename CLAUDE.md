@@ -84,7 +84,8 @@ game-agnostic core (build pipeline, dict-sync, movement/grid primitives, sprite 
 solver scaffolding) into a kit both inline at build time. See `spec/06-shared-kit.md`.
 
 ## Non-negotiable invariants (STOP and ASK if blocked)
-- **Local only.** No git remote, no `git push` (hook blocks it). Commit locally; revert to roll back.
+- **Loop commits locally; pushing is HUMAN-ONLY.** The autonomous loop commits locally and **never pushes**. A git remote may exist (GitHub backup + CI), but `git push` is a human action, gated by the `scripts/githooks/pre-push` guard (requires `ALLOW_PUSH=1`; activate with `git config core.hooksPath scripts/githooks`). Commit locally; revert to roll back.
+- **One agent at a time.** Never run the loop and a manual agent session on the repo simultaneously — concurrent writers corrupt each other's commits, deploys, and files.
 - **Stay in the repo.** No out-of-repo writes; no secrets; no pipe-to-shell, sudo, destructive rm/reset.
 - **Never commit red.** Tests + build green AND adversarial-review `VERDICT: PASS` before any
   commit (`bash scripts/codex-review.sh` — Claude Code headless by default; `REVIEW_CMD` overrides).

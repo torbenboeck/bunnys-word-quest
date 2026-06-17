@@ -14,12 +14,9 @@ while true; do
   last=$(awk 'NF{l=$0} END{print l}' verification.md 2>/dev/null)
   echo "Verify: last line = '${last:-?}'  $( [ "$last" = "DONE" ] && echo '  <-- COMPLETE' )"
   echo ""
-  # Only a real `## NEEDS-HUMAN:` entry is an escalation. The file always carries an
-  # explanatory header (which mentions the marker in prose), so test for the heading at
-  # line-start — not merely a non-empty file — to avoid a permanent false alarm.
-  if grep -qE '^## NEEDS-HUMAN' docs/escalations.md 2>/dev/null; then
+  if [ -s docs/escalations.md ]; then
     echo ">>> ESCALATION raised — needs your attention (docs/escalations.md):"
-    awk '/^## NEEDS-HUMAN/{f=1} f' docs/escalations.md | head -n 20 | sed 's/^/    /'
+    tail -n 8 docs/escalations.md | sed 's/^/    /'
     echo ""
   fi
   echo "---- recent commits -------------------------------------------"
