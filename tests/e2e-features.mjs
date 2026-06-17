@@ -635,6 +635,42 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
+/* ---- 14. T-035 in-level hint: later levels (d>3) start calm; tutorials (d<=3) auto-hint ---- */
+{
+  console.log('[14] T-035 calm board on later levels, auto-hint kept on tutorials');
+  const { ctx, p, errs } = await fresh();
+  const markers = () => p.evaluate(() => document.querySelectorAll('.cell.marker').length);
+
+  // A d>3 level: ZERO .cell.marker at level start (the always-on auto-reveal is gone).
+  await p.evaluate(() => window.BWQ.loadLevel(4));
+  ok((await markers()) === 0, 'd=4 level shows ZERO .cell.marker at level start');
+
+  // ... and still ZERO right after a word completes (no auto-hint cues the next word).
+  const after = await p.evaluate(() => {
+    const route = window.BWQ.solved().route;
+    for (let i = 1; i < route.length; i++) {
+      const s = window.BWQ.state();
+      window.BWQ.move(route[i].r - s.r, route[i].c - s.c);
+      if (window.BWQ.state().wordIndex > 0 || window.BWQ.state().won) break;
+    }
+    return {
+      progressed: window.BWQ.state().wordIndex > 0 || window.BWQ.state().won,
+      markers: document.querySelectorAll('.cell.marker').length
+    };
+  });
+  ok(after.progressed, 'completed the first word on the d=4 level');
+  ok(after.markers === 0, 'd=4 board stays calm right after a word completes (no auto-hint)');
+
+  // A d<=3 tutorial level: the gentle auto-hint STILL shows at level start (teaching).
+  await p.evaluate(() => window.BWQ.loadLevel(1));
+  ok((await markers()) >= 1, 'd=1 tutorial DOES auto-show hint cell(s) at level start');
+  await p.evaluate(() => window.BWQ.loadLevel(3));
+  ok((await markers()) >= 1, 'd=3 tutorial DOES auto-show hint cell(s) at level start');
+
+  ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems > 0 ? 1 : 0);

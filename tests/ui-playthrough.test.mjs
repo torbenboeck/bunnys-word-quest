@@ -23,7 +23,7 @@ test('boot: appName drives the title, no boot error, board rendered for d=1', ()
   assert.strictEqual(board.querySelectorAll('.marker').length, 1, 'word 1 start marker pulses ([DECISION-B])');
 });
 
-test('in-level hint (T-023): tutorial shows one adjacent nudge; later levels reveal a short valid path', () => {
+test('in-level hint (T-023/T-035): tutorials (d<=3) auto-nudge; later levels (d>3) stay calm', () => {
   const { window, board } = fresh();
   const BWQ = window.BWQ;
   const markerCells = () => board.querySelectorAll('.marker')
@@ -37,22 +37,30 @@ test('in-level hint (T-023): tutorial shows one adjacent nudge; later levels rev
   assert.strictEqual(mk.length, 1, 'd=1 reveals a single first-letter nudge');
   assert.strictEqual(adj(st, mk[0]), 1, 'the tutorial hint is adjacent to the bunny');
 
-  // Later level d=4: up to 3 upcoming cells; at least one is the adjacent next step, and
-  // stepping onto it is always accepted (the hint can never point at a wrong cell).
-  BWQ.loadLevel(4);
+  // Tutorial level d=3 (still <= HINT_AUTO_MAX_D): the auto-hint STAYS — a short preview of
+  // up to 3 upcoming cells, at least one adjacent to the bunny and a legal next step.
+  BWQ.loadLevel(3);
   st = BWQ.state();
   mk = markerCells();
-  assert.ok(mk.length >= 1 && mk.length <= 3, 'later levels reveal a short path (1..3 cells)');
+  assert.ok(mk.length >= 1 && mk.length <= 3, 'd=3 tutorial still auto-shows a short path (1..3 cells)');
   const first = mk.find(m => adj(st, m) === 1);
-  assert.ok(first, 'a hint cell adjacent to the bunny exists');
+  assert.ok(first, 'a hint cell adjacent to the bunny exists on the d=3 tutorial');
   BWQ.move(first.r - st.r, first.c - st.c);
   assert.strictEqual(BWQ.state().moves, 1, 'stepping onto the adjacent hint cell is accepted');
-  // Word-start cue only: once the word is begun (matched > 0) the hint clears, keeping the
-  // board calm. (If that single step completed a one-letter word, the next word's cue
-  // legitimately appears — guard on matched so the assertion targets the begun-word case.)
-  if (BWQ.state().matched > 0) {
-    assert.strictEqual(markerCells().length, 0, 'the hint clears once the word is begun');
+
+  // Later level d=4 (> HINT_AUTO_MAX_D): the board is CALM. T-035 acceptance — ZERO
+  // .marker cells at level start AND right after a word completes; no auto-reveal.
+  BWQ.loadLevel(4);
+  assert.strictEqual(markerCells().length, 0, 'd=4 shows ZERO auto-hint markers at level start');
+  // Walk the oracle route to the end of the first word, then assert the board stays calm.
+  const route = BWQ.solved().route;
+  for (let i = 1; i < route.length; i++) {
+    const s = BWQ.state();
+    BWQ.move(route[i].r - s.r, route[i].c - s.c);
+    if (BWQ.state().wordIndex > 0 || BWQ.state().won) break; // first word just completed
   }
+  assert.ok(BWQ.state().wordIndex > 0 || BWQ.state().won, 'completed the first word on d=4');
+  assert.strictEqual(markerCells().length, 0, 'd=4 stays calm right after a word completes (no auto-hint)');
 });
 
 test('the oracle route wins through the runtime move() — d=1..3 (agreement, [DECISION-C])', () => {

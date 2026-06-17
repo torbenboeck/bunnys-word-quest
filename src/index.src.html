@@ -1871,19 +1871,30 @@ function renderHud() {
 // from applyStep; the hint can never point at an un-steppable cell). This fixes the
 // play-test bug where the precomputed wordPaths cell stopped being adjacent after the
 // player completed a word on a different valid walk.
+//
+// T-035 (play-test 2026-06-17): the AUTO-shown hint is now TEACHING-ONLY. It appears at
+// word start only on the first 3 tutorial levels (d <= HINT_AUTO_MAX_D). On later levels
+// (d > 3) the board stays CALM — no marker is auto-shown at level start nor after a word
+// completes; the hint there is EARNED via the lightbulb hangman gate (T-036). This
+// supersedes the always-on auto-cue that lit the next 1-3 cells at every level start.
+//
 // Shown as a gentle word-START cue only (cleared the moment the word is begun), keeping
 // the calm board of the original [DECISION-B] marker:
 //   - First tutorial levels (d <= HINT_TUTORIAL_MAX_D): the gentlest nudge — only the
 //     current word's first letter cell.
-//   - Later levels: a short preview of the next few cells of the current word
-//     (HINT_REVEAL_LATER), never the whole route and never across the next word boundary.
-const HINT_TUTORIAL_MAX_D = 2;   // [PROVISIONAL] the first one or two campaign levels
-const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells
+//   - Remaining tutorial level (d == 3): a short preview of the next few cells of the
+//     current word (HINT_REVEAL_LATER), never the whole route and never across a boundary.
+const HINT_AUTO_MAX_D = 3;       // [T-035] only the first 3 tutorial levels auto-show the hint
+const HINT_TUTORIAL_MAX_D = 2;   // within tutorials, the gentlest tier reveals only one cell
+const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells (d == 3)
 function setMarker() {
   for (const row of game.cellEls) for (const el of row) el.classList.remove('marker');
   // Word-start only: once the bunny has begun the word (matched > 0) the cue clears.
   if (!game.state || game.state.won || game.state.matched > 0) return;
-  const maxCells = (game.d != null && game.d <= HINT_TUTORIAL_MAX_D) ? 1 : HINT_REVEAL_LATER;
+  // T-035: later levels (d > 3) — and any mode without a difficulty — stay calm; the hint
+  // there is earned via the lightbulb (T-036), never auto-shown at level/word start.
+  if (game.d == null || game.d > HINT_AUTO_MAX_D) return;
+  const maxCells = (game.d <= HINT_TUTORIAL_MAX_D) ? 1 : HINT_REVEAL_LATER;
   for (const cell of hintCells(game.grid, game.state, maxCells)) {
     game.cellEls[cell.r][cell.c].classList.add('marker');
   }

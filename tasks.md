@@ -10,7 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-035 **Calm board at start on LATER levels; keep the auto-hint on tutorials.** On later levels (`d > 3`) the board must show NO highlighted path/marker cells at level start or word start (remove the always-on auto-reveal). On the **first 3 tutorial levels (`d <= 3`)** the gentle auto-hint at word start **STAYS** (teaching). Per revised `spec/05` "In-level hint". **Acceptance (e2e):** a `d>3` level shows ZERO `.cell.marker` at level start AND right after a word completes; a `d<=3` tutorial level DOES show hint cell(s) at start. One tested change — build + tests + e2e green; review per CLAUDE.md.
 - [ ] T-036 **Lightbulb is a hangman GATE to the board hint.** Tapping the lightbulb deals ONE hangman round; **solving** it highlights the next ~3 genuinely-steppable cells of the current word (via `hintCells` from live state); **closing without solving** grants no hint. Per revised `spec/05` "Help flow" + "In-level hint". **Acceptance (e2e):** on a `d>3` level, before press no `.marker`; press lightbulb → solve the round → assert `.marker` cells now mark steppable next cells; a press closed without solving leaves the board calm. One tested change; review per CLAUDE.md.
 - [ ] T-037 **Hangman deals FRESH words each press (not the same set).** `genHelp(d, locale, nonce)` must use the nonce to shuffle/sample the eligible pool so consecutive presses yield a DIFFERENT word, bounded by the difficulty window. Supersedes the "word selection stays nonce-independent" rule. **Acceptance (unit + e2e):** unit — for representative d, the concept-id sequences of `genHelp(d,loc,n)` vs `genHelp(d,loc,n+1)` differ; e2e — two consecutive lightbulb presses on the same level show different picture words. One tested change; review per CLAUDE.md.
 - [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md.
@@ -23,6 +22,29 @@ routine**, not a one-shot: each future iteration still runs the art-auto-commit 
 its start (commit pending art-only changes, validate-gated) even though the queue is empty.
 
 ## Done
+
+- [x] T-035 **Calm board at start on LATER levels; keep the auto-hint on tutorials.** On later
+      levels (`d > 3`) the board shows NO highlighted path/marker cells at level start or word
+      start (the always-on auto-reveal is removed). The first 3 tutorial levels (`d <= 3`) keep
+      the gentle auto-hint at word start (teaching). Per revised `spec/05` "In-level hint".
+      *(Done: `setMarker()` now early-returns the calm board on `game.d == null || game.d >
+      HINT_AUTO_MAX_D` (=3) — so any later level, and any mode without a difficulty (preset/random
+      with no `d`), shows zero `.marker` cells at level start AND after a word completes; the cue
+      is no longer painted on those levels at all. The first 3 tutorial levels keep the existing
+      tiering: `d <= HINT_TUTORIAL_MAX_D` (=2) reveals a single first-letter nudge, `d == 3`
+      previews up to `HINT_REVEAL_LATER` (=3) upcoming cells of the current word, still cleared
+      the moment the word is begun (`matched > 0`). New single-spot constant `HINT_AUTO_MAX_D`;
+      no engine/determinism change (pure presentation — hint cells still come from the live state
+      via `hintCells`/`applyStep`, oracle/runtime agreement untouched). Tests: ui-playthrough
+      retitled (T-023/T-035) — d=1 single nudge, d=3 tutorial still auto-previews 1..3 adjacent
+      legal cells, d=4 ZERO markers at start AND after the first word completes (walked via the
+      oracle route); new e2e-features [14] proves the same in the built page (d=4 calm at start +
+      post-word, d=1/d=3 tutorials still auto-hint). 15/15 unit files (285 subtests) + build
+      v0.5.0 + 360-sweep + all 3 e2e suites green; adversarial review PASS cycle 1. Committed code
+      with explicit paths only (index.html src/index.src.html + the two test files). Continuous-
+      deploy DEFERRED — same standing call as T-023..T-033: the Codex art set is not yet settled
+      (validate-assets currently RED with 18 untrimmed-sprite failures + 3 warnings, handled
+      separately by the art routine); deploy/latest stays at the last cut until art clears.)*
 
 - [x] T-033 **Loop auto-commits Codex art (standing routine).** At the start of each iteration,
       if the working tree has **only** art changes (paths under `art/concepts/`, `art/assets.json`,
