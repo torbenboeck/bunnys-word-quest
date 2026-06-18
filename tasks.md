@@ -10,7 +10,58 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-_Queue drained — every authored task is in `## Done`._ The Round-3 play-test fixes
+- [ ] T-039 **Per-locale PWA manifest names (spec/05 Branding drift).** The committed
+  `manifest.webmanifest` hardcodes the da-DK store/display name (`name` "Bunnys
+  Sprogeventyr", `short_name` "Sprogeventyr"); en-US/de-DE installs show the wrong app
+  name even though `<title>`/`h1` localise correctly. spec/05 requires
+  `INLINE_DICTS[locale].meta.appName` to drive the per-locale PWA manifest name — the
+  source's own comment at `src/index.src.html:7` already states this; it was never
+  implemented (`localize()` updates the title but not the manifest `<link>`). **Do:**
+  (1) add three `manifest-<locale>.webmanifest` files (da-DK, en-US, de-DE) — byte-identical
+  to today's manifest except `name`/`short_name`; default the link to
+  `<link rel="manifest" data-manifest href="manifest-da-DK.webmanifest">`. (2) In
+  `localize()` swap the href to `manifest-<LANG>.webmanifest`. (3) Ship all three in
+  `scripts/deploy.mjs` (replace the explicit `"manifest.webmanifest"` copy-entry with a
+  `manifest-*.webmanifest` glob) and retire the old generic file. (4) **Enrich each
+  manifest to Bunny-series (math-quest) parity:** add `lang` (= the locale), `"dir":"ltr"`,
+  `"categories":["games","education"]`, `"purpose":"any"` on the two non-maskable icons,
+  and a localised `description` — add `meta.description` to all three dicts (a dict-sync
+  change), or omit `description` for now and log the call in docs/decisions.md. **No SW change** —
+  `service-worker.js` is runtime cache-on-fetch, so each locale manifest is cached when
+  first requested. **Acceptance (unit):** a manifest-sync test asserts, for every locale,
+  the manifest file's `name` === `INLINE_DICTS[locale].meta.appName` (structurally guarded
+  like dict-sync; fails if a locale or file drifts). **Acceptance (e2e):** after switching
+  language, the linked manifest's href ends `manifest-<locale>.webmanifest`. One tested
+  change — build + unit + dict-sync + e2e + validate-assets all green; review per CLAUDE.md.
+  **Decide & log (docs/decisions.md):** `short_name` has no dict field today — either add
+  `meta.shortName` to all three dicts (a dict-sync change) or keep sensible per-locale
+  literals in the manifest files and assert only `name` in the sync test. Implementer's call.
+
+- [ ] T-040 **Cloudflare Pages continuous deployment (Bunny-series parity).** word-quest has
+  full CI (`.github/workflows/ci.yml` verifies on push/PR) but **no CD** — nothing publishes
+  the built site. Mirror math-quest's shape (a committed pre-built static site, auto-deployed
+  by the host's git-integration on push to `main`) but on **Cloudflare Pages** (user's call,
+  2026-06-18). **Do:** (1) add a CF Pages `_headers` file at the **publish-dir root** that
+  sets, like math-quest's `netlify.toml`, `Cache-Control: public, max-age=0, must-revalidate`
+  + correct `Content-Type` for `/index.html` (text/html), `/service-worker.js`
+  (text/javascript) and `/manifest*.webmanifest` (application/manifest+json), so a new
+  deploy's SW/cache version is always revalidated. (2) **Publish a CLEAN dir, NOT the repo
+  root** — unlike math-quest, word-quest carries `src/` (unobfuscated source) and the
+  authoring tree `assets/_src/`; serving root would leak both. Target `deploy/latest/` as the
+  CF Pages output dir, and make `scripts/deploy.mjs` copy `_headers` into `deploy/<version>/`
+  + `deploy/latest/` alongside the rest of the runnable set. (3) document the **one-time human
+  CF setup** in `docs/cloudflare-pages-setup.md`: connect the GitHub repo, production branch =
+  `main`, framework preset = none, build command = none, output directory = `deploy/latest`;
+  HTTPS is automatic (PWA-installable). **Acceptance:** `scripts/deploy.mjs` ships `_headers`;
+  a unit test asserts `_headers` is in the runnable set and declares the three content-type
+  rules; the deploy `_src`-leak assertion stays green; build + unit + e2e + validate-assets
+  green; review per CLAUDE.md. **Recommended follow-up (log to docs/backlog.md, don't
+  block):** add an `e2e-serve.mjs` suite (like math-quest) that boots a static server over
+  `deploy/latest/` and asserts the SW registers and the manifest loads with the right MIME —
+  the real PWA-install smoke test. **Note:** push stays HUMAN-only; CF deploys off the human's
+  push to `main`.
+
+_Two tasks are queued (added post-v0.6.0 — Codex review #3 + CI/CD parity); every other authored task is in `## Done`._ The Round-3 play-test fixes
 (T-019..T-033) and the conventions alignment (T-034) have all landed. The one remaining
 gate is **verification.md row 13** (human play-test of look & difficulty) — it never
 auto-flips. T-033 is a **standing routine**, not a one-shot: each future iteration still
@@ -722,71 +773,4 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
       frozen 7-frame sheet) via the math game's MEASURED per-frame crop table
       (iteration-9 split-in-two lesson), facing/hop/win poses, 128px frame buffer,
       16x16 pixel map retained as no-sprite fallback (fake-dom path). New unit tests:
-      sprite 1:1 file coverage in `npm test`, sprite-img HUD wiring, sticky fallback;
-      new e2e section [1b] proves the real files decode in the built page
-      (naturalWidth > 0, sheet frame buffer live). All suites + build green; review
-      PASS on cycle 1.)*
-- [x] T-011 Mobile pass (responsive board, touch) + Playwright e2e over the built HTML.
-      *(Done: three e2e suites over the built `index.html` via `playwright-core` +
-      `tests/lib/e2e-node.mjs` re-exec shim (unit suite stays Node-16-clean; shim
-      re-execs e2e entrypoints on the newest local Node ≥18 — [PROVISIONAL] in
-      docs/decisions.md): `e2e-play.mjs` (campaign/random/per-locale win playthroughs
-      incl. keyboard diagonals), `e2e-features.mjs` (quiz, help, language switch,
-      reload-resume, corrupt-storage fail-soft), `e2e-mobile.mjs` (two phone viewports,
-      tap-to-move, 44px touch-target chrome, 32px tile floor, pan + auto-follow, no
-      page overflow); plus `engine-playthrough.mjs` oracle-replay sweep (360 levels).
-      Two real responsive bugs the suite caught, fixed: `--cell` moved `:root`→`.board`
-      (per-level `--n` never resolved, tiles frozen at 56px, [DECISION-F] shrink never
-      engaged) and `.board-viewport` max-width now subtracts main's full padding;
-      `.hud-badges` wraps + HUD touch-target floor. Includes the human-directed HARNESS
-      gate switch (review via Claude Code headless, `REVIEW_CMD` override) and the
-      revised spec/01+05 wording that T-013..T-016 reconcile. Review PASS on cycle 1;
-      playwright-browser-prereq note deferred to docs/backlog.md.)*
-- [x] T-010 Help flow: guided sequence of 5 words.
-      *(Done: pure `genHelp(d, locale)` in the engine region — 5 single-word teaching
-      boards (fixed 5×5, no walls/no decoys, oracle-verified), words = the 5 shortest
-      from the level generator's exact `eligibleConcepts` window at the player's d,
-      [DECISION-H] fixed easy set `hat/bus/arm/ear/car` at d=1; deterministic via
-      `detSeed(d)^HELP_SALT^step` — help draws NO runtime seed [PROVISIONAL]. HUD Help
-      button (guarded no-op while hub/quiz/win overlay is open — Codex cycle-1 catch)
-      runs the walkthrough: oracle route highlighted (`.guide` cells), spelling through
-      the normal `move()`/`applyStep`, badges show "Hjælp · ORD i AF 5" (existing dict
-      keys, no new strings), win overlay NEXT advances / RETRY replays the step, wins
-      never unlock campaign progress, finishing restores the interrupted level from its
-      (d, seed), explicit loads discard the walkthrough like the quiz [PROVISIONAL].
-      `startLevel` refactored into `presentLevel` + mode wrapper. New
-      tests/ui-help.test.mjs (7 tests: genHelp purity/gentleness/shortest-window sweep
-      14d×3loc, fixed-set pin, full 5-step walkthrough + guide highlight + no-unlock +
-      return-to-level, retry-same-step, discard-on-explicit-load, overlay no-op guard,
-      random-mode return). Codex PASS on cycle 2.)*
-- [x] T-009 Hangman picture quiz (mask letters of a catalog word, fill in).
-      *(Done: pure `genQuiz(d, seed, locale)` in the engine region — same catalog window
-      as the level generator (`eligibleConcepts` factored out), masked count
-      `min(len-1, 1+floor((d-1)/3))` (≥1 letter always visible), choices = masked-letter
-      multiset + 3 distractors from other eligible words that equal NO needed letter
-      [PROVISIONAL]. Quiz overlay: shared `renderPicto` (picture, never the word),
-      given/masked slot strip, tap-letter tiles; forgiving fill — a tap drops into the
-      first empty masked slot needing it, wrong taps shake, no fail [PROVISIONAL].
-      Both [DECISION-G] placements: standalone hub Quiz tile (live d, fresh `drawSeed()`
-      — still the only Math.random; NEXT chains quizzes, BACK returns to the untouched
-      board) and a campaign interstitial after every 3rd level, deterministic per
-      (d, locale) via `detSeed(d)^QUIZ_SALT`; skipping continues, explicit level loads
-      discard a pending quiz. Keyboard guarded while open. New tests/ui-quiz.test.mjs
-      (6 tests: genQuiz purity/schema sweep 12d×3loc×30seeds, mask scaling, standalone
-      flow, key guard, interstitial determinism+solve+skip, campaign-only cadence,
-      mid-quiz discard); fake-dom grew the quiz markup. Codex PASS on cycle 1.)*
-- [x] T-008 Level picker + the three modes (Campaign / Preset / Random) + persistence
-      (`bunnys-word-quest-progress`, migration chain).
-      *(Done: mode hub behind MENU (spec/05) — Campaign continues at `campaignCurrent`
-      (win unlocks d+1, position remembered, UNBOUNDED d), Preset = free-access 1..36
-      picker grid, Random = min-d stepper + fresh draw with `d = min + (seed % 5)`
-      [PROVISIONAL]; `drawSeed()` is the single sanctioned Math.random (spec/03 —
-      pinned by tests/ui.test.mjs), Campaign/Preset stay pure in (d, locale). Progress
-      persists as the spec/05 `bunnys-word-quest-progress` shape with fail-soft clamped
-      loading; `randomRef` replays the drawn board on reload/retry, NEXT redraws
-      [PROVISIONAL]; `migrateLocalStorage()` ships as the versioned chain hook (empty
-      v1 chain + version stamp). Language menu (da/en/de nativeName buttons) persists
-      `bunnys-word-quest-lang` and regenerates the level per locale; 5 new ui.* keys in
-      all three dicts. fake-dom grew a fakeStorage + hub mirror; new
-      tests/ui-modes.test.mjs (10 tests: persistence shape, unlock/resume, 1..36 grid,
-      random min + replay, lang
+      sprite 1:1 file coverage in `npm te
