@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.6.0 (150.9 kB) — css 13878b, js 127691b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.8.0 (153.0 kB) — css 13878b, js 129673b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
@@ -98,3 +98,26 @@ _(appended by /verify on each run)_
   v0.6.0 via `deploy.mjs` (`deploy/latest/` re-cut clean). Row 13 stays the human play-test
   gate (⏸, never auto-flips) — **no DONE signal written**. Play-test `deploy/latest/index.html`
   (v0.6.0); mark row 13 ✅ and re-run /verify to write DONE.
+
+## Run — 2026-06-18 (T-040 landed, v0.8.0)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-040 landed — Cloudflare Pages continuous deployment. New `_headers` at the repo
+  root (CF Pages syntax; mirrors math-quest's `netlify.toml`): Content-Type + `max-age=0,
+  must-revalidate` for `/index.html` (text/html), `/service-worker.js` (text/javascript) and a
+  wildcard `/manifest-*.webmanifest` (application/manifest+json) covering all three locale
+  manifests. `scripts/deploy.mjs` now ships `_headers` into `deploy/<version>/` + `deploy/latest/`
+  (the clean CF Pages publish dir — `src/` + `assets/_src/` never leak) with a post-copy presence
+  assertion; runnable-set definition exported (`rootRuntimeFiles`/`assetFilter`) and `main()`
+  guarded so the new `tests/deploy.test.mjs` imports it side-effect-free. One-time human CF setup
+  documented in `docs/cloudflare-pages-setup.md`. Gates green: `node --test` 17/17 test files
+  (0 fail), build v0.8.0, validate-assets 360 entries / 0 failures / 3 dark-sprite advisories
+  (0 pending), engine sweep 360/0, all 3 e2e suites 0 problems. Adversarial review PASS (cycle 1,
+  no actionable findings). **Task queue fully drained (T-001..T-040 all Done).** Cut the
+  continuous-deploy release v0.8.0 via `deploy.mjs` (`deploy/latest/` re-cut clean, now carries
+  `_headers`). Row 13 stays the human play-test gate (⏸, never auto-flips) — **no DONE signal
+  written**. Play-test `deploy/latest/index.html` (v0.8.0); mark row 13 ✅ and re-run /verify to
+  write DONE. **Human follow-ups remain:** push `main`, set GitHub default branch + delete
+  `origin/master`, and connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
