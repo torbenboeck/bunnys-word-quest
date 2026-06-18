@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.4.0 (148.7 kB) — css 13878b, js 126385b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.6.0 (150.9 kB) — css 13878b, js 127691b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
@@ -18,9 +18,9 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 | 8 | e2e: play a campaign level to win in the built HTML | `cd tests && node e2e-play.mjs` | ✅ | PLAY PROBLEMS: 0 |
 | 9 | e2e: hangman quiz + help flow work | `cd tests && node e2e-features.mjs` | ✅ | FEATURE PROBLEMS: 0 |
 | 10 | Mobile viewports + touch | `cd tests && node e2e-mobile.mjs` | ✅ | MOBILE PROBLEMS: 0 |
-| 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 172 warnings. |
+| 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 3 warnings. |
 | 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
-| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); 100 new-concept sprites still partly pending |
+| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); all 180 concept sprites present (0 pending, 3 dark advisories) |
 
 Rows 1–12 are objective and the loop drives them green. Row 13 is human-gated (yours/mentor's)
 and never auto-flips to DONE.
@@ -80,3 +80,21 @@ _(appended by /verify on each run)_
   Row 13 stays the human play-test gate (⏸, never auto-flips). No DONE signal written.
   Continuous-deploy still DEFERRED to T-034 (deploy area unscripted). Tasks remaining:
   T-037, T-038, T-034.
+
+## Run — 2026-06-18 (T-034 landed, v0.6.0)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-034 landed — Bunny-series conventions alignment. One-tree asset layout
+  (`art/` retired → runtime sprites at `assets/concepts/`, authoring at `assets/_src/`),
+  new `scripts/deploy.mjs` (ships `assets/` minus `_src/`), local branch `master` → `main`
+  (remote/Cloudflare switch is a documented human follow-up — the loop never pushes).
+  Gates green: `node --test` 15/15 test files (0 fail), build v0.6.0, validate-assets
+  360 entries / 0 failures / 3 dark-sprite advisories (0 pending — all 180 sprites present),
+  engine sweep 360/0, all 3 e2e suites 0 problems (browser loads sprites from the new
+  `assets/concepts/` path with no page errors). Adversarial review PASS (cycle 2).
+  **Task queue fully drained (T-001..T-038 all Done).** Cut the continuous-deploy release
+  v0.6.0 via `deploy.mjs` (`deploy/latest/` re-cut clean). Row 13 stays the human play-test
+  gate (⏸, never auto-flips) — **no DONE signal written**. Play-test `deploy/latest/index.html`
+  (v0.6.0); mark row 13 ✅ and re-run /verify to write DONE.
