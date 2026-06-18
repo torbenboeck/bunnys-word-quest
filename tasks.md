@@ -10,7 +10,7 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md.
+- [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md. **Hint (from a prior collided attempt — two complementary facets of the same e2e-mobile failure once the Retry/Next buttons appear; verify both via e2e):** (a) a small **TAP_SLOP dead-zone** so a stationary tap is not mis-traced backward when the board reflows under a still finger; (b) a **guard against the winning tap's trailing compatibility `click`** so it doesn't land on the now-revealed Retry/Next button and silently restart the level.
 - [ ] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — add a copy as `docs/series-conventions.md`. (1) Make **`main`** the default + production branch and retire the stale `master` (it silently breaks Cloudflare deploys). (2) **One-tree asset layout:** move `art/`'s authoring contents AND the stray **`assets/bunny-style-ref.png`** into **`assets/_src/`**, retire the now-empty `art/`, and make **`deploy.mjs` + the SW precache ship all of `assets/` EXCEPT `assets/_src/`**. (3) `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`; document in `assets/README.md` + CLAUDE.md that `assets/` is ship-only minus `_src/`. One tested PR — build + e2e + dict-sync + validate-assets green, **no broken asset paths**; review per CLAUDE.md.
 
 _Queue drained — every authored task is in `## Done`._ The Round-3 play-test fixes
@@ -713,86 +713,4 @@ its start (commit pending art-only changes, validate-gated) even though the queu
       `bunnys-word-quest-lang` and regenerates the level per locale; 5 new ui.* keys in
       all three dicts. fake-dom grew a fakeStorage + hub mirror; new
       tests/ui-modes.test.mjs (10 tests: persistence shape, unlock/resume, 1..36 grid,
-      random min + replay, lang switch, corrupt/hostile storage, hub nav + key guards,
-      unbounded campaign). Codex cycle-1 "cap campaign at d=8" blocker REFUTED by byte
-      probe — spec says d = 1..∞, reviewer tooling mangled U+221E into "8"; spec/04+05
-      gained non-normative "(unbounded)" clarifications instead. PASS on cycle 2.)*
-- [x] T-007 Presentation: board render, bunny sprite + 8-dir movement (tap/arrows),
-      active-picture cue, per-letter progress feedback, win/lose overlay.
-      *(Done: play-screen presentation layer in the `@@UI_START@@` region — CSS-grid board,
-      absolutely-positioned 16×16 canvas bunny (provisional pixel map until T-012) snapping
-      cell-to-cell with a hop; runtime `move()` is a thin wrapper over the SHARED `applyStep`
-      (oracle/runtime agreement by construction); tap-adjacent + arrows/WASD + QEZC diagonals;
-      [DECISION-A] soft shake on rejected moves; [DECISION-B] start marker = oracle route's
-      first word cell (cue only); [DECISION-C] WIN overlay only (no lose state) with par star
-      (`minMoves + max(2, ceil(0.2*minMoves))` [PROVISIONAL]); HUD active picture as emoji
-      pictogram placeholder ([PROVISIONAL] until T-012 sprites; total test-enforced coverage,
-      hand-drawn pixel maps for table/glass — never the word itself) + word i/N +
-      fill-as-you-walk letter strip; [DECISION-F] 32px tile floor + panning board viewport
-      with bunny auto-follow. Engine region untouched. New `tests/ui.test.mjs`
-      (delegation/determinism/dict-key/PICTO guards) + `tests/ui-playthrough.test.mjs` over
-      a minimal fake DOM (`tests/lib/fake-dom.mjs`) replaying oracle routes through move();
-      `window.BWQ` e2e API reserved in build.mjs. Mode hub/persistence/language menu → T-008.)*
-- [x] T-006 Concept catalog + dict-sync: `concept → {image, da, en, de, difficulty}`. Author
-      the v1 catalog (**80 target, 40 MVP floor**, tiered easy/core/long per `spec/02`) under
-      the binding curation rules (single-token in every locale, closed compounds ok, common
-      spelling, no offensive content, 1 image per concept). Wire the trilingual dict-sync test
-      AND a catalog-validity test (every concept: image + da/en/de single-token + difficulty).
-      Include the i18n **Meta** block with per-locale `appName` (Bunnys Sprogeventyr / Bunny's
-      Word Quest / Bunnys Wortabenteuer) driving title + manifest name; normalise German ß→SS;
-      diacritics as own tiles.
-      *(Done: binding 80-concept catalog at the FULL launch target — 24 easy / 40 core /
-      16 long, every tier length holding in all three locales — authored in `catalog.json`
-      (source of truth) and mirrored as the engine `CATALOG`; `tests/catalog.test.mjs` pins
-      sync + every curation rule (image 1:1 by id, no ß, per-locale alphabets, tier counts,
-      non-empty pools d=1..40); `INLINE_DICTS` with `meta.appName` per spec/05 ⇄ new
-      `dict-{da-dk,en-us,de-de}.md`, enforced by `tests/i18n.test.mjs` incl. <title> = da-DK
-      appName (build.mjs no longer hardcodes an English title); boot stub applies appName.
-      `gen-*` oracle cases deliberately refrozen via `scripts/refreeze-gen-cases.mjs`
-      (hand-authored cases untouched); L6 scoped to generator-emitted levels in
-      `spec/oracle/README.md` ([PROVISIONAL] — sun/cat/bear pins fit no tier);
-      winter/summer → lemon/violin (unambiguous-image rule). 3600-level robustness probe
-      solvable; build green.)*
-- [x] T-005 Implement `generateCore`/`genLevel` (construct-and-verify, deterministic per
-      `(d, seed, locale)`): lay the chained route, place word letters, fill decoys + walls,
-      cleanup stranded letters, confirm via `solveLevel`.
-      *(Done: seeded mulberry32 + `detSeed`, `difficultyParams` per the spec/04 schedule
-      (d=1 trivially easy), provisional 33-concept catalog ([PROVISIONAL] — binding catalog
-      lands in T-006), self-avoiding chained-route carve with ≥1 travel floor between words,
-      off-route-only walls/decoys, exact `reachableCleanup` via full BFS over the shared
-      `applyStep` (stranded = never-enterable within maxMoves), verify via `solveLevel`.
-      `tests/generator.test.mjs`: schema + L1–L8 sweep over 8 difficulties × 3 locales,
-      witness-route replay through applyStep, cleanup pins; 3 generator-sourced cases frozen
-      into `levels.json` (auto-L8 reproduction); built artifact self-checks `genLevel`.
-      Robustness probes: 2160 + 6600 seeds, all solvable. `genLevel(d, seed, locale)` arity
-      conflict in spec prose resolved [PROVISIONAL]; spec/03 + oracle README amended.
-      Codex PASS on cycle 2 after moving this entry into the reviewed change set.)*
-- [x] T-004 Author the executable oracle (`spec/oracle/levels.json`): seeds → expected
-      `{solvable, minMoves, wordPaths}`; unit tests load it so spec & tests can't drift.
-      *(Done: 10 hand-computed frozen cases — all 3 locales, multi-word chains, diacritic
-      + ß→SS tiles, wall detour, exact-maxMoves bound, Boggle double-letter, plus two
-      explicitly flagged `oracleBehaviourPin` cases (unsolvable failure contract,
-      Option-A cross-word reuse). `tests/oracle-levels.test.mjs` (52 subtests): schema +
-      L1–L4 via shared `tests/lib/level-invariants.mjs`, exact solveLevel agreement,
-      applyStep route replay regrouping wordPaths from runtime events, determinism, L5
-      enforced on every unflagged case; generator-sourced cases auto-gain an L8
-      genLevel-reproduction test in T-005. README L5–L8 scoped to shippable levels
-      ([PROVISIONAL] in docs/decisions.md). Codex PASS on cycle 2 after reverting
-      nondeterministic `index.html` rebuild churn.)*
-- [x] T-003 Implement `WordGrid` model + `solveLevel` (BFS oracle): verify a single
-      continuous 8-dir route exists that spells every word in order within `maxMoves`.
-      *(Done: DOM-free engine region in `src/index.src.html` — `WordGrid` + shared pure
-      transition `applyStep` (8-dir unit steps, floor travel/reset, next-letter gate,
-      Boggle no-reuse within a word, forgiving win) + `solveLevel` layered BFS over the
-      SAME transition (oracle/runtime agreement by construction; route replay test).
-      Cross-word cell reuse resolved by human as Option A (runtime allows; "distinct
-      cells across words" is a generator placement guarantee) — spec amended. 31 engine
-      tests incl. hand-computed spec examples; build green; Codex PASS on cycle 4 after
-      fixing a stale escalate-first instruction in `run-supervised.sh`.)*
-- [x] T-002 Define the level data shape + JSON Schema in `spec/oracle/` (grid, cells,
-      words-in-order, start cell, walls, optional teleporters, maxMoves, seed, locale).
-      *(Done: `spec/oracle/level.schema.json` (draft 2020-12, per-locale alphabet
-      conditionals, ß excluded per `[DECISION-D]`, 12×12 cap), normative companion
-      `spec/oracle/README.md` (cell encoding, route semantics, L1–L8 cross-field
-      invariants, `maxMoves` = solver bound per `[DECISION-C]`), one hand-verified
-      example per locale, and `tests/l
+      random min + replay, lang
