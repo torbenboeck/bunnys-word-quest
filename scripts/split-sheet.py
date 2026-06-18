@@ -3,7 +3,7 @@
 into individual transparent PNGs named by id, sized for the concept catalog.
 
 Usage:
-  python3 scripts/split-sheet.py <sheet.png> <cols> <rows> <id1,id2,...> [--out art/concepts] [--size 1024] [--tol 48]
+  python3 scripts/split-sheet.py <sheet.png> <cols> <rows> <id1,id2,...> [--out assets/concepts] [--size 1024] [--tol 48]
 
 The ids are listed in row-major order (left→right, top→bottom). The background is keyed
 to transparency by flood-filling near-black from the four corners, so dark pixels INSIDE
@@ -45,7 +45,7 @@ def key_black_bg(im, tol):
 def main():
     a = sys.argv[1:]
     sheet, cols, rows, ids = a[0], int(a[1]), int(a[2]), a[3].split(",")
-    out, size, tol = "art/concepts", 1024, 48
+    out, size, tol = "assets/concepts", 1024, 48
     i = 4
     while i < len(a):
         if a[i] == "--out": out = a[i + 1]; i += 2

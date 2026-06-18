@@ -900,3 +900,45 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   border, jitters < TAP_SLOP across it (verified to sit over the adjacent legal cell), releases on
   the start cell (a dr=dc=0 no-op tap), and asserts no phantom step. Both [5c] and [5d] were
   verified to FAIL when their respective fix is neutered (genuine guards).
+
+## T-034 — Align to Bunny-series conventions (asset layout, branch, deploy tooling)
+
+- **[PROVISIONAL] Runtime concept sprites land at `assets/concepts/<id>.png`** (a flat
+  reparent of the old `art/concepts/`), not `assets/sprites/`. The series conventions
+  (`docs/series-conventions.md` §3) list `sprites/` as one example type subfolder, but the
+  existing word-quest runtime assets sit loose at the root of `assets/` (logos, frame sheet)
+  rather than in the full `logo/ icons/ sprites/ …` taxonomy. A minimal reparent keeps the
+  "concepts" grouping the catalog/tests already understand, touches the fewest path strings,
+  and still satisfies the one hard rule the task states (everything ships from `assets/` except
+  `assets/_src/`). Rejected: a full re-bucket of every asset into the conventions taxonomy —
+  larger blast radius, out of scope for T-034, no functional gain. Reverse: a later sweep can
+  move `assets/concepts/` → `assets/sprites/concepts/` with one rename + one `sed`.
+
+- **[PROVISIONAL] Authoring tree = `assets/_src/`; runtime sprites move to `assets/concepts/`.**
+  The task says "move `art/`'s authoring contents into `assets/_src/`" — but `art/concepts/`
+  held the *runtime* sprites, not authoring files. Split accordingly: the 180 runtime PNGs →
+  `assets/concepts/` (shipped); the gen-image manifest (`assets.json`), `style.md`, the art-track
+  docs, the T-030 merge inputs, `bunny-style-ref.png` and the `_incomming/` inbox → `assets/_src/`
+  (never shipped). `art/` retired entirely. Reverse: `git mv` back.
+
+- **[PROVISIONAL] SW honors "exclude `_src/`" by a never-cache guard, not a precache rewrite.**
+  The conventions doc describes a precache-manifest SW (mirroring history-quest) whose list is
+  generated from `assets/` minus `_src/`. Word-quest's `service-worker.js` is instead a simple
+  runtime cache-on-fetch SW with no precache list — so `_src/` is *already* excluded (the running
+  game never requests it). Made that explicit with a one-line `/_src/` skip guard rather than
+  re-architecting the SW into a build-time precache manifest (a much larger change with offline-
+  behaviour risk, disproportionate to T-034). The physical exclusion that matters for shipping is
+  enforced by `scripts/deploy.mjs` (copies `assets/` minus `_src/`). Converting to a full precache
+  SW is filed in `docs/backlog.md` as a deferrable follow-up. Reverse: swap the SW for a precache
+  build step.
+
+- **[PROVISIONAL] `scripts/deploy.mjs` is the deploy mechanism; loop does the LOCAL branch rename
+  only, remote/Cloudflare is the human's.** Created `scripts/deploy.mjs` (mechanical: copy
+  `index.html` + `service-worker.js` + `assets/` minus `_src/` + `version.txt` into
+  `deploy/<version>/` and a plain-copy `deploy/latest/`; version guard against a stale build) —
+  this is the tooling continuous-deploy was deferred to T-034 for. For branch governance: the
+  loop renamed the local branch `master` → `main` and updated every in-repo reference (CI trigger,
+  this repo's docs). Making `main` the GitHub **default** + Cloudflare **production** branch, and
+  deleting `origin/master`, are **human-only** actions per the non-negotiable invariant "pushing is
+  HUMAN-ONLY — the loop never pushes". Documented as a handoff in the T-034 tasks.md note. Reverse:
+  `git branch -m main master`.

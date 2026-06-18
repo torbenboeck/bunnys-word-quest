@@ -111,7 +111,7 @@ const solveQuiz = (p) => p.evaluate(() => {
       aria: document.querySelector('[data-picto]').getAttribute('aria-label')
     };
   });
-  ok(art.src === `art/concepts/${art.concept}.png`,
+  ok(art.src === `assets/concepts/${art.concept}.png`,
     `HUD picture is the catalog sprite (got "${art.src}")`);
   ok(art.aria === art.word, 'the word rides only as the aria-label');
   const pictoDecoded = await p

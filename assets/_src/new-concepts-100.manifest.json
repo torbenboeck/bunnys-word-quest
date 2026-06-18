@@ -1,9 +1,9 @@
 {
-  "$comment": "Append into art/assets.json 'assets' when T-030 lands; generate via Codex per art/GENERATE-WITH-CODEX.md.",
+  "$comment": "Append into assets/_src/assets.json 'assets' when T-030 lands; generate via Codex per assets/_src/GENERATE-WITH-CODEX.md.",
   "assets": [
     {
       "id": "axe",
-      "file": "art/concepts/axe.png",
+      "file": "assets/concepts/axe.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -11,7 +11,7 @@
     },
     {
       "id": "bath",
-      "file": "art/concepts/bath.png",
+      "file": "assets/concepts/bath.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -19,7 +19,7 @@
     },
     {
       "id": "calf",
-      "file": "art/concepts/calf.png",
+      "file": "assets/concepts/calf.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -27,7 +27,7 @@
     },
     {
       "id": "can",
-      "file": "art/concepts/can.png",
+      "file": "assets/concepts/can.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -35,7 +35,7 @@
     },
     {
       "id": "comb",
-      "file": "art/concepts/comb.png",
+      "file": "assets/concepts/comb.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -43,7 +43,7 @@
     },
     {
       "id": "dune",
-      "file": "art/concepts/dune.png",
+      "file": "assets/concepts/dune.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -51,7 +51,7 @@
     },
     {
       "id": "elf",
-      "file": "art/concepts/elf.png",
+      "file": "assets/concepts/elf.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -59,7 +59,7 @@
     },
     {
       "id": "elk",
-      "file": "art/concepts/elk.png",
+      "file": "assets/concepts/elk.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -67,7 +67,7 @@
     },
     {
       "id": "eye",
-      "file": "art/concepts/eye.png",
+      "file": "assets/concepts/eye.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -75,7 +75,7 @@
     },
     {
       "id": "gate",
-      "file": "art/concepts/gate.png",
+      "file": "assets/concepts/gate.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -83,7 +83,7 @@
     },
     {
       "id": "glue",
-      "file": "art/concepts/glue.png",
+      "file": "assets/concepts/glue.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -91,7 +91,7 @@
     },
     {
       "id": "hair",
-      "file": "art/concepts/hair.png",
+      "file": "assets/concepts/hair.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -99,7 +99,7 @@
     },
     {
       "id": "jet",
-      "file": "art/concepts/jet.png",
+      "file": "assets/concepts/jet.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -107,7 +107,7 @@
     },
     {
       "id": "knee",
-      "file": "art/concepts/knee.png",
+      "file": "assets/concepts/knee.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -115,7 +115,7 @@
     },
     {
       "id": "lamb",
-      "file": "art/concepts/lamb.png",
+      "file": "assets/concepts/lamb.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -123,7 +123,7 @@
     },
     {
       "id": "man",
-      "file": "art/concepts/man.png",
+      "file": "assets/concepts/man.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -131,7 +131,7 @@
     },
     {
       "id": "moss",
-      "file": "art/concepts/moss.png",
+      "file": "assets/concepts/moss.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -139,7 +139,7 @@
     },
     {
       "id": "nest",
-      "file": "art/concepts/nest.png",
+      "file": "assets/concepts/nest.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -147,7 +147,7 @@
     },
     {
       "id": "nut",
-      "file": "art/concepts/nut.png",
+      "file": "assets/concepts/nut.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -155,7 +155,7 @@
     },
     {
       "id": "pony",
-      "file": "art/concepts/pony.png",
+      "file": "assets/concepts/pony.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -163,7 +163,7 @@
     },
     {
       "id": "puma",
-      "file": "art/concepts/puma.png",
+      "file": "assets/concepts/puma.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -171,7 +171,7 @@
     },
     {
       "id": "rice",
-      "file": "art/concepts/rice.png",
+      "file": "assets/concepts/rice.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -179,7 +179,7 @@
     },
     {
       "id": "roof",
-      "file": "art/concepts/roof.png",
+      "file": "assets/concepts/roof.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -187,7 +187,7 @@
     },
     {
       "id": "rope",
-      "file": "art/concepts/rope.png",
+      "file": "assets/concepts/rope.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -195,7 +195,7 @@
     },
     {
       "id": "saw",
-      "file": "art/concepts/saw.png",
+      "file": "assets/concepts/saw.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -203,7 +203,7 @@
     },
     {
       "id": "sea",
-      "file": "art/concepts/sea.png",
+      "file": "assets/concepts/sea.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -211,7 +211,7 @@
     },
     {
       "id": "worm",
-      "file": "art/concepts/worm.png",
+      "file": "assets/concepts/worm.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -219,7 +219,7 @@
     },
     {
       "id": "yarn",
-      "file": "art/concepts/yarn.png",
+      "file": "assets/concepts/yarn.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -227,7 +227,7 @@
     },
     {
       "id": "angel",
-      "file": "art/concepts/angel.png",
+      "file": "assets/concepts/angel.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -235,7 +235,7 @@
     },
     {
       "id": "bean",
-      "file": "art/concepts/bean.png",
+      "file": "assets/concepts/bean.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -243,7 +243,7 @@
     },
     {
       "id": "belly",
-      "file": "art/concepts/belly.png",
+      "file": "assets/concepts/belly.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -251,7 +251,7 @@
     },
     {
       "id": "bench",
-      "file": "art/concepts/bench.png",
+      "file": "assets/concepts/bench.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -259,7 +259,7 @@
     },
     {
       "id": "bison",
-      "file": "art/concepts/bison.png",
+      "file": "assets/concepts/bison.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -267,7 +267,7 @@
     },
     {
       "id": "block",
-      "file": "art/concepts/block.png",
+      "file": "assets/concepts/block.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -275,7 +275,7 @@
     },
     {
       "id": "broom",
-      "file": "art/concepts/broom.png",
+      "file": "assets/concepts/broom.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -283,7 +283,7 @@
     },
     {
       "id": "bush",
-      "file": "art/concepts/bush.png",
+      "file": "assets/concepts/bush.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -291,7 +291,7 @@
     },
     {
       "id": "canoe",
-      "file": "art/concepts/canoe.png",
+      "file": "assets/concepts/canoe.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -299,7 +299,7 @@
     },
     {
       "id": "card",
-      "file": "art/concepts/card.png",
+      "file": "assets/concepts/card.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -307,7 +307,7 @@
     },
     {
       "id": "cave",
-      "file": "art/concepts/cave.png",
+      "file": "assets/concepts/cave.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -315,7 +315,7 @@
     },
     {
       "id": "chain",
-      "file": "art/concepts/chain.png",
+      "file": "assets/concepts/chain.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -323,7 +323,7 @@
     },
     {
       "id": "clown",
-      "file": "art/concepts/clown.png",
+      "file": "assets/concepts/clown.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -331,7 +331,7 @@
     },
     {
       "id": "comet",
-      "file": "art/concepts/comet.png",
+      "file": "assets/concepts/comet.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -339,7 +339,7 @@
     },
     {
       "id": "crow",
-      "file": "art/concepts/crow.png",
+      "file": "assets/concepts/crow.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -347,7 +347,7 @@
     },
     {
       "id": "donut",
-      "file": "art/concepts/donut.png",
+      "file": "assets/concepts/donut.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -355,7 +355,7 @@
     },
     {
       "id": "fence",
-      "file": "art/concepts/fence.png",
+      "file": "assets/concepts/fence.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -363,7 +363,7 @@
     },
     {
       "id": "giant",
-      "file": "art/concepts/giant.png",
+      "file": "assets/concepts/giant.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -371,7 +371,7 @@
     },
     {
       "id": "gnome",
-      "file": "art/concepts/gnome.png",
+      "file": "assets/concepts/gnome.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -379,7 +379,7 @@
     },
     {
       "id": "hill",
-      "file": "art/concepts/hill.png",
+      "file": "assets/concepts/hill.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -387,7 +387,7 @@
     },
     {
       "id": "igloo",
-      "file": "art/concepts/igloo.png",
+      "file": "assets/concepts/igloo.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -395,7 +395,7 @@
     },
     {
       "id": "llama",
-      "file": "art/concepts/llama.png",
+      "file": "assets/concepts/llama.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -403,7 +403,7 @@
     },
     {
       "id": "mouth",
-      "file": "art/concepts/mouth.png",
+      "file": "assets/concepts/mouth.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -411,7 +411,7 @@
     },
     {
       "id": "otter",
-      "file": "art/concepts/otter.png",
+      "file": "assets/concepts/otter.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -419,7 +419,7 @@
     },
     {
       "id": "palm",
-      "file": "art/concepts/palm.png",
+      "file": "assets/concepts/palm.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -427,7 +427,7 @@
     },
     {
       "id": "pearl",
-      "file": "art/concepts/pearl.png",
+      "file": "assets/concepts/pearl.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -435,7 +435,7 @@
     },
     {
       "id": "rain",
-      "file": "art/concepts/rain.png",
+      "file": "assets/concepts/rain.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -443,7 +443,7 @@
     },
     {
       "id": "sail",
-      "file": "art/concepts/sail.png",
+      "file": "assets/concepts/sail.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -451,7 +451,7 @@
     },
     {
       "id": "salad",
-      "file": "art/concepts/salad.png",
+      "file": "assets/concepts/salad.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -459,7 +459,7 @@
     },
     {
       "id": "shelf",
-      "file": "art/concepts/shelf.png",
+      "file": "assets/concepts/shelf.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -467,7 +467,7 @@
     },
     {
       "id": "shop",
-      "file": "art/concepts/shop.png",
+      "file": "assets/concepts/shop.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -475,7 +475,7 @@
     },
     {
       "id": "soap",
-      "file": "art/concepts/soap.png",
+      "file": "assets/concepts/soap.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -483,7 +483,7 @@
     },
     {
       "id": "storm",
-      "file": "art/concepts/storm.png",
+      "file": "assets/concepts/storm.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -491,7 +491,7 @@
     },
     {
       "id": "tooth",
-      "file": "art/concepts/tooth.png",
+      "file": "assets/concepts/tooth.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -499,7 +499,7 @@
     },
     {
       "id": "wasp",
-      "file": "art/concepts/wasp.png",
+      "file": "assets/concepts/wasp.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -507,7 +507,7 @@
     },
     {
       "id": "witch",
-      "file": "art/concepts/witch.png",
+      "file": "assets/concepts/witch.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -515,7 +515,7 @@
     },
     {
       "id": "anchor",
-      "file": "art/concepts/anchor.png",
+      "file": "assets/concepts/anchor.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -523,7 +523,7 @@
     },
     {
       "id": "baker",
-      "file": "art/concepts/baker.png",
+      "file": "assets/concepts/baker.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -531,7 +531,7 @@
     },
     {
       "id": "beach",
-      "file": "art/concepts/beach.png",
+      "file": "assets/concepts/beach.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -539,7 +539,7 @@
     },
     {
       "id": "brush",
-      "file": "art/concepts/brush.png",
+      "file": "assets/concepts/brush.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -547,7 +547,7 @@
     },
     {
       "id": "bucket",
-      "file": "art/concepts/bucket.png",
+      "file": "assets/concepts/bucket.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -555,7 +555,7 @@
     },
     {
       "id": "cactus",
-      "file": "art/concepts/cactus.png",
+      "file": "assets/concepts/cactus.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -563,7 +563,7 @@
     },
     {
       "id": "camera",
-      "file": "art/concepts/camera.png",
+      "file": "assets/concepts/camera.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -571,7 +571,7 @@
     },
     {
       "id": "chalk",
-      "file": "art/concepts/chalk.png",
+      "file": "assets/concepts/chalk.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -579,7 +579,7 @@
     },
     {
       "id": "church",
-      "file": "art/concepts/church.png",
+      "file": "assets/concepts/church.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -587,7 +587,7 @@
     },
     {
       "id": "diamond",
-      "file": "art/concepts/diamond.png",
+      "file": "assets/concepts/diamond.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -595,7 +595,7 @@
     },
     {
       "id": "dragon",
-      "file": "art/concepts/dragon.png",
+      "file": "assets/concepts/dragon.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -603,7 +603,7 @@
     },
     {
       "id": "drone",
-      "file": "art/concepts/drone.png",
+      "file": "assets/concepts/drone.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -611,7 +611,7 @@
     },
     {
       "id": "finger",
-      "file": "art/concepts/finger.png",
+      "file": "assets/concepts/finger.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -619,7 +619,7 @@
     },
     {
       "id": "flute",
-      "file": "art/concepts/flute.png",
+      "file": "assets/concepts/flute.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -627,7 +627,7 @@
     },
     {
       "id": "globe",
-      "file": "art/concepts/globe.png",
+      "file": "assets/concepts/globe.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -635,7 +635,7 @@
     },
     {
       "id": "knight",
-      "file": "art/concepts/knight.png",
+      "file": "assets/concepts/knight.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -643,7 +643,7 @@
     },
     {
       "id": "ladder",
-      "file": "art/concepts/ladder.png",
+      "file": "assets/concepts/ladder.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -651,7 +651,7 @@
     },
     {
       "id": "leopard",
-      "file": "art/concepts/leopard.png",
+      "file": "assets/concepts/leopard.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -659,7 +659,7 @@
     },
     {
       "id": "mirror",
-      "file": "art/concepts/mirror.png",
+      "file": "assets/concepts/mirror.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -667,7 +667,7 @@
     },
     {
       "id": "monster",
-      "file": "art/concepts/monster.png",
+      "file": "assets/concepts/monster.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -675,7 +675,7 @@
     },
     {
       "id": "olive",
-      "file": "art/concepts/olive.png",
+      "file": "assets/concepts/olive.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -683,7 +683,7 @@
     },
     {
       "id": "paper",
-      "file": "art/concepts/paper.png",
+      "file": "assets/concepts/paper.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -691,7 +691,7 @@
     },
     {
       "id": "pasta",
-      "file": "art/concepts/pasta.png",
+      "file": "assets/concepts/pasta.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -699,7 +699,7 @@
     },
     {
       "id": "piano",
-      "file": "art/concepts/piano.png",
+      "file": "assets/concepts/piano.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -707,7 +707,7 @@
     },
     {
       "id": "pirate",
-      "file": "art/concepts/pirate.png",
+      "file": "assets/concepts/pirate.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -715,7 +715,7 @@
     },
     {
       "id": "prince",
-      "file": "art/concepts/prince.png",
+      "file": "assets/concepts/prince.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -723,7 +723,7 @@
     },
     {
       "id": "pumpkin",
-      "file": "art/concepts/pumpkin.png",
+      "file": "assets/concepts/pumpkin.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -731,7 +731,7 @@
     },
     {
       "id": "spade",
-      "file": "art/concepts/spade.png",
+      "file": "assets/concepts/spade.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -739,7 +739,7 @@
     },
     {
       "id": "stork",
-      "file": "art/concepts/stork.png",
+      "file": "assets/concepts/stork.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -747,7 +747,7 @@
     },
     {
       "id": "sugar",
-      "file": "art/concepts/sugar.png",
+      "file": "assets/concepts/sugar.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -755,7 +755,7 @@
     },
     {
       "id": "thumb",
-      "file": "art/concepts/thumb.png",
+      "file": "assets/concepts/thumb.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -763,7 +763,7 @@
     },
     {
       "id": "torch",
-      "file": "art/concepts/torch.png",
+      "file": "assets/concepts/torch.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -771,7 +771,7 @@
     },
     {
       "id": "tractor",
-      "file": "art/concepts/tractor.png",
+      "file": "assets/concepts/tractor.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -779,7 +779,7 @@
     },
     {
       "id": "tulip",
-      "file": "art/concepts/tulip.png",
+      "file": "assets/concepts/tulip.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -787,7 +787,7 @@
     },
     {
       "id": "waffle",
-      "file": "art/concepts/waffle.png",
+      "file": "assets/concepts/waffle.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",
@@ -795,7 +795,7 @@
     },
     {
       "id": "window",
-      "file": "art/concepts/window.png",
+      "file": "assets/concepts/window.png",
       "type": "icon",
       "size": "1024x1024",
       "background": "transparent",

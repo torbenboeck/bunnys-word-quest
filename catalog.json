@@ -1,9 +1,9 @@
 {
-  "$comment": "SOURCE OF TRUTH for the binding concept catalog (spec/02-content-catalog.md). T-030 expansion: 180 concepts, tiered 52 easy (3-4 letters, difficulty 1) / 76 core (4-5, difficulty 4) / 52 long (5-7, difficulty 9); lengths hold in ALL three locales. Must stay content-identical with the inline CATALOG in src/index.src.html — tests/catalog.test.mjs enforces the sync and every curation rule (single token per locale, uppercase locale alphabet, no SS-for-ß tile, one image per concept). Sprites for the 100 T-030 ids come from the Codex art track (art/GENERATE-WITH-CODEX.md); their art/assets.json entries are pending:true so validate-assets.mjs warns (not fails) until the PNGs land.",
+  "$comment": "SOURCE OF TRUTH for the binding concept catalog (spec/02-content-catalog.md). T-030 expansion: 180 concepts, tiered 52 easy (3-4 letters, difficulty 1) / 76 core (4-5, difficulty 4) / 52 long (5-7, difficulty 9); lengths hold in ALL three locales. Must stay content-identical with the inline CATALOG in src/index.src.html — tests/catalog.test.mjs enforces the sync and every curation rule (single token per locale, uppercase locale alphabet, no SS-for-ß tile, one image per concept). Sprites for the 100 T-030 ids come from the Codex art track (assets/_src/GENERATE-WITH-CODEX.md); their assets/_src/assets.json entries are pending:true so validate-assets.mjs warns (not fails) until the PNGs land.",
   "concepts": [
     {
       "id": "hat",
-      "image": "art/concepts/hat.png",
+      "image": "assets/concepts/hat.png",
       "words": {
         "da-DK": "HAT",
         "en-US": "HAT",
@@ -16,7 +16,7 @@
     },
     {
       "id": "bus",
-      "image": "art/concepts/bus.png",
+      "image": "assets/concepts/bus.png",
       "words": {
         "da-DK": "BUS",
         "en-US": "BUS",
@@ -29,7 +29,7 @@
     },
     {
       "id": "arm",
-      "image": "art/concepts/arm.png",
+      "image": "assets/concepts/arm.png",
       "words": {
         "da-DK": "ARM",
         "en-US": "ARM",
@@ -42,7 +42,7 @@
     },
     {
       "id": "owl",
-      "image": "art/concepts/owl.png",
+      "image": "assets/concepts/owl.png",
       "words": {
         "da-DK": "UGLE",
         "en-US": "OWL",
@@ -55,7 +55,7 @@
     },
     {
       "id": "ball",
-      "image": "art/concepts/ball.png",
+      "image": "assets/concepts/ball.png",
       "words": {
         "da-DK": "BOLD",
         "en-US": "BALL",
@@ -68,7 +68,7 @@
     },
     {
       "id": "bed",
-      "image": "art/concepts/bed.png",
+      "image": "assets/concepts/bed.png",
       "words": {
         "da-DK": "SENG",
         "en-US": "BED",
@@ -81,7 +81,7 @@
     },
     {
       "id": "boat",
-      "image": "art/concepts/boat.png",
+      "image": "assets/concepts/boat.png",
       "words": {
         "da-DK": "BÅD",
         "en-US": "BOAT",
@@ -94,7 +94,7 @@
     },
     {
       "id": "moon",
-      "image": "art/concepts/moon.png",
+      "image": "assets/concepts/moon.png",
       "words": {
         "da-DK": "MÅNE",
         "en-US": "MOON",
@@ -107,7 +107,7 @@
     },
     {
       "id": "nose",
-      "image": "art/concepts/nose.png",
+      "image": "assets/concepts/nose.png",
       "words": {
         "da-DK": "NÆSE",
         "en-US": "NOSE",
@@ -120,7 +120,7 @@
     },
     {
       "id": "gold",
-      "image": "art/concepts/gold.png",
+      "image": "assets/concepts/gold.png",
       "words": {
         "da-DK": "GULD",
         "en-US": "GOLD",
@@ -133,7 +133,7 @@
     },
     {
       "id": "door",
-      "image": "art/concepts/door.png",
+      "image": "assets/concepts/door.png",
       "words": {
         "da-DK": "DØR",
         "en-US": "DOOR",
@@ -146,7 +146,7 @@
     },
     {
       "id": "ring",
-      "image": "art/concepts/ring.png",
+      "image": "assets/concepts/ring.png",
       "words": {
         "da-DK": "RING",
         "en-US": "RING",
@@ -159,7 +159,7 @@
     },
     {
       "id": "sand",
-      "image": "art/concepts/sand.png",
+      "image": "assets/concepts/sand.png",
       "words": {
         "da-DK": "SAND",
         "en-US": "SAND",
@@ -172,7 +172,7 @@
     },
     {
       "id": "wolf",
-      "image": "art/concepts/wolf.png",
+      "image": "assets/concepts/wolf.png",
       "words": {
         "da-DK": "ULV",
         "en-US": "WOLF",
@@ -185,7 +185,7 @@
     },
     {
       "id": "salt",
-      "image": "art/concepts/salt.png",
+      "image": "assets/concepts/salt.png",
       "words": {
         "da-DK": "SALT",
         "en-US": "SALT",
@@ -198,7 +198,7 @@
     },
     {
       "id": "rose",
-      "image": "art/concepts/rose.png",
+      "image": "assets/concepts/rose.png",
       "words": {
         "da-DK": "ROSE",
         "en-US": "ROSE",
@@ -211,7 +211,7 @@
     },
     {
       "id": "dog",
-      "image": "art/concepts/dog.png",
+      "image": "assets/concepts/dog.png",
       "words": {
         "da-DK": "HUND",
         "en-US": "DOG",
@@ -224,7 +224,7 @@
     },
     {
       "id": "tree",
-      "image": "art/concepts/tree.png",
+      "image": "assets/concepts/tree.png",
       "words": {
         "da-DK": "TRÆ",
         "en-US": "TREE",
@@ -237,7 +237,7 @@
     },
     {
       "id": "hand",
-      "image": "art/concepts/hand.png",
+      "image": "assets/concepts/hand.png",
       "words": {
         "da-DK": "HÅND",
         "en-US": "HAND",
@@ -250,7 +250,7 @@
     },
     {
       "id": "foot",
-      "image": "art/concepts/foot.png",
+      "image": "assets/concepts/foot.png",
       "words": {
         "da-DK": "FOD",
         "en-US": "FOOT",
@@ -263,7 +263,7 @@
     },
     {
       "id": "car",
-      "image": "art/concepts/car.png",
+      "image": "assets/concepts/car.png",
       "words": {
         "da-DK": "BIL",
         "en-US": "CAR",
@@ -276,7 +276,7 @@
     },
     {
       "id": "book",
-      "image": "art/concepts/book.png",
+      "image": "assets/concepts/book.png",
       "words": {
         "da-DK": "BOG",
         "en-US": "BOOK",
@@ -289,7 +289,7 @@
     },
     {
       "id": "ear",
-      "image": "art/concepts/ear.png",
+      "image": "assets/concepts/ear.png",
       "words": {
         "da-DK": "ØRE",
         "en-US": "EAR",
@@ -302,7 +302,7 @@
     },
     {
       "id": "duck",
-      "image": "art/concepts/duck.png",
+      "image": "assets/concepts/duck.png",
       "words": {
         "da-DK": "AND",
         "en-US": "DUCK",
@@ -315,7 +315,7 @@
     },
     {
       "id": "apple",
-      "image": "art/concepts/apple.png",
+      "image": "assets/concepts/apple.png",
       "words": {
         "da-DK": "ÆBLE",
         "en-US": "APPLE",
@@ -328,7 +328,7 @@
     },
     {
       "id": "bread",
-      "image": "art/concepts/bread.png",
+      "image": "assets/concepts/bread.png",
       "words": {
         "da-DK": "BRØD",
         "en-US": "BREAD",
@@ -341,7 +341,7 @@
     },
     {
       "id": "fish",
-      "image": "art/concepts/fish.png",
+      "image": "assets/concepts/fish.png",
       "words": {
         "da-DK": "FISK",
         "en-US": "FISH",
@@ -354,7 +354,7 @@
     },
     {
       "id": "milk",
-      "image": "art/concepts/milk.png",
+      "image": "assets/concepts/milk.png",
       "words": {
         "da-DK": "MÆLK",
         "en-US": "MILK",
@@ -367,7 +367,7 @@
     },
     {
       "id": "lamp",
-      "image": "art/concepts/lamp.png",
+      "image": "assets/concepts/lamp.png",
       "words": {
         "da-DK": "LAMPE",
         "en-US": "LAMP",
@@ -380,7 +380,7 @@
     },
     {
       "id": "tiger",
-      "image": "art/concepts/tiger.png",
+      "image": "assets/concepts/tiger.png",
       "words": {
         "da-DK": "TIGER",
         "en-US": "TIGER",
@@ -393,7 +393,7 @@
     },
     {
       "id": "horse",
-      "image": "art/concepts/horse.png",
+      "image": "assets/concepts/horse.png",
       "words": {
         "da-DK": "HEST",
         "en-US": "HORSE",
@@ -406,7 +406,7 @@
     },
     {
       "id": "lion",
-      "image": "art/concepts/lion.png",
+      "image": "assets/concepts/lion.png",
       "words": {
         "da-DK": "LØVE",
         "en-US": "LION",
@@ -419,7 +419,7 @@
     },
     {
       "id": "radio",
-      "image": "art/concepts/radio.png",
+      "image": "assets/concepts/radio.png",
       "words": {
         "da-DK": "RADIO",
         "en-US": "RADIO",
@@ -432,7 +432,7 @@
     },
     {
       "id": "sofa",
-      "image": "art/concepts/sofa.png",
+      "image": "assets/concepts/sofa.png",
       "words": {
         "da-DK": "SOFA",
         "en-US": "SOFA",
@@ -445,7 +445,7 @@
     },
     {
       "id": "bird",
-      "image": "art/concepts/bird.png",
+      "image": "assets/concepts/bird.png",
       "words": {
         "da-DK": "FUGL",
         "en-US": "BIRD",
@@ -458,7 +458,7 @@
     },
     {
       "id": "zebra",
-      "image": "art/concepts/zebra.png",
+      "image": "assets/concepts/zebra.png",
       "words": {
         "da-DK": "ZEBRA",
         "en-US": "ZEBRA",
@@ -471,7 +471,7 @@
     },
     {
       "id": "koala",
-      "image": "art/concepts/koala.png",
+      "image": "assets/concepts/koala.png",
       "words": {
         "da-DK": "KOALA",
         "en-US": "KOALA",
@@ -484,7 +484,7 @@
     },
     {
       "id": "panda",
-      "image": "art/concepts/panda.png",
+      "image": "assets/concepts/panda.png",
       "words": {
         "da-DK": "PANDA",
         "en-US": "PANDA",
@@ -497,7 +497,7 @@
     },
     {
       "id": "camel",
-      "image": "art/concepts/camel.png",
+      "image": "assets/concepts/camel.png",
       "words": {
         "da-DK": "KAMEL",
         "en-US": "CAMEL",
@@ -510,7 +510,7 @@
     },
     {
       "id": "pizza",
-      "image": "art/concepts/pizza.png",
+      "image": "assets/concepts/pizza.png",
       "words": {
         "da-DK": "PIZZA",
         "en-US": "PIZZA",
@@ -523,7 +523,7 @@
     },
     {
       "id": "taxi",
-      "image": "art/concepts/taxi.png",
+      "image": "assets/concepts/taxi.png",
       "words": {
         "da-DK": "TAXA",
         "en-US": "TAXI",
@@ -536,7 +536,7 @@
     },
     {
       "id": "chair",
-      "image": "art/concepts/chair.png",
+      "image": "assets/concepts/chair.png",
       "words": {
         "da-DK": "STOL",
         "en-US": "CHAIR",
@@ -549,7 +549,7 @@
     },
     {
       "id": "table",
-      "image": "art/concepts/table.png",
+      "image": "assets/concepts/table.png",
       "words": {
         "da-DK": "BORD",
         "en-US": "TABLE",
@@ -562,7 +562,7 @@
     },
     {
       "id": "glass",
-      "image": "art/concepts/glass.png",
+      "image": "assets/concepts/glass.png",
       "words": {
         "da-DK": "GLAS",
         "en-US": "GLASS",
@@ -575,7 +575,7 @@
     },
     {
       "id": "crown",
-      "image": "art/concepts/crown.png",
+      "image": "assets/concepts/crown.png",
       "words": {
         "da-DK": "KRONE",
         "en-US": "CROWN",
@@ -588,7 +588,7 @@
     },
     {
       "id": "king",
-      "image": "art/concepts/king.png",
+      "image": "assets/concepts/king.png",
       "words": {
         "da-DK": "KONGE",
         "en-US": "KING",
@@ -601,7 +601,7 @@
     },
     {
       "id": "dress",
-      "image": "art/concepts/dress.png",
+      "image": "assets/concepts/dress.png",
       "words": {
         "da-DK": "KJOLE",
         "en-US": "DRESS",
@@ -614,7 +614,7 @@
     },
     {
       "id": "leaf",
-      "image": "art/concepts/leaf.png",
+      "image": "assets/concepts/leaf.png",
       "words": {
         "da-DK": "BLAD",
         "en-US": "LEAF",
@@ -627,7 +627,7 @@
     },
     {
       "id": "grass",
-      "image": "art/concepts/grass.png",
+      "image": "assets/concepts/grass.png",
       "words": {
         "da-DK": "GRÆS",
         "en-US": "GRASS",
@@ -640,7 +640,7 @@
     },
     {
       "id": "stone",
-      "image": "art/concepts/stone.png",
+      "image": "assets/concepts/stone.png",
       "words": {
         "da-DK": "STEN",
         "en-US": "STONE",
@@ -653,7 +653,7 @@
     },
     {
       "id": "river",
-      "image": "art/concepts/river.png",
+      "image": "assets/concepts/river.png",
       "words": {
         "da-DK": "FLOD",
         "en-US": "RIVER",
@@ -666,7 +666,7 @@
     },
     {
       "id": "mango",
-      "image": "art/concepts/mango.png",
+      "image": "assets/concepts/mango.png",
       "words": {
         "da-DK": "MANGO",
         "en-US": "MANGO",
@@ -679,7 +679,7 @@
     },
     {
       "id": "kiwi",
-      "image": "art/concepts/kiwi.png",
+      "image": "assets/concepts/kiwi.png",
       "words": {
         "da-DK": "KIWI",
         "en-US": "KIWI",
@@ -692,7 +692,7 @@
     },
     {
       "id": "pear",
-      "image": "art/concepts/pear.png",
+      "image": "assets/concepts/pear.png",
       "words": {
         "da-DK": "PÆRE",
         "en-US": "PEAR",
@@ -705,7 +705,7 @@
     },
     {
       "id": "corn",
-      "image": "art/concepts/corn.png",
+      "image": "assets/concepts/corn.png",
       "words": {
         "da-DK": "MAJS",
         "en-US": "CORN",
@@ -718,7 +718,7 @@
     },
     {
       "id": "soup",
-      "image": "art/concepts/soup.png",
+      "image": "assets/concepts/soup.png",
       "words": {
         "da-DK": "SUPPE",
         "en-US": "SOUP",
@@ -731,7 +731,7 @@
     },
     {
       "id": "doll",
-      "image": "art/concepts/doll.png",
+      "image": "assets/concepts/doll.png",
       "words": {
         "da-DK": "DUKKE",
         "en-US": "DOLL",
@@ -744,7 +744,7 @@
     },
     {
       "id": "teddy",
-      "image": "art/concepts/teddy.png",
+      "image": "assets/concepts/teddy.png",
       "words": {
         "da-DK": "BAMSE",
         "en-US": "TEDDY",
@@ -757,7 +757,7 @@
     },
     {
       "id": "tower",
-      "image": "art/concepts/tower.png",
+      "image": "assets/concepts/tower.png",
       "words": {
         "da-DK": "TÅRN",
         "en-US": "TOWER",
@@ -770,7 +770,7 @@
     },
     {
       "id": "tent",
-      "image": "art/concepts/tent.png",
+      "image": "assets/concepts/tent.png",
       "words": {
         "da-DK": "TELT",
         "en-US": "TENT",
@@ -783,7 +783,7 @@
     },
     {
       "id": "flag",
-      "image": "art/concepts/flag.png",
+      "image": "assets/concepts/flag.png",
       "words": {
         "da-DK": "FLAG",
         "en-US": "FLAG",
@@ -796,7 +796,7 @@
     },
     {
       "id": "coin",
-      "image": "art/concepts/coin.png",
+      "image": "assets/concepts/coin.png",
       "words": {
         "da-DK": "MØNT",
         "en-US": "COIN",
@@ -809,7 +809,7 @@
     },
     {
       "id": "baby",
-      "image": "art/concepts/baby.png",
+      "image": "assets/concepts/baby.png",
       "words": {
         "da-DK": "BABY",
         "en-US": "BABY",
@@ -822,7 +822,7 @@
     },
     {
       "id": "vase",
-      "image": "art/concepts/vase.png",
+      "image": "assets/concepts/vase.png",
       "words": {
         "da-DK": "VASE",
         "en-US": "VASE",
@@ -835,7 +835,7 @@
     },
     {
       "id": "banana",
-      "image": "art/concepts/banana.png",
+      "image": "assets/concepts/banana.png",
       "words": {
         "da-DK": "BANAN",
         "en-US": "BANANA",
@@ -848,7 +848,7 @@
     },
     {
       "id": "tomato",
-      "image": "art/concepts/tomato.png",
+      "image": "assets/concepts/tomato.png",
       "words": {
         "da-DK": "TOMAT",
         "en-US": "TOMATO",
@@ -861,7 +861,7 @@
     },
     {
       "id": "guitar",
-      "image": "art/concepts/guitar.png",
+      "image": "assets/concepts/guitar.png",
       "words": {
         "da-DK": "GUITAR",
         "en-US": "GUITAR",
@@ -874,7 +874,7 @@
     },
     {
       "id": "lemon",
-      "image": "art/concepts/lemon.png",
+      "image": "assets/concepts/lemon.png",
       "words": {
         "da-DK": "CITRON",
         "en-US": "LEMON",
@@ -887,7 +887,7 @@
     },
     {
       "id": "violin",
-      "image": "art/concepts/violin.png",
+      "image": "assets/concepts/violin.png",
       "words": {
         "da-DK": "VIOLIN",
         "en-US": "VIOLIN",
@@ -900,7 +900,7 @@
     },
     {
       "id": "school",
-      "image": "art/concepts/school.png",
+      "image": "assets/concepts/school.png",
       "words": {
         "da-DK": "SKOLE",
         "en-US": "SCHOOL",
@@ -913,7 +913,7 @@
     },
     {
       "id": "flower",
-      "image": "art/concepts/flower.png",
+      "image": "assets/concepts/flower.png",
       "words": {
         "da-DK": "BLOMST",
         "en-US": "FLOWER",
@@ -926,7 +926,7 @@
     },
     {
       "id": "melon",
-      "image": "art/concepts/melon.png",
+      "image": "assets/concepts/melon.png",
       "words": {
         "da-DK": "MELON",
         "en-US": "MELON",
@@ -939,7 +939,7 @@
     },
     {
       "id": "robot",
-      "image": "art/concepts/robot.png",
+      "image": "assets/concepts/robot.png",
       "words": {
         "da-DK": "ROBOT",
         "en-US": "ROBOT",
@@ -952,7 +952,7 @@
     },
     {
       "id": "dolphin",
-      "image": "art/concepts/dolphin.png",
+      "image": "assets/concepts/dolphin.png",
       "words": {
         "da-DK": "DELFIN",
         "en-US": "DOLPHIN",
@@ -965,7 +965,7 @@
     },
     {
       "id": "penguin",
-      "image": "art/concepts/penguin.png",
+      "image": "assets/concepts/penguin.png",
       "words": {
         "da-DK": "PINGVIN",
         "en-US": "PENGUIN",
@@ -978,7 +978,7 @@
     },
     {
       "id": "giraffe",
-      "image": "art/concepts/giraffe.png",
+      "image": "assets/concepts/giraffe.png",
       "words": {
         "da-DK": "GIRAF",
         "en-US": "GIRAFFE",
@@ -991,7 +991,7 @@
     },
     {
       "id": "balloon",
-      "image": "art/concepts/balloon.png",
+      "image": "assets/concepts/balloon.png",
       "words": {
         "da-DK": "BALLON",
         "en-US": "BALLOON",
@@ -1004,7 +1004,7 @@
     },
     {
       "id": "rocket",
-      "image": "art/concepts/rocket.png",
+      "image": "assets/concepts/rocket.png",
       "words": {
         "da-DK": "RAKET",
         "en-US": "ROCKET",
@@ -1017,7 +1017,7 @@
     },
     {
       "id": "planet",
-      "image": "art/concepts/planet.png",
+      "image": "assets/concepts/planet.png",
       "words": {
         "da-DK": "PLANET",
         "en-US": "PLANET",
@@ -1030,7 +1030,7 @@
     },
     {
       "id": "hammer",
-      "image": "art/concepts/hammer.png",
+      "image": "assets/concepts/hammer.png",
       "words": {
         "da-DK": "HAMMER",
         "en-US": "HAMMER",
@@ -1043,7 +1043,7 @@
     },
     {
       "id": "axe",
-      "image": "art/concepts/axe.png",
+      "image": "assets/concepts/axe.png",
       "words": {
         "da-DK": "ØKSE",
         "en-US": "AXE",
@@ -1056,7 +1056,7 @@
     },
     {
       "id": "bath",
-      "image": "art/concepts/bath.png",
+      "image": "assets/concepts/bath.png",
       "words": {
         "da-DK": "BAD",
         "en-US": "BATH",
@@ -1069,7 +1069,7 @@
     },
     {
       "id": "calf",
-      "image": "art/concepts/calf.png",
+      "image": "assets/concepts/calf.png",
       "words": {
         "da-DK": "KALV",
         "en-US": "CALF",
@@ -1082,7 +1082,7 @@
     },
     {
       "id": "can",
-      "image": "art/concepts/can.png",
+      "image": "assets/concepts/can.png",
       "words": {
         "da-DK": "DÅSE",
         "en-US": "CAN",
@@ -1095,7 +1095,7 @@
     },
     {
       "id": "comb",
-      "image": "art/concepts/comb.png",
+      "image": "assets/concepts/comb.png",
       "words": {
         "da-DK": "KAM",
         "en-US": "COMB",
@@ -1108,7 +1108,7 @@
     },
     {
       "id": "dune",
-      "image": "art/concepts/dune.png",
+      "image": "assets/concepts/dune.png",
       "words": {
         "da-DK": "KLIT",
         "en-US": "DUNE",
@@ -1121,7 +1121,7 @@
     },
     {
       "id": "elf",
-      "image": "art/concepts/elf.png",
+      "image": "assets/concepts/elf.png",
       "words": {
         "da-DK": "ALF",
         "en-US": "ELF",
@@ -1134,7 +1134,7 @@
     },
     {
       "id": "elk",
-      "image": "art/concepts/elk.png",
+      "image": "assets/concepts/elk.png",
       "words": {
         "da-DK": "ELG",
         "en-US": "ELK",
@@ -1147,7 +1147,7 @@
     },
     {
       "id": "eye",
-      "image": "art/concepts/eye.png",
+      "image": "assets/concepts/eye.png",
       "words": {
         "da-DK": "ØJE",
         "en-US": "EYE",
@@ -1160,7 +1160,7 @@
     },
     {
       "id": "gate",
-      "image": "art/concepts/gate.png",
+      "image": "assets/concepts/gate.png",
       "words": {
         "da-DK": "PORT",
         "en-US": "GATE",
@@ -1173,7 +1173,7 @@
     },
     {
       "id": "glue",
-      "image": "art/concepts/glue.png",
+      "image": "assets/concepts/glue.png",
       "words": {
         "da-DK": "LIM",
         "en-US": "GLUE",
@@ -1186,7 +1186,7 @@
     },
     {
       "id": "hair",
-      "image": "art/concepts/hair.png",
+      "image": "assets/concepts/hair.png",
       "words": {
         "da-DK": "HÅR",
         "en-US": "HAIR",
@@ -1199,7 +1199,7 @@
     },
     {
       "id": "jet",
-      "image": "art/concepts/jet.png",
+      "image": "assets/concepts/jet.png",
       "words": {
         "da-DK": "JET",
         "en-US": "JET",
@@ -1212,7 +1212,7 @@
     },
     {
       "id": "knee",
-      "image": "art/concepts/knee.png",
+      "image": "assets/concepts/knee.png",
       "words": {
         "da-DK": "KNÆ",
         "en-US": "KNEE",
@@ -1225,7 +1225,7 @@
     },
     {
       "id": "lamb",
-      "image": "art/concepts/lamb.png",
+      "image": "assets/concepts/lamb.png",
       "words": {
         "da-DK": "LAM",
         "en-US": "LAMB",
@@ -1238,7 +1238,7 @@
     },
     {
       "id": "man",
-      "image": "art/concepts/man.png",
+      "image": "assets/concepts/man.png",
       "words": {
         "da-DK": "MAND",
         "en-US": "MAN",
@@ -1251,7 +1251,7 @@
     },
     {
       "id": "moss",
-      "image": "art/concepts/moss.png",
+      "image": "assets/concepts/moss.png",
       "words": {
         "da-DK": "MOS",
         "en-US": "MOSS",
@@ -1264,7 +1264,7 @@
     },
     {
       "id": "nest",
-      "image": "art/concepts/nest.png",
+      "image": "assets/concepts/nest.png",
       "words": {
         "da-DK": "REDE",
         "en-US": "NEST",
@@ -1277,7 +1277,7 @@
     },
     {
       "id": "nut",
-      "image": "art/concepts/nut.png",
+      "image": "assets/concepts/nut.png",
       "words": {
         "da-DK": "NØD",
         "en-US": "NUT",
@@ -1290,7 +1290,7 @@
     },
     {
       "id": "pony",
-      "image": "art/concepts/pony.png",
+      "image": "assets/concepts/pony.png",
       "words": {
         "da-DK": "PONY",
         "en-US": "PONY",
@@ -1303,7 +1303,7 @@
     },
     {
       "id": "puma",
-      "image": "art/concepts/puma.png",
+      "image": "assets/concepts/puma.png",
       "words": {
         "da-DK": "PUMA",
         "en-US": "PUMA",
@@ -1316,7 +1316,7 @@
     },
     {
       "id": "rice",
-      "image": "art/concepts/rice.png",
+      "image": "assets/concepts/rice.png",
       "words": {
         "da-DK": "RIS",
         "en-US": "RICE",
@@ -1329,7 +1329,7 @@
     },
     {
       "id": "roof",
-      "image": "art/concepts/roof.png",
+      "image": "assets/concepts/roof.png",
       "words": {
         "da-DK": "TAG",
         "en-US": "ROOF",
@@ -1342,7 +1342,7 @@
     },
     {
       "id": "rope",
-      "image": "art/concepts/rope.png",
+      "image": "assets/concepts/rope.png",
       "words": {
         "da-DK": "REB",
         "en-US": "ROPE",
@@ -1355,7 +1355,7 @@
     },
     {
       "id": "saw",
-      "image": "art/concepts/saw.png",
+      "image": "assets/concepts/saw.png",
       "words": {
         "da-DK": "SAV",
         "en-US": "SAW",
@@ -1368,7 +1368,7 @@
     },
     {
       "id": "sea",
-      "image": "art/concepts/sea.png",
+      "image": "assets/concepts/sea.png",
       "words": {
         "da-DK": "HAV",
         "en-US": "SEA",
@@ -1381,7 +1381,7 @@
     },
     {
       "id": "worm",
-      "image": "art/concepts/worm.png",
+      "image": "assets/concepts/worm.png",
       "words": {
         "da-DK": "ORM",
         "en-US": "WORM",
@@ -1394,7 +1394,7 @@
     },
     {
       "id": "yarn",
-      "image": "art/concepts/yarn.png",
+      "image": "assets/concepts/yarn.png",
       "words": {
         "da-DK": "GARN",
         "en-US": "YARN",
@@ -1407,7 +1407,7 @@
     },
     {
       "id": "angel",
-      "image": "art/concepts/angel.png",
+      "image": "assets/concepts/angel.png",
       "words": {
         "da-DK": "ENGEL",
         "en-US": "ANGEL",
@@ -1420,7 +1420,7 @@
     },
     {
       "id": "bean",
-      "image": "art/concepts/bean.png",
+      "image": "assets/concepts/bean.png",
       "words": {
         "da-DK": "BØNNE",
         "en-US": "BEAN",
@@ -1433,7 +1433,7 @@
     },
     {
       "id": "belly",
-      "image": "art/concepts/belly.png",
+      "image": "assets/concepts/belly.png",
       "words": {
         "da-DK": "MAVE",
         "en-US": "BELLY",
@@ -1446,7 +1446,7 @@
     },
     {
       "id": "bench",
-      "image": "art/concepts/bench.png",
+      "image": "assets/concepts/bench.png",
       "words": {
         "da-DK": "BÆNK",
         "en-US": "BENCH",
@@ -1459,7 +1459,7 @@
     },
     {
       "id": "bison",
-      "image": "art/concepts/bison.png",
+      "image": "assets/concepts/bison.png",
       "words": {
         "da-DK": "BISON",
         "en-US": "BISON",
@@ -1472,7 +1472,7 @@
     },
     {
       "id": "block",
-      "image": "art/concepts/block.png",
+      "image": "assets/concepts/block.png",
       "words": {
         "da-DK": "KLODS",
         "en-US": "BLOCK",
@@ -1485,7 +1485,7 @@
     },
     {
       "id": "broom",
-      "image": "art/concepts/broom.png",
+      "image": "assets/concepts/broom.png",
       "words": {
         "da-DK": "KOST",
         "en-US": "BROOM",
@@ -1498,7 +1498,7 @@
     },
     {
       "id": "bush",
-      "image": "art/concepts/bush.png",
+      "image": "assets/concepts/bush.png",
       "words": {
         "da-DK": "BUSK",
         "en-US": "BUSH",
@@ -1511,7 +1511,7 @@
     },
     {
       "id": "canoe",
-      "image": "art/concepts/canoe.png",
+      "image": "assets/concepts/canoe.png",
       "words": {
         "da-DK": "KANO",
         "en-US": "CANOE",
@@ -1524,7 +1524,7 @@
     },
     {
       "id": "card",
-      "image": "art/concepts/card.png",
+      "image": "assets/concepts/card.png",
       "words": {
         "da-DK": "KORT",
         "en-US": "CARD",
@@ -1537,7 +1537,7 @@
     },
     {
       "id": "cave",
-      "image": "art/concepts/cave.png",
+      "image": "assets/concepts/cave.png",
       "words": {
         "da-DK": "HULE",
         "en-US": "CAVE",
@@ -1550,7 +1550,7 @@
     },
     {
       "id": "chain",
-      "image": "art/concepts/chain.png",
+      "image": "assets/concepts/chain.png",
       "words": {
         "da-DK": "KÆDE",
         "en-US": "CHAIN",
@@ -1563,7 +1563,7 @@
     },
     {
       "id": "clown",
-      "image": "art/concepts/clown.png",
+      "image": "assets/concepts/clown.png",
       "words": {
         "da-DK": "KLOVN",
         "en-US": "CLOWN",
@@ -1576,7 +1576,7 @@
     },
     {
       "id": "comet",
-      "image": "art/concepts/comet.png",
+      "image": "assets/concepts/comet.png",
       "words": {
         "da-DK": "KOMET",
         "en-US": "COMET",
@@ -1589,7 +1589,7 @@
     },
     {
       "id": "crow",
-      "image": "art/concepts/crow.png",
+      "image": "assets/concepts/crow.png",
       "words": {
         "da-DK": "KRAGE",
         "en-US": "CROW",
@@ -1602,7 +1602,7 @@
     },
     {
       "id": "donut",
-      "image": "art/concepts/donut.png",
+      "image": "assets/concepts/donut.png",
       "words": {
         "da-DK": "DONUT",
         "en-US": "DONUT",
@@ -1615,7 +1615,7 @@
     },
     {
       "id": "fence",
-      "image": "art/concepts/fence.png",
+      "image": "assets/concepts/fence.png",
       "words": {
         "da-DK": "HEGN",
         "en-US": "FENCE",
@@ -1628,7 +1628,7 @@
     },
     {
       "id": "giant",
-      "image": "art/concepts/giant.png",
+      "image": "assets/concepts/giant.png",
       "words": {
         "da-DK": "KÆMPE",
         "en-US": "GIANT",
@@ -1641,7 +1641,7 @@
     },
     {
       "id": "gnome",
-      "image": "art/concepts/gnome.png",
+      "image": "assets/concepts/gnome.png",
       "words": {
         "da-DK": "NISSE",
         "en-US": "GNOME",
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "hill",
-      "image": "art/concepts/hill.png",
+      "image": "assets/concepts/hill.png",
       "words": {
         "da-DK": "BAKKE",
         "en-US": "HILL",
@@ -1667,7 +1667,7 @@
     },
     {
       "id": "igloo",
-      "image": "art/concepts/igloo.png",
+      "image": "assets/concepts/igloo.png",
       "words": {
         "da-DK": "IGLO",
         "en-US": "IGLOO",
@@ -1680,7 +1680,7 @@
     },
     {
       "id": "llama",
-      "image": "art/concepts/llama.png",
+      "image": "assets/concepts/llama.png",
       "words": {
         "da-DK": "LAMA",
         "en-US": "LLAMA",
@@ -1693,7 +1693,7 @@
     },
     {
       "id": "mouth",
-      "image": "art/concepts/mouth.png",
+      "image": "assets/concepts/mouth.png",
       "words": {
         "da-DK": "MUND",
         "en-US": "MOUTH",
@@ -1706,7 +1706,7 @@
     },
     {
       "id": "otter",
-      "image": "art/concepts/otter.png",
+      "image": "assets/concepts/otter.png",
       "words": {
         "da-DK": "ODDER",
         "en-US": "OTTER",
@@ -1719,7 +1719,7 @@
     },
     {
       "id": "palm",
-      "image": "art/concepts/palm.png",
+      "image": "assets/concepts/palm.png",
       "words": {
         "da-DK": "PALME",
         "en-US": "PALM",
@@ -1732,7 +1732,7 @@
     },
     {
       "id": "pearl",
-      "image": "art/concepts/pearl.png",
+      "image": "assets/concepts/pearl.png",
       "words": {
         "da-DK": "PERLE",
         "en-US": "PEARL",
@@ -1745,7 +1745,7 @@
     },
     {
       "id": "rain",
-      "image": "art/concepts/rain.png",
+      "image": "assets/concepts/rain.png",
       "words": {
         "da-DK": "REGN",
         "en-US": "RAIN",
@@ -1758,7 +1758,7 @@
     },
     {
       "id": "sail",
-      "image": "art/concepts/sail.png",
+      "image": "assets/concepts/sail.png",
       "words": {
         "da-DK": "SEJL",
         "en-US": "SAIL",
@@ -1771,7 +1771,7 @@
     },
     {
       "id": "salad",
-      "image": "art/concepts/salad.png",
+      "image": "assets/concepts/salad.png",
       "words": {
         "da-DK": "SALAT",
         "en-US": "SALAD",
@@ -1784,7 +1784,7 @@
     },
     {
       "id": "shelf",
-      "image": "art/concepts/shelf.png",
+      "image": "assets/concepts/shelf.png",
       "words": {
         "da-DK": "HYLDE",
         "en-US": "SHELF",
@@ -1797,7 +1797,7 @@
     },
     {
       "id": "shop",
-      "image": "art/concepts/shop.png",
+      "image": "assets/concepts/shop.png",
       "words": {
         "da-DK": "BUTIK",
         "en-US": "SHOP",
@@ -1810,7 +1810,7 @@
     },
     {
       "id": "soap",
-      "image": "art/concepts/soap.png",
+      "image": "assets/concepts/soap.png",
       "words": {
         "da-DK": "SÆBE",
         "en-US": "SOAP",
@@ -1823,7 +1823,7 @@
     },
     {
       "id": "storm",
-      "image": "art/concepts/storm.png",
+      "image": "assets/concepts/storm.png",
       "words": {
         "da-DK": "STORM",
         "en-US": "STORM",
@@ -1836,7 +1836,7 @@
     },
     {
       "id": "tooth",
-      "image": "art/concepts/tooth.png",
+      "image": "assets/concepts/tooth.png",
       "words": {
         "da-DK": "TAND",
         "en-US": "TOOTH",
@@ -1849,7 +1849,7 @@
     },
     {
       "id": "wasp",
-      "image": "art/concepts/wasp.png",
+      "image": "assets/concepts/wasp.png",
       "words": {
         "da-DK": "HVEPS",
         "en-US": "WASP",
@@ -1862,7 +1862,7 @@
     },
     {
       "id": "witch",
-      "image": "art/concepts/witch.png",
+      "image": "assets/concepts/witch.png",
       "words": {
         "da-DK": "HEKS",
         "en-US": "WITCH",
@@ -1875,7 +1875,7 @@
     },
     {
       "id": "anchor",
-      "image": "art/concepts/anchor.png",
+      "image": "assets/concepts/anchor.png",
       "words": {
         "da-DK": "ANKER",
         "en-US": "ANCHOR",
@@ -1888,7 +1888,7 @@
     },
     {
       "id": "baker",
-      "image": "art/concepts/baker.png",
+      "image": "assets/concepts/baker.png",
       "words": {
         "da-DK": "BAGER",
         "en-US": "BAKER",
@@ -1901,7 +1901,7 @@
     },
     {
       "id": "beach",
-      "image": "art/concepts/beach.png",
+      "image": "assets/concepts/beach.png",
       "words": {
         "da-DK": "STRAND",
         "en-US": "BEACH",
@@ -1914,7 +1914,7 @@
     },
     {
       "id": "brush",
-      "image": "art/concepts/brush.png",
+      "image": "assets/concepts/brush.png",
       "words": {
         "da-DK": "BØRSTE",
         "en-US": "BRUSH",
@@ -1927,7 +1927,7 @@
     },
     {
       "id": "bucket",
-      "image": "art/concepts/bucket.png",
+      "image": "assets/concepts/bucket.png",
       "words": {
         "da-DK": "SPAND",
         "en-US": "BUCKET",
@@ -1940,7 +1940,7 @@
     },
     {
       "id": "cactus",
-      "image": "art/concepts/cactus.png",
+      "image": "assets/concepts/cactus.png",
       "words": {
         "da-DK": "KAKTUS",
         "en-US": "CACTUS",
@@ -1953,7 +1953,7 @@
     },
     {
       "id": "camera",
-      "image": "art/concepts/camera.png",
+      "image": "assets/concepts/camera.png",
       "words": {
         "da-DK": "KAMERA",
         "en-US": "CAMERA",
@@ -1966,7 +1966,7 @@
     },
     {
       "id": "chalk",
-      "image": "art/concepts/chalk.png",
+      "image": "assets/concepts/chalk.png",
       "words": {
         "da-DK": "KRIDT",
         "en-US": "CHALK",
@@ -1979,7 +1979,7 @@
     },
     {
       "id": "church",
-      "image": "art/concepts/church.png",
+      "image": "assets/concepts/church.png",
       "words": {
         "da-DK": "KIRKE",
         "en-US": "CHURCH",
@@ -1992,7 +1992,7 @@
     },
     {
       "id": "diamond",
-      "image": "art/concepts/diamond.png",
+      "image": "assets/concepts/diamond.png",
       "words": {
         "da-DK": "DIAMANT",
         "en-US": "DIAMOND",
@@ -2005,7 +2005,7 @@
     },
     {
       "id": "dragon",
-      "image": "art/concepts/dragon.png",
+      "image": "assets/concepts/dragon.png",
       "words": {
         "da-DK": "DRAGE",
         "en-US": "DRAGON",
@@ -2018,7 +2018,7 @@
     },
     {
       "id": "drone",
-      "image": "art/concepts/drone.png",
+      "image": "assets/concepts/drone.png",
       "words": {
         "da-DK": "DRONE",
         "en-US": "DRONE",
@@ -2031,7 +2031,7 @@
     },
     {
       "id": "finger",
-      "image": "art/concepts/finger.png",
+      "image": "assets/concepts/finger.png",
       "words": {
         "da-DK": "FINGER",
         "en-US": "FINGER",
@@ -2044,7 +2044,7 @@
     },
     {
       "id": "flute",
-      "image": "art/concepts/flute.png",
+      "image": "assets/concepts/flute.png",
       "words": {
         "da-DK": "FLØJTE",
         "en-US": "FLUTE",
@@ -2057,7 +2057,7 @@
     },
     {
       "id": "globe",
-      "image": "art/concepts/globe.png",
+      "image": "assets/concepts/globe.png",
       "words": {
         "da-DK": "GLOBUS",
         "en-US": "GLOBE",
@@ -2070,7 +2070,7 @@
     },
     {
       "id": "knight",
-      "image": "art/concepts/knight.png",
+      "image": "assets/concepts/knight.png",
       "words": {
         "da-DK": "RIDDER",
         "en-US": "KNIGHT",
@@ -2083,7 +2083,7 @@
     },
     {
       "id": "ladder",
-      "image": "art/concepts/ladder.png",
+      "image": "assets/concepts/ladder.png",
       "words": {
         "da-DK": "STIGE",
         "en-US": "LADDER",
@@ -2096,7 +2096,7 @@
     },
     {
       "id": "leopard",
-      "image": "art/concepts/leopard.png",
+      "image": "assets/concepts/leopard.png",
       "words": {
         "da-DK": "LEOPARD",
         "en-US": "LEOPARD",
@@ -2109,7 +2109,7 @@
     },
     {
       "id": "mirror",
-      "image": "art/concepts/mirror.png",
+      "image": "assets/concepts/mirror.png",
       "words": {
         "da-DK": "SPEJL",
         "en-US": "MIRROR",
@@ -2122,7 +2122,7 @@
     },
     {
       "id": "monster",
-      "image": "art/concepts/monster.png",
+      "image": "assets/concepts/monster.png",
       "words": {
         "da-DK": "MONSTER",
         "en-US": "MONSTER",
@@ -2135,7 +2135,7 @@
     },
     {
       "id": "olive",
-      "image": "art/concepts/olive.png",
+      "image": "assets/concepts/olive.png",
       "words": {
         "da-DK": "OLIVEN",
         "en-US": "OLIVE",
@@ -2148,7 +2148,7 @@
     },
     {
       "id": "paper",
-      "image": "art/concepts/paper.png",
+      "image": "assets/concepts/paper.png",
       "words": {
         "da-DK": "PAPIR",
         "en-US": "PAPER",
@@ -2161,7 +2161,7 @@
     },
     {
       "id": "pasta",
-      "image": "art/concepts/pasta.png",
+      "image": "assets/concepts/pasta.png",
       "words": {
         "da-DK": "PASTA",
         "en-US": "PASTA",
@@ -2174,7 +2174,7 @@
     },
     {
       "id": "piano",
-      "image": "art/concepts/piano.png",
+      "image": "assets/concepts/piano.png",
       "words": {
         "da-DK": "KLAVER",
         "en-US": "PIANO",
@@ -2187,7 +2187,7 @@
     },
     {
       "id": "pirate",
-      "image": "art/concepts/pirate.png",
+      "image": "assets/concepts/pirate.png",
       "words": {
         "da-DK": "PIRAT",
         "en-US": "PIRATE",
@@ -2200,7 +2200,7 @@
     },
     {
       "id": "prince",
-      "image": "art/concepts/prince.png",
+      "image": "assets/concepts/prince.png",
       "words": {
         "da-DK": "PRINS",
         "en-US": "PRINCE",
@@ -2213,7 +2213,7 @@
     },
     {
       "id": "pumpkin",
-      "image": "art/concepts/pumpkin.png",
+      "image": "assets/concepts/pumpkin.png",
       "words": {
         "da-DK": "GRÆSKAR",
         "en-US": "PUMPKIN",
@@ -2226,7 +2226,7 @@
     },
     {
       "id": "spade",
-      "image": "art/concepts/spade.png",
+      "image": "assets/concepts/spade.png",
       "words": {
         "da-DK": "SPADE",
         "en-US": "SPADE",
@@ -2239,7 +2239,7 @@
     },
     {
       "id": "stork",
-      "image": "art/concepts/stork.png",
+      "image": "assets/concepts/stork.png",
       "words": {
         "da-DK": "STORK",
         "en-US": "STORK",
@@ -2252,7 +2252,7 @@
     },
     {
       "id": "sugar",
-      "image": "art/concepts/sugar.png",
+      "image": "assets/concepts/sugar.png",
       "words": {
         "da-DK": "SUKKER",
         "en-US": "SUGAR",
@@ -2265,7 +2265,7 @@
     },
     {
       "id": "thumb",
-      "image": "art/concepts/thumb.png",
+      "image": "assets/concepts/thumb.png",
       "words": {
         "da-DK": "TOMMEL",
         "en-US": "THUMB",
@@ -2278,7 +2278,7 @@
     },
     {
       "id": "torch",
-      "image": "art/concepts/torch.png",
+      "image": "assets/concepts/torch.png",
       "words": {
         "da-DK": "FAKKEL",
         "en-US": "TORCH",
@@ -2291,7 +2291,7 @@
     },
     {
       "id": "tractor",
-      "image": "art/concepts/tractor.png",
+      "image": "assets/concepts/tractor.png",
       "words": {
         "da-DK": "TRAKTOR",
         "en-US": "TRACTOR",
@@ -2304,7 +2304,7 @@
     },
     {
       "id": "tulip",
-      "image": "art/concepts/tulip.png",
+      "image": "assets/concepts/tulip.png",
       "words": {
         "da-DK": "TULIPAN",
         "en-US": "TULIP",
@@ -2317,7 +2317,7 @@
     },
     {
       "id": "waffle",
-      "image": "art/concepts/waffle.png",
+      "image": "assets/concepts/waffle.png",
       "words": {
         "da-DK": "VAFFEL",
         "en-US": "WAFFLE",
@@ -2330,7 +2330,7 @@
     },
     {
       "id": "window",
-      "image": "art/concepts/window.png",
+      "image": "assets/concepts/window.png",
       "words": {
         "da-DK": "VINDUE",
         "en-US": "WINDOW",

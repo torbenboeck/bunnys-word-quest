@@ -28,7 +28,7 @@
 // guarded by name.
 //
 // Usage:
-//   node scripts/trim-sprites.mjs            # trim everything under art/concepts
+//   node scripts/trim-sprites.mjs            # trim everything under assets/concepts
 //   node scripts/trim-sprites.mjs --check    # report only; exit 1 if anything would change
 //   node scripts/trim-sprites.mjs --dir <d>  # alternate sprite directory
 
@@ -41,7 +41,7 @@ const SKIP_MIN = 0.86;    // already-trimmed band: skip (idempotency); floor > t
 const SKIP_MAX = 0.95;    // above this the art is tighter than the ~4% margin asks — re-pad
 
 const args = process.argv.slice(2);
-let dir = "art/concepts";
+let dir = "assets/concepts";
 let checkOnly = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--dir") dir = args[++i];

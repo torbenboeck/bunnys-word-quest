@@ -71,10 +71,10 @@ export function extractPicto() {
 
 // Concept sprites the manifest flags pending:true (T-030: wired into the catalog ahead of
 // their Codex-generated art). Their PNGs are intentionally absent until the art track lands
-// them, so a browser load of art/concepts/<id>.png 404s — handled by the <img> onerror
+// them, so a browser load of assets/concepts/<id>.png 404s — handled by the <img> onerror
 // fallback (T-012). Returns the set of pending basenames ("gnome.png", …).
 export function pendingSpriteBasenames() {
-  const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'art', 'assets.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'assets', '_src', 'assets.json'), 'utf8'));
   return new Set(manifest.assets.filter(a => a.pending && a.file).map(a => a.file.split('/').pop()));
 }
 

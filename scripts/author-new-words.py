@@ -138,22 +138,22 @@ for cid,da,en,de,tags,prompt in C:
     if t is None: r.append("no-tier(da%d en%d de%d)"%(len(da),len(en),len(de)))
     seen.add(cid)
     if r: dropped.append((cid,r))
-    else: ok.append({"id":cid,"image":"art/concepts/%s.png"%cid,"words":words,"difficulty":diff,"tags":[tags],"_p":prompt,"_t":t})
+    else: ok.append({"id":cid,"image":"assets/concepts/%s.png"%cid,"words":words,"difficulty":diff,"tags":[tags],"_p":prompt,"_t":t})
 print("candidates",len(C),"passing",len(ok),"dropped",len(dropped))
 print("tiers",dict(Counter(c["_t"] for c in ok)))
 for cid,r in dropped: print("  DROP",cid,r)
 assert len(ok)==100, "expected 100 got %d"%len(ok)
 TO={"easy":0,"core":1,"long":2}; ok.sort(key=lambda c:(TO[c["_t"]],c["id"]))
 cat=[{"id":c["id"],"image":c["image"],"words":c["words"],"difficulty":c["difficulty"],"tags":c["tags"]} for c in ok]
-(REPO/"art"/"new-concepts-100.json").write_text(json.dumps({"$comment":"100 NEW concepts for T-030 (catalog expansion 80->180). Authored + length/tier/dup-verified. Merge into catalog.json concepts[] AND the inline CATALOG in src/index.src.html (keep catalog-sync green). Tiers by length in ALL three locales: easy 3-4 (difficulty 1), core 4-5 (difficulty 4), long 5-7 (difficulty 9).","concepts":cat},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+(REPO/"assets"/"_src"/"new-concepts-100.json").write_text(json.dumps({"$comment":"100 NEW concepts for T-030 (catalog expansion 80->180). Authored + length/tier/dup-verified. Merge into catalog.json concepts[] AND the inline CATALOG in src/index.src.html (keep catalog-sync green). Tiers by length in ALL three locales: easy 3-4 (difficulty 1), core 4-5 (difficulty 4), long 5-7 (difficulty 9).","concepts":cat},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 man=[{"id":c["id"],"file":c["image"],"type":"icon","size":"1024x1024","background":"transparent","prompt":c["_p"]} for c in ok]
-(REPO/"art"/"new-concepts-100.manifest.json").write_text(json.dumps({"$comment":"Append into art/assets.json 'assets' when T-030 lands; generate via Codex per art/GENERATE-WITH-CODEX.md.","assets":man},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+(REPO/"assets"/"_src"/"new-concepts-100.manifest.json").write_text(json.dumps({"$comment":"Append into assets/_src/assets.json 'assets' when T-030 lands; generate via Codex per assets/_src/GENERATE-WITH-CODEX.md.","assets":man},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 bt={"easy":[],"core":[],"long":[]}
 for c in ok: bt[c["_t"]].append(c)
 L=["# 100 new concepts (T-030 catalog expansion 80 -> 180)","",
 "Authored and **machine-verified** (`scripts/author-new-words.py`): each word is a single uppercase token in its locale alphabet, no ß, and all three locale lengths fall inside one tier. Companion machine files:","",
-"- `art/new-concepts-100.json` — catalog entries to merge into `catalog.json` **and** the inline `CATALOG` (keep catalog-sync green).",
-"- `art/new-concepts-100.manifest.json` — `art/assets.json` entries (image prompts) for the art track.","",
+"- `assets/_src/new-concepts-100.json` — catalog entries to merge into `catalog.json` **and** the inline `CATALOG` (keep catalog-sync green).",
+"- `assets/_src/new-concepts-100.manifest.json` — `assets/_src/assets.json` entries (image prompts) for the art track.","",
 "Tiers: **easy** 3-4 letters (difficulty 1), **core** 4-5 (difficulty 4), **long** 5-7 (difficulty 9) — length holds in da-DK / en-US / de-DE.",""]
 for t in ("easy","core","long"):
     L+=["## %s (%d)"%(t.capitalize(),len(bt[t])),"","| id | da-DK | en-US | de-DE |","|----|-------|-------|-------|"]
@@ -161,5 +161,5 @@ for t in ("easy","core","long"):
         w=c["words"]; L.append("| %s | %s | %s | %s |"%(c["id"],w["da-DK"],w["en-US"],w["de-DE"]))
     L.append("")
 (REPO/"docs"/"new-words-100.md").write_text("\n".join(L)+"\n",encoding="utf-8")
-print("WROTE art/new-concepts-100.json, art/new-concepts-100.manifest.json, docs/new-words-100.md")
+print("WROTE assets/_src/new-concepts-100.json, assets/_src/new-concepts-100.manifest.json, docs/new-words-100.md")
 print("final tiers", {t:len(bt[t]) for t in bt})

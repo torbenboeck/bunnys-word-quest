@@ -10,15 +10,57 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — add a copy as `docs/series-conventions.md`. (1) Make **`main`** the default + production branch and retire the stale `master` (it silently breaks Cloudflare deploys). (2) **One-tree asset layout:** move `art/`'s authoring contents AND the stray **`assets/bunny-style-ref.png`** into **`assets/_src/`**, retire the now-empty `art/`, and make **`deploy.mjs` + the SW precache ship all of `assets/` EXCEPT `assets/_src/`**. (3) `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`; document in `assets/README.md` + CLAUDE.md that `assets/` is ship-only minus `_src/`. One tested PR — build + e2e + dict-sync + validate-assets green, **no broken asset paths**; review per CLAUDE.md.
-
 _Queue drained — every authored task is in `## Done`._ The Round-3 play-test fixes
-(T-019..T-033) have all landed. The one remaining gate is **verification.md row 13**
-(human play-test of look & difficulty) — it never auto-flips. T-033 is a **standing
-routine**, not a one-shot: each future iteration still runs the art-auto-commit check at
-its start (commit pending art-only changes, validate-gated) even though the queue is empty.
+(T-019..T-033) and the conventions alignment (T-034) have all landed. The one remaining
+gate is **verification.md row 13** (human play-test of look & difficulty) — it never
+auto-flips. T-033 is a **standing routine**, not a one-shot: each future iteration still
+runs the art-auto-commit check at its start (commit pending art-only changes, now under
+`assets/concepts/` + `assets/_src/`, validate-gated) even though the queue is empty.
+
+**Human follow-up (T-034 branch governance — the loop cannot push).** The loop renamed the
+LOCAL branch `master` → `main` and updated every in-repo reference (CI trigger, docs). To
+finish making `main` the default + production branch: `git push -u origin main`, set the
+GitHub **default branch** to `main`, delete `origin/master`, set **Cloudflare Pages
+production branch = `main`**, and re-apply branch protection. These are HUMAN actions
+(non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — added a
+      copy as `docs/series-conventions.md`. (1) `main` branch + (2) one-tree asset layout + (3)
+      `.gitignore`/docs. One commit, all gates green, review PASS cycle 2.
+      *(Done: **(2) One-tree asset layout** is the bulk. The 180 runtime concept sprites moved
+      `art/concepts/` → **`assets/concepts/`** (git-mv, history preserved); all authoring files
+      (`assets.json` gen-image manifest, `style.md`, the art-track docs, the T-030 merge inputs,
+      `bunny-style-ref.png`, the Codex `_incomming/` inbox) moved into **`assets/_src/`**; the
+      top-level **`art/` directory is retired**. ~540 path strings rewritten in lockstep
+      (`catalog.json` source-of-truth + the inline `CATALOG` in `src/index.src.html` — dict/
+      catalog-sync holds — + the manifest's `file` fields), plus every path-coupled script
+      (`validate-assets.mjs` `CONCEPT_DIR_RE` scope regex + default-manifest path; `trim-sprites.mjs`
+      default dir; `gen-image.mjs` style/manifest paths; `merge-new-concepts-100.mjs`; the python/ps1
+      authoring one-offs) and every test (`catalog`/`ui`/`helpers`/`png-lib`/`ui-rules` units +
+      `e2e-features` — the synthetic dark-sprite fixture moved under the new scope regex too).
+      New **`scripts/deploy.mjs`** (the tooling continuous-deploy was deferred to T-034 for):
+      copies the runnable set `index.html` + `manifest.webmanifest` + `service-worker.js` +
+      **all of `assets/` EXCEPT `assets/_src/`** (and `*.zip`) + `version.txt` into
+      `deploy/<version>/` + a fresh plain-copy `deploy/latest/` (rm-then-copy → no stale cruft;
+      version guard against a stale build; `_src`-leak assertion). The runtime-cache SW gained an
+      explicit `/_src/` never-cache guard (word-quest uses runtime-cache, not a precache manifest —
+      logged [PROVISIONAL], full precache SW filed in backlog). **(1) Branch:** renamed the LOCAL
+      branch `master` → `main` + updated the CI `push` trigger and docs; the GitHub default /
+      `origin/master` deletion / Cloudflare production-branch switch are HUMAN follow-ups
+      (invariant: the loop never pushes) — documented in `## Tasks` above. **(3)** `.gitignore`
+      gained `*-tmp/` and relocated the `_incomming/` ignore under `assets/_src/`; `assets/README.md`
+      (new) + CLAUDE.md document `assets/` as ship-only minus `_src/`. Gates: 15/15 unit files +
+      build v0.5.0 + validate (360 entries, 0 failures, 3 dark advisories) + engine sweep 360/0 +
+      all 3 e2e suites (0 problems, no page errors → sprites load from the new path) green.
+      Adversarial review: cycle 1 FAIL (one CRITICAL: `deploy.mjs` omitted the root
+      `manifest.webmanifest` that `index.html` links → fixed, plus folded the two non-blocking nits:
+      `author-new-words.py` write paths, stale `art/` comments in src); cycle 2 **PASS**. Resolved
+      the standing T-034 deploy-hygiene backlog item; [PROVISIONAL] entries (sprite dir vs taxonomy,
+      runtime-cache SW vs precache, local-rename-only branch) in `docs/decisions.md`. Committed with
+      explicit paths only. Continuous-deploy: cut v0.6.0 via `deploy.mjs` this iteration — the
+      deferral chain T-023..T-038 lifts now that the tooling + clean layout exist.)*
 
 - [x] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar
       that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without

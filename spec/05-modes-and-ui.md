@@ -173,7 +173,7 @@ advertised in the UI; reachable only by the triple-tap.
 ## Visual style
 Pixel-art, calm palette, friendly. The bunny is **partly reused** from Bunny's Math Quest;
 freeze that sprite/style there first, then this game inherits it. Concept sprites and any new
-art come from the asset pipeline (`art/style.md` locks palette/size; `art/assets.json` lists
+art come from the asset pipeline (`assets/_src/style.md` locks palette/size; `assets/_src/assets.json` lists
 the concepts) and a ChatGPT pixel-art prompt file authored in T-012.
 
 ## Accessibility / age fit

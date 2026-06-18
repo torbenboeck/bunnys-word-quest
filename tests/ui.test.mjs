@@ -91,17 +91,17 @@ test('PIXEL_PICTO maps are well-formed 16x16 with only palette characters', () =
   }
 });
 
-test('T-012/T-030: every non-pending concept ships its sprite — art/concepts/<id>.png, exactly 1:1', () => {
+test('T-012/T-030: every non-pending concept ships its sprite — assets/concepts/<id>.png, exactly 1:1', () => {
   // validate-assets.mjs is the art gate (verification row 11); this pins the same 1:1
   // contract inside `npm test` so a deleted/renamed sprite fails the prebuild too.
   // T-030 wired 100 new concepts ahead of their Codex-generated art: the manifest marks
   // those entries pending:true, so the on-disk sprite is expected to be ABSENT until the
   // art track lands it. The 1:1/no-orphan guarantee still holds for the live (non-pending)
   // set — every present PNG maps to a concept, and every non-pending concept has its PNG.
-  const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'art', 'assets.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'assets', '_src', 'assets.json'), 'utf8'));
   const pendingImages = new Set(manifest.assets.filter(a => a.pending && a.file).map(a => a.file));
   for (const c of CATALOG) {
-    assert.strictEqual(c.image, `art/concepts/${c.id}.png`,
+    assert.strictEqual(c.image, `assets/concepts/${c.id}.png`,
       `${c.id}: catalog image must be the canonical sprite path`);
     if (pendingImages.has(c.image)) continue; // art not generated yet — see T-030/T-031
     assert.ok(fs.existsSync(path.join(REPO, ...c.image.split('/'))),
@@ -112,7 +112,7 @@ test('T-012/T-030: every non-pending concept ships its sprite — art/concepts/<
   // orphan, so we don't require the file set to equal the non-pending set, only to be a subset
   // of all concept ids. Once every pending flag clears this reduces to the exact 1:1 coverage.
   const conceptFiles = new Set(CATALOG.map(c => `${c.id}.png`));
-  const files = fs.readdirSync(path.join(REPO, 'art', 'concepts')).filter(f => f.endsWith('.png'));
+  const files = fs.readdirSync(path.join(REPO, 'assets', 'concepts')).filter(f => f.endsWith('.png'));
   for (const f of files) {
     assert.ok(conceptFiles.has(f), `orphan file in concept image dir: ${f} (no catalog concept references it)`);
   }
@@ -124,7 +124,7 @@ test('T-012: the HUD picture is the catalog sprite <img>; the word appears only 
   const picto = root.querySelector('[data-picto]');
   const img = picto.querySelector('img');
   assert.ok(img, 'the picture renders as an <img>');
-  assert.strictEqual(img.getAttribute('src'), `art/concepts/${word.concept}.png`,
+  assert.strictEqual(img.getAttribute('src'), `assets/concepts/${word.concept}.png`,
     'the img src is the active concept\'s catalog sprite');
   assert.strictEqual(img.alt, '', 'img stays alt="" — the label lives once, on the role="img" box');
   assert.strictEqual(picto.getAttribute('aria-label'), word.word, 'the word is the aria-label');

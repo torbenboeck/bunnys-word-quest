@@ -48,7 +48,7 @@ test('validate-assets WARNS (never FAILs, still exits 0) on a dark concept sprit
   // on whichever shipped sprite happens to be dark. The avg-luminance unit tests above cover
   // the metric; this covers the validator's warn-not-fail behaviour end to end.
   const tmp = join(REPO, '.tmp-png-lib-test');
-  const conceptDir = join(tmp, 'art', 'concepts');
+  const conceptDir = join(tmp, 'assets', 'concepts');
   try {
     await mkdir(conceptDir, { recursive: true });
     // 64x64, every pixel opaque dark grey: avg luminance 20 (<< the 60 WARN threshold) and
@@ -61,8 +61,8 @@ test('validate-assets WARNS (never FAILs, still exits 0) on a dark concept sprit
     }
     await writeFile(join(conceptDir, 'darkfixture.png'), encodePng({ width: n, height: n, data }));
     // Relative, forward-slash path so validate-assets' orphan check reconstructs it exactly
-    // (dirname + "/" + basename === image), and the path matches its art/concepts/ scope regex.
-    const image = '.tmp-png-lib-test/art/concepts/darkfixture.png';
+    // (dirname + "/" + basename === image), and the path matches its assets/concepts/ scope regex.
+    const image = '.tmp-png-lib-test/assets/concepts/darkfixture.png';
     await writeFile(join(tmp, 'catalog.json'),
       JSON.stringify({ concepts: [{ id: 'darkfixture', image }] }));
 

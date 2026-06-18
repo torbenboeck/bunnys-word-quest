@@ -18,7 +18,7 @@
 //   - no two concepts share an image file (1:1 by id)
 //   - no orphan files under the concept image directory ("exactly one image per catalog id")
 //
-// Concept-sprite coverage gate (T-017): any PNG under art/concepts/ must have an opaque
+// Concept-sprite coverage gate (T-017): any PNG under assets/concepts/ must have an opaque
 // bounding box spanning >= 85% of the canvas edge, else FAIL — the regression guard for
 // scripts/trim-sprites.mjs (untrimmed gpt-image output floats at ~19-36%). Scoped by
 // path so the bunny frame sheet (assets/) is never measured.
@@ -31,7 +31,7 @@
 // Node-only, zero dependencies (PNG decoding lives in scripts/lib/png.mjs).
 //
 // Usage:
-//   node scripts/validate-assets.mjs [--manifest art/assets.json] [--catalog catalog.json] [--strict]
+//   node scripts/validate-assets.mjs [--manifest assets/_src/assets.json] [--catalog catalog.json] [--strict]
 //   With no explicit --manifest/--catalog, both defaults are checked when present
 //   (at least one must exist — fail-closed).
 //   --strict  => "pending" 3D entries are treated as failures too (release gate).
@@ -58,7 +58,7 @@ const MIN_BBOX_SPAN = 0.85;
 // T-018 darkness advisory: avg opaque luminance below this earns a WARNING (the UI's
 // light picto backdrop keeps such art visible, but new art this dark deserves a look).
 const MIN_AVG_LUMINANCE = 60;
-const CONCEPT_DIR_RE = /(^|[\\/])art[\\/]concepts[\\/]/;
+const CONCEPT_DIR_RE = /(^|[\\/])assets[\\/]concepts[\\/]/;
 
 const exists = (p) => access(p).then(() => true, () => false);
 const fails = [];
@@ -185,11 +185,11 @@ async function checkCatalog(path, pendingFiles = new Set()) {
 async function main() {
   // Default (no explicit flags): validate whichever of the two standard inputs exist.
   if (!explicit) {
-    if (await exists("art/assets.json")) manifestPath = "art/assets.json";
+    if (await exists("assets/_src/assets.json")) manifestPath = "assets/_src/assets.json";
     if (await exists("catalog.json")) catalogPath = "catalog.json";
   }
   if (!manifestPath && !catalogPath) {
-    console.error("validate-assets: nothing to validate (no art/assets.json, no catalog.json)");
+    console.error("validate-assets: nothing to validate (no assets/_src/assets.json, no catalog.json)");
     process.exit(1);
   }
 

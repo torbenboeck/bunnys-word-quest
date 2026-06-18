@@ -1,18 +1,18 @@
 // One-off T-030 merge helper: integrate the 100 machine-verified new concepts
-// (art/new-concepts-100.json + .manifest.json) into the three live artifacts —
+// (assets/_src/new-concepts-100.json + .manifest.json) into the three live artifacts —
 // catalog.json (source of truth), the inline CATALOG in src/index.src.html, and
-// art/assets.json (manifest, marked pending:true until Codex generates the sprites).
+// assets/_src/assets.json (manifest, marked pending:true until Codex generates the sprites).
 // Each write preserves the target file's existing EOL/formatting for a minimal diff.
 // Idempotent guard: refuses to run if any new id is already present.
 import fs from 'node:fs';
 
-const nw = JSON.parse(fs.readFileSync('art/new-concepts-100.json', 'utf8')).concepts;
-const man = JSON.parse(fs.readFileSync('art/new-concepts-100.manifest.json', 'utf8')).assets;
+const nw = JSON.parse(fs.readFileSync('assets/_src/new-concepts-100.json', 'utf8')).concepts;
+const man = JSON.parse(fs.readFileSync('assets/_src/new-concepts-100.manifest.json', 'utf8')).assets;
 
 // ---------- 1) catalog.json (CRLF, JSON.stringify(…,2) format) ----------
 const catObj = JSON.parse(fs.readFileSync('catalog.json', 'utf8'));
 catObj.$comment =
-  'SOURCE OF TRUTH for the binding concept catalog (spec/02-content-catalog.md). T-030 expansion: 180 concepts, tiered 52 easy (3-4 letters, difficulty 1) / 76 core (4-5, difficulty 4) / 52 long (5-7, difficulty 9); lengths hold in ALL three locales. Must stay content-identical with the inline CATALOG in src/index.src.html — tests/catalog.test.mjs enforces the sync and every curation rule (single token per locale, uppercase locale alphabet, no SS-for-ß tile, one image per concept). Sprites for the 100 T-030 ids come from the Codex art track (art/GENERATE-WITH-CODEX.md); their art/assets.json entries are pending:true so validate-assets.mjs warns (not fails) until the PNGs land.';
+  'SOURCE OF TRUTH for the binding concept catalog (spec/02-content-catalog.md). T-030 expansion: 180 concepts, tiered 52 easy (3-4 letters, difficulty 1) / 76 core (4-5, difficulty 4) / 52 long (5-7, difficulty 9); lengths hold in ALL three locales. Must stay content-identical with the inline CATALOG in src/index.src.html — tests/catalog.test.mjs enforces the sync and every curation rule (single token per locale, uppercase locale alphabet, no SS-for-ß tile, one image per concept). Sprites for the 100 T-030 ids come from the Codex art track (assets/_src/GENERATE-WITH-CODEX.md); their assets/_src/assets.json entries are pending:true so validate-assets.mjs warns (not fails) until the PNGs land.';
 const beforeIds = new Set(catObj.concepts.map(c => c.id));
 for (const c of nw) {
   if (beforeIds.has(c.id)) throw new Error('duplicate id ' + c.id);
@@ -21,8 +21,8 @@ for (const c of nw) {
 fs.writeFileSync('catalog.json', JSON.stringify(catObj, null, 2).replace(/\n/g, '\r\n') + '\r\n');
 console.log('catalog.json concepts now', catObj.concepts.length);
 
-// ---------- 2) art/assets.json (LF, compact one-line entries; append pending) ----------
-let assets = fs.readFileSync('art/assets.json', 'utf8');
+// ---------- 2) assets/_src/assets.json (LF, compact one-line entries; append pending) ----------
+let assets = fs.readFileSync('assets/_src/assets.json', 'utf8');
 assets = assets.replace(
   'gen-image manifest for the 80 concept sprites.',
   'gen-image manifest for the 180 concept sprites (80 launch + 100 T-030; the latter carry pending:true until the Codex art track generates them).'
@@ -38,9 +38,9 @@ const idx = assets.lastIndexOf(marker);
 if (idx < 0) throw new Error('assets close marker not found');
 const head = assets.slice(0, idx); // ends right after the last existing entry "… }"
 const tail = assets.endsWith('\n') ? '\n' : '';
-fs.writeFileSync('art/assets.json', head + ',\n' + newLines.join(',\n') + marker + tail);
-const reparsed = JSON.parse(fs.readFileSync('art/assets.json', 'utf8'));
-console.log('art/assets.json assets now', reparsed.assets.length,
+fs.writeFileSync('assets/_src/assets.json', head + ',\n' + newLines.join(',\n') + marker + tail);
+const reparsed = JSON.parse(fs.readFileSync('assets/_src/assets.json', 'utf8'));
+console.log('assets/_src/assets.json assets now', reparsed.assets.length,
   '| last entry pending:', reparsed.assets[reparsed.assets.length - 1].pending);
 
 // ---------- 3) inline CATALOG in src/index.src.html ----------

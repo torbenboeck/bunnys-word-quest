@@ -34,7 +34,7 @@ test('every concept: unique id, image, all three locale words, difficulty (no pa
   assert.strictEqual(new Set(CATALOG.map(c => c.id)).size, CATALOG.length, 'ids must be unique');
   for (const c of CATALOG) {
     assert.match(c.id, /^[a-z][a-z0-9-]*$/, `${c.id}: id must match the schema concept pattern`);
-    assert.strictEqual(c.image, `art/concepts/${c.id}.png`,
+    assert.strictEqual(c.image, `assets/concepts/${c.id}.png`,
       `${c.id}: exactly one image per concept, keyed by id (1:1 rule, spec/02)`);
     assert.ok([1, 4, 9].includes(c.difficulty), `${c.id}: difficulty must be a tier entry point (1/4/9)`);
     for (const loc of LOCALES) {

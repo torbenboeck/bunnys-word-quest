@@ -1,5 +1,5 @@
 > **FALLBACK ROUTE.** The primary art track is now Codex's own (native) image generation
-> with the bunny as a style reference — see `art/GENERATE-WITH-CODEX.md`. Use this manual
+> with the bunny as a style reference — see `assets/_src/GENERATE-WITH-CODEX.md`. Use this manual
 > ChatGPT route only for hand-generating a few sprites.
 
 # Concept-image prompt (ChatGPT / GPT-4o) — INDIVIDUAL transparent images
@@ -8,7 +8,7 @@ This replaces the old contact-sheet approach. Generate **one object per image, e
 transparent background** — no grids, no labels, no cutting/keying afterward. Paste the **Style
 brief** once into a fresh chat (with the bunny mascot uploaded as the style reference), then ask
 for a handful of objects at a time; ChatGPT returns one transparent PNG per object that you save
-straight to `art/concepts/<id>.png`.
+straight to `assets/concepts/<id>.png`.
 
 ---
 
@@ -53,7 +53,7 @@ apple — a single round red apple with a stem and one leaf
 bread — a warm loaf of bread
 dog  — a friendly sitting dog with floppy ears and a collar (a dog, NOT a bear)
 ```
-Save each returned PNG as `art/concepts/<id>.png` (exact lowercase id). Because each is already
+Save each returned PNG as `assets/concepts/<id>.png` (exact lowercase id). Because each is already
 one transparent object, there's nothing to split or key — just drop them in.
 
 ## Re-do list (the artifact-laden ones, from the play-test)
@@ -67,5 +67,5 @@ every artifact we hit with the contact-sheet route.)
 
 ## Coverage
 `node scripts/validate-assets.mjs` stays the gate: every catalog `id` needs
-`art/concepts/<id>.png`, transparent and correctly sized. Same flow for the **100 new words**
+`assets/concepts/<id>.png`, transparent and correctly sized. Same flow for the **100 new words**
 once their catalog entries exist (T-030) — feed their ids/descriptions the same way.

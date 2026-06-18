@@ -10,7 +10,7 @@ A single curated list. Each concept:
 ```jsonc
 {
   "id": "hat",                 // stable, locale-neutral key
-  "image": "art/concepts/hat.png",   // shared pixel-art sprite
+  "image": "assets/concepts/hat.png",   // shared pixel-art sprite
   "words": { "da-DK": "HAT", "en-US": "HAT", "de-DE": "HUT" },
   "difficulty": 1,             // 1..N, drives when it can appear
   "tags": ["clothing"]         // optional, for themed levels later
@@ -45,7 +45,7 @@ Length is measured **per locale** (a concept only counts for a tier if it fits i
 - **No offensive or sensitive content.** Nothing scary, violent, sexual, discriminatory, or
   otherwise inappropriate for ages ~5–9.
 - **Every concept has an image (1:1).** No concept ships without its sprite; the asset prompt
-  (`art/CONCEPT-IMAGE-PROMPT.md`) must produce exactly one image per catalog id, and
+  (`assets/_src/CONCEPT-IMAGE-PROMPT.md`) must produce exactly one image per catalog id, and
   `validate-assets.mjs` fails if any is missing. `[DECISION — T-030]` Exception for catalog
   growth wired ahead of art: a manifest entry marked `"pending": true` (the concept is in the
   catalog but its Codex-generated sprite has not landed yet) downgrades a *missing* sprite to a

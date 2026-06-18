@@ -6,7 +6,7 @@
   The two games share the bunny avatar, the score badge, the PWA icons and the studio
   logo. This copies those (NOT math-specific art like the mystery tile) into this repo's
   assets/ folder so the word game inherits the established look. Concept-object sprites are
-  separate — those are generated via art/CONCEPT-IMAGE-PROMPT.md into art/concepts/.
+  separate — those are generated via assets/_src/CONCEPT-IMAGE-PROMPT.md into assets/concepts/.
 
   Safe to re-run (overwrites). Binary files; the Codex review hook omits binaries, so this
   won't bloat reviews. If the autonomous loop is running, prefer running this at a pause
@@ -55,4 +55,4 @@ foreach ($f in $files) {
 }
 Write-Host ""
 Write-Host "Copied $copied shared asset(s) into assets/." -ForegroundColor Green
-Write-Host "Concept-object sprites are generated separately into art/concepts/ via art/CONCEPT-IMAGE-PROMPT.md."
+Write-Host "Concept-object sprites are generated separately into assets/concepts/ via assets/_src/CONCEPT-IMAGE-PROMPT.md."

@@ -122,7 +122,7 @@ if errors:
 concepts = [
     {
         "id": cid,
-        "image": f"art/concepts/{cid}.png",
+        "image": f"assets/concepts/{cid}.png",
         "words": {"da-DK": da, "en-US": en, "de-DE": de},
         "difficulty": diff,
         "tags": [tag],
@@ -130,7 +130,7 @@ concepts = [
     for cid, da, en, de, diff, tag in C
 ]
 doc = {
-    "$comment": "SOURCE OF TRUTH for the binding concept catalog (spec/02-content-catalog.md, T-006): 80 concepts, tiered 24 easy (3-4 letters, difficulty 1) / 40 core (4-5, difficulty 4) / 16 long (5-7, difficulty 9); lengths hold in ALL three locales. Must stay content-identical with the inline CATALOG in src/index.src.html — tests/catalog.test.mjs enforces the sync and every curation rule (single token per locale, uppercase locale alphabet, no ß, one image per concept). Images land in T-012 via art/CONCEPT-IMAGE-PROMPT.md; scripts/validate-assets.mjs checks the 1:1 coverage then.",
+    "$comment": "SOURCE OF TRUTH for the binding concept catalog (spec/02-content-catalog.md, T-006): 80 concepts, tiered 24 easy (3-4 letters, difficulty 1) / 40 core (4-5, difficulty 4) / 16 long (5-7, difficulty 9); lengths hold in ALL three locales. Must stay content-identical with the inline CATALOG in src/index.src.html — tests/catalog.test.mjs enforces the sync and every curation rule (single token per locale, uppercase locale alphabet, no ß, one image per concept). Images land in T-012 via assets/_src/CONCEPT-IMAGE-PROMPT.md; scripts/validate-assets.mjs checks the 1:1 coverage then.",
     "concepts": concepts,
 }
 with open("catalog.json", "w", encoding="utf-8", newline="\n") as f:

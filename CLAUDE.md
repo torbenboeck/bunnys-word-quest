@@ -47,16 +47,18 @@ State lives in **files and git**, not in context. Each Ralph iteration starts fr
 - **Continuous deploy (user call, 2026-06-12):** after EVERY task that lands (review PASS +
   local commit), immediately run the `/deploy` mechanics (`docs/ship-deploy-workflow.md`,
   `.claude/commands/deploy.md`) in the same iteration: bump **patch** (bugfix) / **minor**
-  (feature) in `package.json`, rebuild (prebuild = tests, never bypass), copy the runnable
-  set — `index.html` **plus the external runtime assets** (`art/concepts/`, `assets/`) — into
-  `deploy/<version>/`, write `version.txt`, re-point `deploy/latest/` as a **plain copy**
-  (never a symlink/junction), commit with **explicit paths only**. The human play-tests
-  `deploy/latest/index.html` continuously. This standing instruction supersedes deploy.md's
-  "ship never auto-triggers deploy" note.
+  (feature) in `package.json`, rebuild (prebuild = tests, never bypass), then run
+  `node scripts/deploy.mjs` — it copies the runnable set (`index.html` **plus all of
+  `assets/` EXCEPT the authoring tree `assets/_src/`**) into `deploy/<version>/`, writes
+  `version.txt`, and re-points `deploy/latest/` as a **plain copy** (never a symlink/junction).
+  Commit with **explicit paths only**. The human play-tests `deploy/latest/index.html`
+  continuously. This standing instruction supersedes deploy.md's "ship never auto-triggers
+  deploy" note.
 - **Art auto-commit (user call, 2026-06-15):** sprites come from the Codex art track (see
-  `art/GENERATE-WITH-CODEX.md`), not the loop. But the loop now **owns committing them**: at the
+  `assets/_src/GENERATE-WITH-CODEX.md`), not the loop. But the loop now **owns committing them**: at the
   start of each iteration, if the working tree has pending **art-only** changes (paths under
-  `art/concepts/`, `art/assets.json`, `assets/` — and nothing else), run `node
+  `assets/concepts/` or `assets/_src/` — the sprite tree + its authoring manifest, and nothing
+  else), run `node
   scripts/trim-sprites.mjs` then `node scripts/validate-assets.mjs`; if validate is green, commit
   those paths with **explicit paths only** (never `git add -A`), message
   `chore(art): commit Codex-generated sprites`. Art-only commits are gated by `validate-assets`
@@ -76,6 +78,13 @@ State lives in **files and git**, not in context. Each Ralph iteration starts fr
   content is language-specific** (unlike numbers) — see `spec/02-content-catalog.md`.
 - **localStorage** keys `bunnys-word-quest-*`; ship a `migrateLocalStorage()` chain if keys
   evolve. Mobile-first: tap an adjacent cell to move (8-dir), arrows/WASD on desktop.
+- **One-tree asset layout (T-034, per `docs/series-conventions.md` §3).** `assets/` is the
+  single runtime asset tree — concept sprites in `assets/concepts/`, app icons in
+  `assets/icons/`, logos/sheets loose at the root of `assets/`. **`assets/_src/` is
+  authoring-only** (gen-image manifest `assets.json`, `style.md`, prompt docs, the bunny
+  style-ref, the Codex `_incomming/` inbox) and is **never shipped**. `scripts/deploy.mjs`
+  ships **all of `assets/` EXCEPT `assets/_src/`**; the SW never caches `/_src/`. There is no
+  top-level `art/` directory — it was retired into this tree.
 
 ## Shared code with Bunny's Math Quest
 For now this is a **fork** — separate repo, copy bug-fixes by hand when they apply. Do **not**
@@ -89,7 +98,7 @@ solver scaffolding) into a kit both inline at build time. See `spec/06-shared-ki
 - **Stay in the repo.** No out-of-repo writes; no secrets; no pipe-to-shell, sudo, destructive rm/reset.
 - **Never commit red.** Tests + build green AND adversarial-review `VERDICT: PASS` before any
   commit (`bash scripts/codex-review.sh` — Claude Code headless by default; `REVIEW_CMD` overrides).
-  **One carve-out:** art-only commits (paths under `art/concepts/`, `art/assets.json`, `assets/`
+  **One carve-out:** art-only commits (paths under `assets/concepts/` or `assets/_src/`
   and nothing else) are gated by `validate-assets.mjs` green instead of the code review — see
   Working mode "art auto-commit". Any non-art path in the diff → full review applies.
 - **Determinism.** Campaign/preset levels are a pure function of difficulty `d` (+ locale). No wall-clock in generation.
@@ -108,7 +117,7 @@ solver scaffolding) into a kit both inline at build time. See `spec/06-shared-ki
 - Mechanic & rules → `spec/01-mechanics.md`. Content/i18n → `spec/02-content-catalog.md`.
 - Generation + oracle → `spec/03-generation.md`. Difficulty → `spec/04-difficulty.md`.
 - Modes/UI (incl. hangman quiz + help flow) → `spec/05-modes-and-ui.md`.
-- Assets (pixel-art, ChatGPT prompt file) → `art/style.md` + `art/assets.json` (added when bunny style is frozen).
+- Assets (pixel-art, ChatGPT prompt file) → `assets/_src/style.md` + `assets/_src/assets.json` (added when bunny style is frozen).
 
 ## Runtime
 <!-- Node 22+. Bootstrap: copy the harness (ralph.*, hooks, codex-review.sh, gen-image.mjs,

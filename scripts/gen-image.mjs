@@ -2,7 +2,7 @@
 // gen-image.mjs — generic, provider-pluggable game-asset generator.
 //
 // This is engine- and genre-agnostic. The visual style is NOT hardcoded here:
-// it is read per-project from an art-direction file (default art/style.md), which is
+// it is read per-project from an art-direction file (default assets/_src/style.md), which is
 // itself derived from the game's spec/. Swapping the game means swapping that file,
 // not editing this script.
 //
@@ -15,15 +15,15 @@
 // Node-only, zero dependencies.
 //
 // Style reference (the look-matching lever): when a reference PNG exists (default
-// assets/bunny-style-ref.png), the openai provider uses the images/EDITS endpoint and
+// assets/_src/bunny-style-ref.png), the openai provider uses the images/EDITS endpoint and
 // feeds the mascot as a STYLE reference, so new objects inherit its shading/palette/
 // outline instead of coming out flat (plain text-to-image). Disable with --no-ref.
 //
 // Usage:
-//   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest art/assets.json
-//   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest art/assets.json --only apple,dog,taxi   # pilot
+//   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest assets/_src/assets.json
+//   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs --manifest assets/_src/assets.json --only apple,dog,taxi   # pilot
 //   OPENAI_API_KEY=sk-...  node scripts/gen-image.mjs "<prompt>" path/out.png 1024x1024
-//   node scripts/gen-image.mjs --manifest art/assets.json --dry-run   # plan only, no API calls
+//   node scripts/gen-image.mjs --manifest assets/_src/assets.json --dry-run   # plan only, no API calls
 //
 // Flags: --only <id,id>  (subset)   --force (regen existing)   --no-ref (plain text-to-image)
 //        --dry-run (plan only)      --provider <name>
@@ -34,10 +34,10 @@
 //   IMAGE_MODEL     default "gpt-image-1".
 //   IMAGE_SIZE      default "1024x1024" — used when an entry/arg omits a size.
 //   IMAGE_QUALITY   default "high" (low|medium|high|auto).
-//   STYLE_REF       style-reference image path (default assets/bunny-style-ref.png).
-//   ART_STYLE_FILE  default "art/style.md" then "art/style.txt" — the shared style preamble.
+//   STYLE_REF       style-reference image path (default assets/_src/bunny-style-ref.png).
+//   ART_STYLE_FILE  default "assets/_src/style.md" then "assets/_src/style.txt" — the shared style preamble.
 //
-// Manifest (art/assets.json) — either a plain JSON array of entries, or an object:
+// Manifest (assets/_src/assets.json) — either a plain JSON array of entries, or an object:
 //   { "style": "<optional inline style override>", "assets": [ <entry>, ... ] }
 //
 // Entry shape:
@@ -63,13 +63,13 @@ import { dirname, extname } from "node:path";
 const MODEL = process.env.IMAGE_MODEL || "gpt-image-1";
 const DEFAULT_SIZE = process.env.IMAGE_SIZE || "1024x1024";
 const QUALITY = process.env.IMAGE_QUALITY || "high"; // low|medium|high|auto (gpt-image-1)
-const STYLE_FILES = [process.env.ART_STYLE_FILE, "art/style.md", "art/style.txt"].filter(Boolean);
+const STYLE_FILES = [process.env.ART_STYLE_FILE, "assets/_src/style.md", "assets/_src/style.txt"].filter(Boolean);
 
 // Style reference: the single biggest lever for matching the mascot's look. When a
 // reference image exists, the openai provider uses the images/EDITS endpoint and feeds
 // the bunny as a STYLE reference, instead of plain text-to-image (which came out flat).
 // Override with STYLE_REF=<path>, or disable per-run with --no-ref.
-const STYLE_REF_FILES = [process.env.STYLE_REF, "assets/bunny-style-ref.png", "art/style-ref.png"].filter(Boolean);
+const STYLE_REF_FILES = [process.env.STYLE_REF, "assets/_src/bunny-style-ref.png", "assets/_src/style-ref.png"].filter(Boolean);
 
 // Prepended to the content prompt on the edits path: pin the attached image to STYLE only,
 // forbid echoing the rabbit, demand one clean transparent object.
@@ -188,8 +188,8 @@ async function manualModel(entry, ctx) {
   const note = `- [ ] ${entry.id || ctx.out} — ${ctx.out}\n      prompt: ${entry.prompt}\n`;
   if (ctx.dryRun) { console.log(`  [dry-run] manual-3d TODO -> ${ctx.out}`); return; }
   await mkdir(dirname(ctx.out), { recursive: true });
-  await appendFile("art/3d-todo.md", note).catch(() => {});
-  console.log(`  3d slot recorded (manual provider): ${ctx.out} — see art/3d-todo.md`);
+  await appendFile("assets/_src/3d-todo.md", note).catch(() => {});
+  console.log(`  3d slot recorded (manual provider): ${ctx.out} — see assets/_src/3d-todo.md`);
 }
 
 const PROVIDERS = {
@@ -219,7 +219,7 @@ async function runManifest(path, opts) {
   if (!Array.isArray(items)) die("manifest must be a JSON array, or an object with an 'assets' array");
 
   const globalStyle = await loadGlobalStyle(inlineStyle);
-  if (!globalStyle) console.warn("  (note: no art style found — set art/style.md or pass an inline 'style'. Prompts used as-is.)");
+  if (!globalStyle) console.warn("  (note: no art style found — set assets/_src/style.md or pass an inline 'style'. Prompts used as-is.)");
 
   const only = opts.only && opts.only.length ? new Set(opts.only) : null;
   const selected = only ? items.filter((e) => only.has(e.id)) : items;

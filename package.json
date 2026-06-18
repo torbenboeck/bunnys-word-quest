@@ -7,7 +7,8 @@
     "build": "node build.mjs",
     "test": "cd tests && node --test",
     "test:e2e": "cd tests && node e2e-play.mjs && node e2e-features.mjs && node e2e-mobile.mjs",
-    "prebuild": "npm test"
+    "prebuild": "npm test",
+    "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {
     "javascript-obfuscator": "^4.1.1",

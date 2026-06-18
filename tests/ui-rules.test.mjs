@@ -133,7 +133,7 @@ test('rules content: 5 illustrated rows, icons decorative, picture never the wor
   }
   // the worked example: the hat sprite + its da-DK word as letter tiles
   const img = rows[0].querySelector('img');
-  assert.strictEqual(img.getAttribute('src'), 'art/concepts/hat.png', 'row 1 shows the hat sprite');
+  assert.strictEqual(img.getAttribute('src'), 'assets/concepts/hat.png', 'row 1 shows the hat sprite');
   const tiles = rows[1].querySelectorAll('.cell');
   assert.deepStrictEqual(tiles.map(c => c.textContent), ['H', 'A', 'T'],
     'row 2 spells the locale word for hat');

@@ -5,23 +5,16 @@ later without large blast-radius, and not blocking other tasks. Newest first. Ea
 task id · the finding · why it was safe to defer · suggested fix. Review these with the
 human at the end alongside docs/decisions.md.
 
-- **T-034** · Deploy area is inconsistent and unscripted — fold the cleanup into T-034's
-  `deploy.mjs` work. Found while attempting the T-035 continuous-deploy cut (2026-06-17):
-  (a) **both** `deploy/0.5.0/` **and** `deploy/latest/` carry **doubly-nested cruft** —
-  `art/concepts/concepts/*.png` and `assets/assets/*` — *alongside* the correct flat copies
-  (`art/concepts/*.png` ×180, `assets/*.png`). The flat copies resolve the `index.html` refs, so
-  **both directories still render**; the nesting is harmless dead-weight bloat, not a render-breaker
-  (`0.5.0` has the full 180 nested, `latest` a partial 43). (b) `deploy/latest/` additionally
-  carries a stray `bunny-word.zip` with no provenance; (c) there is no deploy script, so a hand
-  `cp -r art …` pulls the whole authoring tree (`art/_incomming/` raw sheets, `*.md`, `*.json`,
-  `style.md`) into the release instead of just `art/concepts/`. Why deferred: both deploy dirs
-  render (the human's `deploy/latest/` play-test target works), and T-034 already owns adding
-  `deploy.mjs` + the one-tree asset-layout fix (`assets/_src/`) + SW-precache shipping — the correct
-  place to define the canonical runnable set once. Suggested fix (in T-034): `deploy.mjs` copies
-  exactly `index.html` + `manifest.webmanifest` + `service-worker.js` + `art/concepts/` +
-  `assets/` (minus `assets/_src/`) + `version.txt`, flat; re-points `deploy/latest/` as a plain
-  copy; and the script (or a one-off) strips the nested cruft from **both** `deploy/0.5.0/` and
-  `deploy/latest/` and removes the stray zip.
+- **T-034 — RESOLVED (2026-06-18).** Deploy area is now scripted and consistent.
+  `scripts/deploy.mjs` defines the canonical runnable set exactly once — `index.html` +
+  `manifest.webmanifest` + `service-worker.js` + `assets/` (minus `assets/_src/`, and minus any
+  `*.zip`) + `version.txt`, flat — and re-points `deploy/latest/` as a fresh plain copy
+  (`rmSync` then re-copy, so stale nested cruft and stray zips can never accumulate in
+  `latest/` or a re-cut `<version>/`). The old hand-`cp` failure modes (doubly-nested
+  `assets/concepts/concepts/`, `assets/assets/`, the whole authoring tree, the stray
+  `deploy/latest/bunny-word.zip`) are eliminated for every future cut. *Historical note:* the
+  pre-T-034 `deploy/0.5.0/` artifact still carries its old-layout cruft — left untouched as a
+  frozen historical release; the live `deploy/latest/` is re-cut clean at v0.6.0.
 
 (CRITICAL items — correctness, determinism, security, rules fidelity, invalid a11y
 markup — are never deferred here; they are fixed or escalated.)
@@ -57,7 +50,7 @@ markup — are never deferred here; they are fixed or escalated.)
   `playwright` package, or point `PLAYWRIGHT_BROWSERS_PATH` at an existing cache).
 
 - **T-024** · Continuous-deploy cut DEFERRED (same call as T-023). The Codex art track was
-  actively writing raw, untrimmed sprites into `art/concepts/` throughout this iteration
+  actively writing raw, untrimmed sprites into `assets/concepts/` throughout this iteration
   (new sprites kept appearing as modified; sizes 3-4× the trimmed originals → pre
   `trim-sprites.mjs`), so the working tree was never the clean, validated state a deploy
   copy needs — copying it would ship raw art that fails the T-017 bbox gate, and stash-
@@ -66,9 +59,9 @@ markup — are never deferred here; they are fixed or escalated.)
   v0.4.0 (already has T-032). Safe to defer: T-024 is a gentle-onboarding feature, not a
   fix; no runtime regression. Suggested fix: once the art track settles (T-031), cut one
   deploy bundling T-024 + the stabilized art (minor bump 0.4.0 → 0.5.0; prebuild = tests,
-  copy `index.html` + `art/concepts/` + `assets/`, plain-copy `deploy/latest/`).
+  copy `index.html` + `assets/concepts/` + `assets/`, plain-copy `deploy/latest/`).
 - **T-025** · Continuous-deploy cut DEFERRED (same call as T-023/T-024). The Codex art track is
-  STILL writing raw, untrimmed sprites into `art/concepts/` live — `foot.png` and `hand.png`
+  STILL writing raw, untrimmed sprites into `assets/concepts/` live — `foot.png` and `hand.png`
   appeared as 499 kB raw deposits mid-iteration — so the tree is again not the clean validated
   state a deploy copy needs, and stash-juggling a deploy around the live writer risks corrupting
   the `deploy/latest/` the human play-tests. T-025 landed (commit 796711f) verified against the
@@ -82,28 +75,41 @@ markup — are never deferred here; they are fixed or escalated.)
   The loop reverted both to their committed correct-subject (but artifact-laden) sprites and
   committed the other 55 regenerations (commit 5592340). Why deferred: art is a human/Codex track,
   not loop-generated (CLAUDE.md "art auto-commit"); the game stays playable on the reverted sprites.
-  Suggested fix: re-prompt the Codex track for these two ids per `art/GENERATE-WITH-CODEX.md`
+  Suggested fix: re-prompt the Codex track for these two ids per `assets/_src/GENERATE-WITH-CODEX.md`
   (subject + bunny-style match, transparent bg, no baked photo), trim, validate, visual-review, then
   the T-033 art-only routine commits them.
 - **T-033** · Re-generate `guitar.png` via the Codex art track. The 2026-06-15 Codex deposit
   regenerated it as a dark crowd-scene oil painting (people, flags, a domed building — not a
   guitar): the exact wrong-subject "Common failures" mode `validate-assets` can't detect but the
   T-033 art-auto-commit visual review caught. The loop reverted it (`git checkout HEAD --
-  art/concepts/guitar.png`) to its committed correct-subject sprite (a clear yellow acoustic
+  assets/concepts/guitar.png`) to its committed correct-subject sprite (a clear yellow acoustic
   guitar, transparent bg) and did NOT commit the regeneration. Same pattern as the bread/mango
   rejections above. Why deferred: art is a human/Codex track, not loop-generated (CLAUDE.md "art
   auto-commit"); the game stays playable on the reverted sprite. Suggested fix: re-prompt the Codex
-  track for `guitar` per `art/GENERATE-WITH-CODEX.md` (correct subject + bunny-style match,
+  track for `guitar` per `assets/_src/GENERATE-WITH-CODEX.md` (correct subject + bunny-style match,
   transparent bg, no baked photo/shadow), trim, validate, visual-review, then the T-033 art-only
   routine commits it.
 - **T-033** · Re-generate `penguin.png` via the Codex art track. The 2026-06-15 Codex deposit
   regenerated it as a dark wartime naval scene (a cargo ship, an airplane overhead, soldiers
   manning a deck gun — not a penguin): the exact wrong-subject, dark, baked-photo "Common
   failures" mode `validate-assets` can't detect but the T-033 art-auto-commit visual review
-  caught. The loop reverted it (`git checkout HEAD -- art/concepts/penguin.png`) to its committed
+  caught. The loop reverted it (`git checkout HEAD -- assets/concepts/penguin.png`) to its committed
   correct-subject sprite (a cute child-readable cartoon penguin, transparent bg) and did NOT
   commit the regeneration. Same pattern as the bread/mango/guitar rejections above. Why deferred:
   art is a human/Codex track, not loop-generated (CLAUDE.md "art auto-commit"); the game stays
   playable on the reverted sprite. Suggested fix: re-prompt the Codex track for `penguin` per
-  `art/GENERATE-WITH-CODEX.md` (correct subject + bunny-style match, transparent bg, no baked
+  `assets/_src/GENERATE-WITH-CODEX.md` (correct subject + bunny-style match, transparent bg, no baked
   photo/shadow), trim, validate, visual-review, then the T-033 art-only routine commits it.
+
+## T-034 — precache-manifest service worker (deferred)
+- **Finding:** the series conventions (`docs/series-conventions.md` §4) describe a service worker
+  whose **precache list** is generated at build time from `assets/` excluding `_src/` (the
+  history-quest pattern), giving true install-time offline. Word-quest ships a simpler runtime
+  cache-on-fetch SW instead (first online load warms the cache).
+- **Why deferred:** not critical — the game is fully playable and the runtime SW already caches
+  everything fetched (and never `/_src/`, now guarded explicitly). Converting to a build-time
+  precache manifest is a self-contained enhancement with its own offline-behaviour test surface;
+  bundling it into T-034 would have widened the blast radius without a functional gain for v1.
+- **Suggested fix:** have `build.mjs` (or `deploy.mjs`) emit the `assets/` file list (minus
+  `_src/`) into `service-worker.js` as a precache array, add an `install` handler that
+  `caches.addAll`s it, and bump the cache version per build. Add an e2e offline-load assertion.
