@@ -118,7 +118,7 @@ test('migration: legacy tutorial-seen is retired and no longer suppresses the au
 });
 
 test('rules content: 5 illustrated rows, icons decorative, picture never the word', () => {
-  const { root, rules, rulesBtn, window } = bootPage(script, fakeStorage());
+  const { root, rulesBtn, window } = bootPage(script, fakeStorage());
   rulesBtn.fire('click');
   const rows = root.querySelectorAll('.rules-row');
   assert.strictEqual(rows.length, 5,

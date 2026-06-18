@@ -30,7 +30,7 @@ await p.addInitScript(() => { window.BWQ_SKIP_INTRO = true; });
 // T-020: opt out of the every-boot rules explainer — it owns the keyboard while open.
 // The explainer itself is covered in e2e-features [9].
 await p.addInitScript(() => {
-  try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch (e) {}
+  try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
 });
 await p.goto(URL);
 

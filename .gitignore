@@ -50,6 +50,9 @@ tests/playwright-report/
 .build-cache/
 src/.build-cache/
 
+# Lint scratch — scripts/lint.mjs regenerates the extracted engine slice here each run
+eslint-tmp/
+
 # Debug evidence (videos, screenshots, comparison images) — cross-session communication only
 debug-assets/
 # Codex art-track inbox — raw drops awaiting trim/validate; lives under the authoring tree.

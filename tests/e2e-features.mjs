@@ -33,7 +33,7 @@ async function fresh(initScript, { splash = false, firstRun = false, intro = fal
   // cover the real cold-boot path.
   if (!firstRun) {
     await p.addInitScript(() => {
-      try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch (e) {}
+      try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
     });
   }
   if (initScript) await p.addInitScript(initScript);
@@ -515,7 +515,7 @@ const solveQuiz = (p) => p.evaluate(() => {
 {
   console.log('[9b] T-020 migration (legacy tutorial-seen retired)');
   const { ctx, p, errs } = await fresh(() => {
-    try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch (e) {}
+    try { localStorage.setItem('bunnys-word-quest-tutorial-seen', '1'); } catch { /* storage may be unavailable */ }
   }, { firstRun: true });
   const m = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,
@@ -554,7 +554,7 @@ const solveQuiz = (p) => p.evaluate(() => {
   console.log('[11b] T-024 recurring level-start banner (when every concept is seen)');
   const { ctx, p, errs } = await fresh(() => {
     for (const c of ['welcome', 'wall', 'multiword', 'stars']) {
-      try { localStorage.setItem('bunnys-word-quest-seen-' + c, '1'); } catch (e) {}
+      try { localStorage.setItem('bunnys-word-quest-seen-' + c, '1'); } catch { /* storage may be unavailable */ }
     }
   }, { intro: true });
   const m = await p.evaluate(() => ({

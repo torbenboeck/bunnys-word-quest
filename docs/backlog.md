@@ -129,3 +129,16 @@ markup — are never deferred here; they are fixed or escalated.)
   server over `deploy/latest/` honouring `_headers` Content-Types, drive it with Playwright,
   assert `navigator.serviceWorker` registers and `manifest-da-DK.webmanifest` responds
   `application/manifest+json`. Wire into `test:e2e` and a verification.md row.
+
+## T-041 — regression guard for the engine-slice lint (deferred)
+- **Finding (review non-blocking #3):** nothing automatically catches a future change that
+  silently re-disables the determinism ban on the extracted engine slice — e.g. re-adding
+  `eslint-tmp/**` to `eslint.config.mjs`'s `ignores` (ESLint then reports the slice "File
+  ignored" and the ban never runs, while `npm run lint` still prints `lint: OK`).
+- **Why deferred:** non-critical, reversible, blocks nothing. The trap is documented in
+  `docs/decisions.md` (T-041 `[PROVISIONAL]`), and the ban was verified firing this iteration
+  (injected `Math.random` → lint FAIL, then source restored byte-for-byte). A text-scan unit
+  test of the config would be brittle; a real guard means invoking ESLint from a unit test.
+- **Suggested fix:** add `tests/lint-determinism.test.mjs` that writes a temp engine slice
+  containing `Math.random()` and asserts `npm run lint` (or `FlatESLint` on the slice) exits
+  non-zero with the determinism message — proving the slice is actually being linted.

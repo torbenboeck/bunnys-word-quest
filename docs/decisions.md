@@ -979,3 +979,32 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
      a brittle text-scan of the script source — a real import-and-assert is higher signal.
 - **Reverse:** delete `_headers` + `tests/deploy.test.mjs`, revert `deploy.mjs` to the inline
   rootRuntime list, drop `docs/cloudflare-pages-setup.md`.
+
+## T-041 — CI/CD + hosting standardized to series-conventions §7 (2026-06-18)
+Tooling/CI/hosting hygiene only — no game/engine/dict change. Synced §7 into
+`docs/series-conventions.md` (the in-repo copy predated it, ending at §6); added the lint gate
+(eslint 8.57.1 + flat config + `scripts/lint.mjs`), `.nvmrc`=22, and rewrote `.github/workflows/ci.yml`
+to the §7 step order (Node 22 · `npm ci || npm install` · lint · build · verify index.html ·
+playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE gate).
+
+- **[PROVISIONAL] eslint-tmp/ is NOT in the eslint `ignores` array** (deviates from the task's
+  literal "ignores must cover eslint-tmp/**"). **Rationale:** ESLint flat config cannot un-ignore a
+  file beneath a `dir/**`-ignored directory — a `!eslint-tmp/engine.generated.mjs` re-include does
+  NOT work (verified: the slice was still reported "File ignored", silently disabling the
+  determinism ban — a CRITICAL regression masquerading as a green "lint: OK"). The §7 reference
+  implementation (bunnys-history-quest, which the task says to mirror) also omits eslint-tmp from
+  `ignores` for exactly this reason. The directory is gitignored instead, so its scratch is never
+  committed; `lint.mjs` only ever writes the one engine slice there. **Verified the ban genuinely
+  fires** by injecting `Math.random()` into the engine region → lint FAILed with the determinism
+  message, then restored the source byte-for-byte. **Rejected:** ignoring eslint-tmp/** (disables
+  the headline check) and the `!`-negation (does not work in flat config). **Reverse:** if a future
+  ESLint makes the re-include work, add `eslint-tmp/**` + `!eslint-tmp/engine.generated.mjs`.
+- **[PROVISIONAL] No version bump / continuous deploy for this task.** The standing continuous-deploy
+  instruction (bump → build → deploy after every task) presupposes a change to the *shipped* artifact.
+  T-041 touches only CI yaml, eslint config/script, `.nvmrc`, docs, package.json devDeps, and a few
+  lint-only test/script fixes — NONE ship in `deploy/latest/` (which carries index.html + assets minus
+  `_src/` + manifests + sw + `_headers`). A deploy would re-cut a byte-identical bundle apart from a
+  version stamp, with nothing new for the human to play-test. `index.html` (rebuilt for the gate,
+  src unchanged) reverted to drop the obfuscator's name-mangling churn. **Reverse:** `npm version patch`
+  → `npm run build` → `node scripts/deploy.mjs` at any time. **Reverse the whole task:** remove the
+  lint files + `.nvmrc`, revert ci.yml/package.json/docs §7.

@@ -75,7 +75,7 @@ test('welcome card is trilingual (boots in the persisted locale)', () => {
 test('one card per level start, in priority order welcome > wall > multiword > stars', () => {
   // welcome already seen -> a plain (wall-free, single-word) level shows the STARS card.
   const storage = fakeStorage({ 'bunnys-word-quest-seen-welcome': '1' });
-  const { root, tutorial, window } = bootPage(script, storage, { intro: true });
+  const { root, window } = bootPage(script, storage, { intro: true });
   const BWQ = window.BWQ;
   const da = ui('da-DK');
   const plainD = findLevelD(BWQ, (l) => !hasWall(l) && l.words.length === 1);

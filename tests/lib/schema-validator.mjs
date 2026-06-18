@@ -114,7 +114,7 @@ function walk(schema, data, path, root, errors) {
     }
   }
 
-  if (schema.allOf) schema.allOf.forEach((sub, i) => walk(sub, data, path, root, errors));
+  if (schema.allOf) schema.allOf.forEach((sub) => walk(sub, data, path, root, errors));
 
   if (schema.if) {
     const condErrors = [];

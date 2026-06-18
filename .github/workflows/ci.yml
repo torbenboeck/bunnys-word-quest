@@ -1,38 +1,62 @@
 name: CI
 
-# Runs the same gates the local Ralph loop relies on, but in an environment that
-# (unlike a sandbox) can download a browser — so the e2e suite actually runs here.
-# Push stays a human action; this only verifies, it never deploys.
+# Series CI/CD standard — series-conventions.md §7. Verify-only: never deploys.
+# Hosting is Cloudflare Pages (production branch main); pushing/merging stays human-gated.
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      # npm install (not ci): package-lock.json can lag the hand-bumped package.json
-      # version; install tolerates that, ci would hard-fail on the mismatch.
+      # npm ci when the lockfile is in sync; fall back to npm install since the
+      # hand-bumped package.json version can lag package-lock.json (ci hard-fails on that).
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci || npm install
 
-      # `build` runs prebuild = the full unit suite first, then emits the obfuscated
-      # index.html that the e2e suite drives. One step covers unit tests + build.
-      - name: Unit tests + obfuscated build
+      - name: Lint (determinism + hygiene gate)
+        run: npm run lint
+
+      # `npm run build` runs prebuild = the unit suite first, then emits the obfuscated index.html.
+      - name: Build (prebuild runs the unit suite)
         run: npm run build
 
-      # playwright-core ships no browser; pull the matching playwright CLI just to
-      # fetch Chromium (+ system deps) into the shared cache it reads from.
-      - name: Install Chromium for e2e
-        run: npx --yes playwright@1.60.0 install --with-deps chromium
+      - name: Verify index.html was emitted
+        run: test -f index.html && echo "index.html present" || (echo "Missing index.html" && exit 1)
 
-      - name: End-to-end tests (built artifact)
-        run: npm run test:e2e
+      # Install Chromium via the SAME playwright-core the e2e tests import at runtime, so the
+      # browser build revision always matches the driver (never `npx playwright install`).
+      - name: Install Chromium for e2e
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+
+      - name: E2E — play
+        working-directory: tests
+        run: node e2e-play.mjs
+      - name: E2E — features
+        working-directory: tests
+        run: node e2e-features.mjs
+      - name: E2E — mobile
+        working-directory: tests
+        run: node e2e-mobile.mjs
+
+      # §7 DONE gate: the build is only shippable when verification.md's last non-empty line is
+      # exactly DONE. This stays RED until the game reaches DONE (row 13, the human play-test) —
+      # that red is the intended "not yet shippable" signal, not a CI misconfiguration.
+      - name: verification.md DONE gate
+        run: |
+          last_line=$(awk 'NF{line=$0} END{print line}' verification.md)
+          if [ "$last_line" != "DONE" ]; then
+            echo "::error::verification.md does not end with DONE. Last line: '$last_line'"
+            exit 1
+          fi
+          echo "verification.md ends with DONE — OK"

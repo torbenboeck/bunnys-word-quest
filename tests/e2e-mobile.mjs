@@ -49,7 +49,7 @@ for (const ph of phones) {
   // T-020: opt out of the every-boot rules explainer — it would cover the board and
   // swallow the suite's taps. The explainer itself is covered in e2e-features [9].
   await p.addInitScript(() => {
-    try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch (e) {}
+    try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
   });
   await p.goto(URL);
   console.log(`\n=== ${ph.name} ===`);

@@ -10,50 +10,12 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-041 **Standardize CI/CD + hosting to series-conventions §7 ("CI/CD standard").**
-  Tooling/CI/hosting hygiene only — **no game/engine/dict changes**. Source of truth:
-  `docs/series-conventions.md` §7 (sync the §7 text in from `../bunny-series-conventions.md`
-  if the in-repo copy predates it). Self-audit THIS repo and reconcile. The §7 reference
-  implementation is **history-quest** (`../bunnys-history-quest`): mirror its
-  `.github/workflows/ci.yml`, `eslint.config.mjs`, and `scripts/lint.mjs`. **Audited deltas
-  for word-quest:** (1) **Node 22 everywhere** — add `.nvmrc` = `22`; bump CI
-  `node-version: '20'` → `'22'`; confirm `npm test`, `npm run lint`, build and all e2e pass on
-  Node 22 (if a test relies on a version-specific built-in, fix the test, not the pin).
-  (2) **Lint gate (the big delta — word-quest has none).** Add devDeps `eslint@8.57.1`,
-  `@eslint/js@8.57.1`, `eslint-plugin-promise@6.6.0`, `globals@13.24.0`; copy history-quest's
-  `eslint.config.mjs` + `scripts/lint.mjs` and adapt to THIS repo — extract the DOM-free engine
-  via word-quest's existing extractor in `tests/helpers.mjs` using its
-  `@@ENGINE_START@@`/`@@ENGINE_END@@` anchors (history-quest's are named differently) into
-  `eslint-tmp/engine.generated.mjs`, apply the determinism ban (no `Date`/`Math.random`/
-  `performance.*`) there; `ignores` must cover `node_modules/**`, `index.html`, `deploy/**`,
-  `assets/**` (incl. the authoring tree `assets/_src/**`), `eslint-tmp/**`; browser globals for
-  `tests/**`. Add `"lint": "node scripts/lint.mjs"`, gitignore `eslint-tmp/`, fix any real
-  violations surfaced, and wire a CI `npm run lint` step (after install, before build).
-  (3) **CI step parity** — final order: checkout → setup Node 22 → install (`npm ci || npm
-  install`) → `npm run lint` → `npm run build` (prebuild = unit suite) → **verify index.html
-  emitted** (`test -f index.html`; currently missing) → install Chromium via **`node
-  node_modules/playwright-core/cli.js install --with-deps chromium`** (replace the current
-  `npx --yes playwright@1.60.0 install` form so the browser revision always matches the
-  imported `playwright-core`) → the existing word-quest e2e files (`e2e-play`, `e2e-features`,
-  `e2e-mobile` — keep the repo's own list) → **verification.md DONE gate** (fail unless the
-  last non-empty line is exactly `DONE`). Keep `workflow_dispatch` + existing triggers.
-  (4) **Hosting cruft** — confirm the root has NO `netlify.toml` and NO `.nojekyll` (audited:
-  already absent → note "already clean"); custom headers stay in the CF Pages `_headers`
-  (T-040); confirm `scripts/deploy.mjs` ships no such cruft. (5) **Branch hygiene** — local
-  `master`→`main` already done (T-034); the GitHub default-branch flip + `origin/master`
-  deletion remain the HUMAN follow-up documented below — re-flag, don't touch server-side.
-  **Acceptance:** full local gate green on Node 22 (`npm run lint` + build/unit + every e2e)
-  and the CI yaml matches the §7 step order; one scoped change; adversarial review PASS before
-  the local commit (loop commits locally, human pushes). **Heads-up:** the new DONE-gate makes
-  CI red until the row-13 play-test flips `verification.md` to `DONE` — that red is the
-  intended "not yet shippable" signal per §7, not a misconfiguration.
-
-_One task is queued (CI/CD §7 standardization); the rest of the authored work is drained (T-001..T-040 all Done)._ The Round-3 play-test fixes
-(T-019..T-033) and the conventions alignment (T-034) have all landed. The one remaining
-gate is **verification.md row 13** (human play-test of look & difficulty) — it never
-auto-flips. T-033 is a **standing routine**, not a one-shot: each future iteration still
-runs the art-auto-commit check at its start (commit pending art-only changes, now under
-`assets/concepts/` + `assets/_src/`, validate-gated) even though the queue is empty.
+_Queue fully drained — all authored work (T-001..T-041) is Done._ The Round-3 play-test fixes
+(T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
+all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
+difficulty) — it never auto-flips. T-033 is a **standing routine**, not a one-shot: each future
+iteration still runs the art-auto-commit check at its start (commit pending art-only changes, now
+under `assets/concepts/` + `assets/_src/`, validate-gated) even though the queue is empty.
 
 **Human follow-up (T-034 branch governance — the loop cannot push).** The loop renamed the
 LOCAL branch `master` → `main` and updated every in-repo reference (CI trigger, docs). To
@@ -63,6 +25,50 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-041 **Standardize CI/CD + hosting to series-conventions §7 ("CI/CD standard").**
+      Tooling/CI/hosting hygiene only — no game/engine/dict change; verified against the §7
+      reference implementation (bunnys-history-quest).
+      *(Done: **(0) §7 synced** into `docs/series-conventions.md` — the in-repo copy predated it
+      (ended at §6); appended the full §7 text verbatim from `../bunny-series-conventions.md`.
+      **(1) Node 22** — new `.nvmrc` = `22`; CI `node-version: '20'` → `'22'`; the FULL local gate
+      re-run on Node 22.13.0 via nvm: lint OK, build + 297 unit subtests, all 3 e2e suites 0
+      problems, validate-assets 360/0 failures/3 dark advisories. **(2) Lint gate (the big delta —
+      word-quest had none):** added devDeps `eslint@8.57.1`, `@eslint/js@8.57.1`,
+      `eslint-plugin-promise@6.6.0`, `globals@13.24.0`; ported history-quest's `eslint.config.mjs`
+      + `scripts/lint.mjs`, adapted to this repo's `@@ENGINE_START@@`/`@@ENGINE_END@@` anchors via
+      the existing `tests/helpers.mjs` `engineSource()` extractor → `eslint-tmp/engine.generated.mjs`,
+      determinism ban (no `Date`/`Math.random`/`performance.*`) scoped to that slice; browser globals
+      for `tests/**`; `"lint": "node scripts/lint.mjs"`; gitignored `eslint-tmp/`. **Fixed all real
+      violations** surfaced (13): empty `catch (e) {}` → optional-binding `catch { /* ... */ }` in the
+      three e2e files; unused destructures/loop-binding/forEach-index in 5 test files +
+      `tests/lib/schema-validator.mjs`; a real promise-executor footgun in `scripts/gen-image.mjs`
+      (`new Promise((r) => setTimeout(r, 800))` → block body so the executor returns nothing +
+      `param-names`). **Determinism ban verified genuinely firing** — injected `Math.random()` into
+      the engine region → lint FAILed with the determinism message, then restored the source
+      byte-for-byte. **[PROVISIONAL] deviation:** `eslint-tmp/**` is NOT in the eslint `ignores`
+      array (the task's literal delta said it should be) — ESLint flat config cannot un-ignore a file
+      under a `dir/**`-ignored directory (the `!`-negation was verified non-working: the slice stayed
+      "File ignored", silently disabling the ban). The §7 reference (history-quest) omits it for the
+      same reason; the dir is gitignored instead. Logged in docs/decisions.md. **(3) CI step parity:**
+      rewrote `.github/workflows/ci.yml` to the §7 order — checkout → setup Node 22 → `npm ci || npm
+      install` → `npm run lint` → `npm run build` → verify `index.html` emitted → Chromium via `node
+      node_modules/playwright-core/cli.js install --with-deps chromium` (replaced the `npx playwright
+      install` form) → e2e-play/features/mobile → **verification.md DONE gate**; kept
+      `workflow_dispatch` + `pull_request`/`push:main` triggers; `timeout-minutes: 15`. **(4) Hosting
+      cruft:** confirmed root has NO `netlify.toml`, NO `.nojekyll` (already clean); `scripts/deploy.mjs`
+      ships only index.html + assets minus `_src/` + manifests + sw + `_headers` (no cruft). **(5) Branch
+      hygiene:** local `master`→`main` already done (T-034); the GitHub default-branch flip +
+      `origin/master` deletion + Cloudflare production-branch set remain the documented HUMAN follow-up
+      (loop never pushes) — re-flagged, server-side untouched. **Heads-up (intended):** the DONE-gate
+      keeps CI RED until row-13 flips `verification.md` to `DONE` — the §7 "not yet shippable" signal,
+      not a misconfig. Adversarial review PASS cycle 1 (no blocking findings; obs #1 prebuild-runs-only-
+      test matches the §7 reference exactly, obs #3 lint-regression-guard filed to docs/backlog.md).
+      **[PROVISIONAL] No version bump / deploy** — nothing in this change ships in `deploy/latest/`
+      (CI yaml, eslint config/script, `.nvmrc`, docs, devDeps, lint-only test/script fixes), so a
+      deploy would re-cut a byte-identical bundle bar a version stamp; `index.html` (rebuilt for the
+      gate, src unchanged) reverted to drop obfuscator name-mangling churn. Committed with explicit
+      paths only.)*
 
 - [x] T-040 **Cloudflare Pages continuous deployment (Bunny-series parity).** word-quest had CI
       but no CD; now `deploy/latest/` is a clean CF Pages publish dir with the headers it needs.

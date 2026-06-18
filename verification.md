@@ -9,17 +9,17 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
 | 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.8.0 (153.0 kB) — css 13878b, js 129673b obfuscated |
-| 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | # tests 297 / # pass 297 / # fail 0 |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
-| 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
-| 5 | No stranded letters / unreachable word cells | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
-| 6 | Trilingual dict-sync holds (INLINE_DICTS ⇄ dict-*.md) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
-| 7 | Concept catalog: every concept has image + da/en/de + difficulty | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | # tests 297 / # pass 297 / # fail 0 |
+| 5 | No stranded letters / unreachable word cells | `cd tests && node --test` | ✅ | # tests 297 / # pass 297 / # fail 0 |
+| 6 | Trilingual dict-sync holds (INLINE_DICTS ⇄ dict-*.md) | `cd tests && node --test` | ✅ | # tests 297 / # pass 297 / # fail 0 |
+| 7 | Concept catalog: every concept has image + da/en/de + difficulty | `cd tests && node --test` | ✅ | # tests 297 / # pass 297 / # fail 0 |
 | 8 | e2e: play a campaign level to win in the built HTML | `cd tests && node e2e-play.mjs` | ✅ | PLAY PROBLEMS: 0 |
 | 9 | e2e: hangman quiz + help flow work | `cd tests && node e2e-features.mjs` | ✅ | FEATURE PROBLEMS: 0 |
 | 10 | Mobile viewports + touch | `cd tests && node e2e-mobile.mjs` | ✅ | MOBILE PROBLEMS: 0 |
 | 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 3 warnings. |
-| 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | # tests 285 / # pass 285 / # fail 0 |
+| 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | # tests 297 / # pass 297 / # fail 0 |
 | 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); all 180 concept sprites present (0 pending, 3 dark advisories) |
 
 Rows 1–12 are objective and the loop drives them green. Row 13 is human-gated (yours/mentor's)
@@ -121,3 +121,25 @@ _(appended by /verify on each run)_
   written**. Play-test `deploy/latest/index.html` (v0.8.0); mark row 13 ✅ and re-run /verify to
   write DONE. **Human follow-ups remain:** push `main`, set GitHub default branch + delete
   `origin/master`, and connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
+
+## Run — 2026-06-18 (T-041 landed — CI/CD §7 standardization)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-041 landed — CI/CD + hosting standardized to series-conventions §7. §7 synced into
+  `docs/series-conventions.md` (it predated it). New lint gate: `eslint@8.57.1` flat config +
+  `scripts/lint.mjs` extract the DOM-free engine slice and enforce the determinism ban (no
+  `Date`/`Math.random`/`performance.*`) — verified genuinely firing (injected `Math.random` →
+  lint FAIL, source restored). `.nvmrc` = 22; CI rewritten to the §7 step order (Node 22 ·
+  `npm ci || npm install` · lint · build · verify index.html · playwright-core CLI chromium ·
+  e2e-play/features/mobile · **verification.md DONE gate**). The full local gate re-run on
+  **Node 22.13.0**: `npm run lint` OK (0 errors), build (prebuild = 297 unit subtests, 0 fail),
+  all 3 e2e suites 0 problems, validate-assets 360 entries / 0 failures / 3 dark-sprite
+  advisories. Adversarial review PASS cycle 1. Tooling-only — no game/engine/dict change, no
+  version bump/deploy ([PROVISIONAL] in docs/decisions.md: nothing in the diff ships in
+  `deploy/latest/`). Row 13 stays the human play-test gate (⏸, never auto-flips) — **no DONE
+  signal written**. **Heads-up:** the new CI DONE-gate keeps CI RED until row 13 flips
+  `verification.md` to `DONE` — the intended §7 "not yet shippable" signal. **Human follow-ups
+  remain:** push `main`, set GitHub default branch + delete `origin/master`, connect Cloudflare
+  Pages (production branch `main`).

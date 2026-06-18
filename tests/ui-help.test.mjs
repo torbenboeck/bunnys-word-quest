@@ -285,7 +285,7 @@ test('T-036: an earned hint works MID-word too (from the live state, not only wo
 });
 
 test('T-036: tutorials (d<=3) ignore the gate — the hint still auto-shows at word start', () => {
-  const { window, root, board } = bootPage(script, fakeStorage());
+  const { window, board } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   const markers = () => board.querySelectorAll('.marker').length;
   // d=1: auto-shown WITHOUT any lightbulb press (teaching levels keep the gentle nudge)
@@ -336,7 +336,7 @@ test('T-036/T-025: each press deals the next nonce; the press counter persists a
     'the advanced counter is persisted for the next session');
   // session 2: reboot over the SAME storage — a reopened game must NOT replay nonce 0
   {
-    const { window, root, helpBtn } = bootPage(script, storage);
+    const { window, helpBtn } = bootPage(script, storage);
     const BWQ = window.BWQ;
     assert.strictEqual(BWQ.helpNonce(), 2, 'the reloaded session resumes the counter');
     BWQ.loadLevel(9);

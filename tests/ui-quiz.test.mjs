@@ -246,7 +246,7 @@ test('loading a level mid-quiz discards it: no stale continuation fires later', 
   const page = bootPage(script, storage);
   const BWQ = page.window.BWQ;
   // reach the d=3 interstitial
-  for (const d of [1, 2, 3]) { winLevel(BWQ); page.nextBtn.fire('click'); }
+  for (const _d of [1, 2, 3]) { winLevel(BWQ); page.nextBtn.fire('click'); }
   const quizEl = page.root.querySelector('[data-quiz]');
   assert.strictEqual(quizEl.hidden, false, 'interstitial open');
   // the child opens the menu and jumps into Preset instead of finishing the quiz

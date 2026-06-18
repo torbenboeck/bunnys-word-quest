@@ -52,3 +52,34 @@ copy at `docs/series-conventions.md` and must conform. New siblings start from t
 - **Three-locale dicts** (`dict-da-dk/de-de/en-us.md`) ↔ `INLINE_DICTS`, kept structurally + semantically
   in sync (dict-sync test).
 - `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`, `node_modules/`. No scratch/temp files committed.
+
+## 7. CI/CD standard (every repo identical — best-of-each, adopted 2026-06)
+
+Derived by taking the strongest gate from each sibling: math-quest's **DONE-gate** + Playwright pinning,
+history-quest's **lint gate**, and a single pinned Node across CI + local.
+
+**Toolchain**
+- **Node 22** everywhere: `.nvmrc` = `22` (or the exact `22.x` already in use) **and** CI `node-version: 22`.
+  (math-quest's CI ran on 20 while `.nvmrc` said 22 — that drift is the bug this removes.)
+- One Claude Code / Ralph instance at a time (concurrent instances corrupt `~/.claude.json`).
+
+**CI — `.github/workflows/ci.yml`, verify-only, never deploys.** Triggers: `pull_request` + `push` to
+`main`. Steps, in order:
+1. Checkout; Setup Node 22; install root + test deps (`npm ci || npm install`).
+2. **Lint gate** — `npm run lint` (eslint, determinism + hygiene). Every repo has eslint + this step.
+3. **Build** — `npm run build` (obfuscated single-file `index.html`; `prebuild` runs the unit suite).
+4. **Verify `index.html` emitted.**
+5. **Playwright pinned** — `node node_modules/playwright-core/cli.js install --with-deps chromium`
+   (same `playwright-core` the tests import, so the browser revision always matches the driver; never
+   `npx playwright install`).
+6. **Full e2e suite** (each repo's own set of `e2e-*.mjs`).
+7. **`verification.md` DONE gate** — fail unless the last non-empty line is exactly `DONE`.
+
+**CD — Cloudflare Pages only.** Git-connected, **production branch `main`**, build command empty, output
+dir = repo root (the committed `index.html` + sidecars). Custom subdomain `bunnys-<game>.tbjensen.dk`
+(history-quest/"Time Tiles": subdomain is Torben's call — `time-tiles` or `bunnys-history-quest`) via a
+**simply.com CNAME** → `<project>.pages.dev`. **simply.com = DNS + email only**; Cloudflare = hosting.
+- **No `netlify.toml`, no `.nojekyll`, no GitHub Pages.** Custom headers (if ever needed) via a Cloudflare
+  `_headers` file — never `netlify.toml` (Cloudflare ignores it).
+- **Default branch = `main`** on GitHub; retire `master` (and never base/merge PRs on it).
+- Merge stays **human-gated**; CI is the green-light, not an auto-deployer.
