@@ -113,3 +113,19 @@ markup — are never deferred here; they are fixed or escalated.)
 - **Suggested fix:** have `build.mjs` (or `deploy.mjs`) emit the `assets/` file list (minus
   `_src/`) into `service-worker.js` as a precache array, add an `install` handler that
   `caches.addAll`s it, and bump the cache version per build. Add an e2e offline-load assertion.
+
+## T-040 — `e2e-serve.mjs` PWA-install smoke test (deferred, recommended follow-up)
+- **Finding:** word-quest verifies the built page over `file://` (e2e-play/features/mobile) but
+  has no suite that boots a real static server over `deploy/latest/` and asserts the **service
+  worker registers** and the **manifest loads with the right MIME** — the real PWA-install smoke
+  test math-quest carries (`e2e-serve.mjs`). The `_headers` Content-Type/revalidation rules
+  (T-040) are unit-asserted (`tests/deploy.test.mjs` parses the file), but their *served* effect
+  is not exercised end-to-end.
+- **Why deferred:** the task explicitly flags this as a recommended follow-up, "don't block".
+  T-040's acceptance (ship `_headers`, assert it in the runnable set + its three rules) is met
+  without it; the game and the CD wiring are complete and correct. Service workers also don't
+  register over `file://`, so this needs a new server harness, not a tweak to the existing e2e.
+- **Suggested fix:** add `tests/e2e-serve.mjs` (mirror math-quest): a zero-dep Node static
+  server over `deploy/latest/` honouring `_headers` Content-Types, drive it with Playwright,
+  assert `navigator.serviceWorker` registers and `manifest-da-DK.webmanifest` responds
+  `application/manifest+json`. Wire into `test:e2e` and a verification.md row.

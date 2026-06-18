@@ -10,31 +10,7 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-040 **Cloudflare Pages continuous deployment (Bunny-series parity).** word-quest has
-  full CI (`.github/workflows/ci.yml` verifies on push/PR) but **no CD** — nothing publishes
-  the built site. Mirror math-quest's shape (a committed pre-built static site, auto-deployed
-  by the host's git-integration on push to `main`) but on **Cloudflare Pages** (user's call,
-  2026-06-18). **Do:** (1) add a CF Pages `_headers` file at the **publish-dir root** that
-  sets, like math-quest's `netlify.toml`, `Cache-Control: public, max-age=0, must-revalidate`
-  + correct `Content-Type` for `/index.html` (text/html), `/service-worker.js`
-  (text/javascript) and `/manifest*.webmanifest` (application/manifest+json), so a new
-  deploy's SW/cache version is always revalidated. (2) **Publish a CLEAN dir, NOT the repo
-  root** — unlike math-quest, word-quest carries `src/` (unobfuscated source) and the
-  authoring tree `assets/_src/`; serving root would leak both. Target `deploy/latest/` as the
-  CF Pages output dir, and make `scripts/deploy.mjs` copy `_headers` into `deploy/<version>/`
-  + `deploy/latest/` alongside the rest of the runnable set. (3) document the **one-time human
-  CF setup** in `docs/cloudflare-pages-setup.md`: connect the GitHub repo, production branch =
-  `main`, framework preset = none, build command = none, output directory = `deploy/latest`;
-  HTTPS is automatic (PWA-installable). **Acceptance:** `scripts/deploy.mjs` ships `_headers`;
-  a unit test asserts `_headers` is in the runnable set and declares the three content-type
-  rules; the deploy `_src`-leak assertion stays green; build + unit + e2e + validate-assets
-  green; review per CLAUDE.md. **Recommended follow-up (log to docs/backlog.md, don't
-  block):** add an `e2e-serve.mjs` suite (like math-quest) that boots a static server over
-  `deploy/latest/` and asserts the SW registers and the manifest loads with the right MIME —
-  the real PWA-install smoke test. **Note:** push stays HUMAN-only; CF deploys off the human's
-  push to `main`.
-
-_Two tasks are queued (added post-v0.6.0 — Codex review #3 + CI/CD parity); every other authored task is in `## Done`._ The Round-3 play-test fixes
+_No tasks queued — the authored work is drained (T-001..T-040 all Done)._ The Round-3 play-test fixes
 (T-019..T-033) and the conventions alignment (T-034) have all landed. The one remaining
 gate is **verification.md row 13** (human play-test of look & difficulty) — it never
 auto-flips. T-033 is a **standing routine**, not a one-shot: each future iteration still
@@ -49,6 +25,34 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-040 **Cloudflare Pages continuous deployment (Bunny-series parity).** word-quest had CI
+      but no CD; now `deploy/latest/` is a clean CF Pages publish dir with the headers it needs.
+      *(Done: (1) new `_headers` at the repo root — CF Pages syntax (path line + indented
+      `Header: value`), mirroring math-quest's `netlify.toml`: `/index.html` → `text/html`,
+      `/service-worker.js` → `text/javascript`, and a single wildcard `/manifest-*.webmanifest` →
+      `application/manifest+json` rule covering all three T-039 locale manifests, each with
+      `Cache-Control: public, max-age=0, must-revalidate` so a returning player's browser always
+      revalidates the entry doc + SW (network-first `bwq-runtime-v1`) + install metadata against a
+      new deploy. (2) `scripts/deploy.mjs` now ships `_headers` into both `deploy/<version>/` +
+      `deploy/latest/`: extracted the runnable-set definition into exported `rootRuntimeFiles(root)`
+      (manifests + `service-worker.js` + `_headers`) + `assetFilter`, guarded `main()` behind an
+      `isMain` check so importing the module is side-effect-free, and added a post-copy assertion
+      that fails the deploy if `_headers` is missing from either dir. The `_src`-leak guard +
+      version guard + byte-equal sanity all preserved. (3) `docs/cloudflare-pages-setup.md`
+      documents the one-time human CF setup (connect repo, production branch `main`, preset none,
+      build command none, output dir `deploy/latest`; HTTPS automatic → PWA-installable).
+      Publishing `deploy/latest/` (not the repo root) keeps `src/` + `assets/_src/` from leaking.
+      New `tests/deploy.test.mjs` (4 subtests): `_headers` in the runnable set, `assetFilter`
+      excludes `_src/`+zips both separators, all three Content-Type rules present, `must-revalidate`
+      + `max-age=0` on each — imports deploy.mjs directly (real assert, not a text-scan).
+      17/17 unit files + build v0.7.0 + engine sweep 360/0 + all 3 e2e suites (0 problems) +
+      validate-assets (360 entries, 0 failures, 3 dark advisories) green; adversarial review PASS
+      cycle 1 (no actionable findings). [PROVISIONAL] entries in docs/decisions.md (CF `_headers`
+      vs TOML, wildcard manifest rule, root-source + export-for-test). Recommended `e2e-serve.mjs`
+      PWA-install smoke test filed in docs/backlog.md (non-blocking). Committed with explicit paths
+      only. Continuous-deploy: cut a release via `deploy.mjs` this iteration. **Push + GitHub
+      default-branch + CF production-branch setup stay HUMAN-only.**)*
 
 - [x] T-039 **Per-locale PWA manifest names (spec/05 Branding drift).** en-US/de-DE PWA installs
       showed the da-DK store name; now each locale drives its own manifest.

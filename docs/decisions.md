@@ -955,3 +955,27 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   deleting `origin/master`, are **human-only** actions per the non-negotiable invariant "pushing is
   HUMAN-ONLY — the loop never pushes". Documented as a handoff in the T-034 tasks.md note. Reverse:
   `git branch -m main master`.
+
+## T-040 — Cloudflare Pages CD: `_headers` format, wildcard manifest rule, runnable-set export [PROVISIONAL]
+- **Context:** mirror math-quest's CD (committed pre-built site, host git-integration auto-deploys
+  on push to `main`) but on Cloudflare Pages, publishing the clean `deploy/latest/` (NOT the repo
+  root — word-quest carries `src/` + `assets/_src/`, which root-serving would leak).
+- **Decisions:**
+  1. **CF Pages `_headers` (not `netlify.toml`).** Word-quest's host is Cloudflare (user's call,
+     2026-06-18), whose config format is a plain-text `_headers` file at the publish-dir root, not
+     TOML. Same three rules as math-quest's `netlify.toml`: `/index.html` → `text/html`,
+     `/service-worker.js` → `text/javascript`, manifests → `application/manifest+json`, each
+     `Cache-Control: public, max-age=0, must-revalidate`.
+  2. **One wildcard rule for the manifests** (`/manifest-*.webmanifest`) rather than three literal
+     entries — there are three locale manifests (T-039) and the wildcard is drift-proof if a
+     fourth locale is ever added. CF Pages supports `*` splats in `_headers`. Rejected: three
+     literal paths (duplication + drift risk).
+  3. **`_headers` source lives at the repo root** (alongside `service-worker.js` + the manifests);
+     `deploy.mjs` copies it into both deploy dirs via the same root-runtime path as those files.
+     A post-copy assertion fails the deploy if `_headers` is missing from either dir.
+  4. **Exported the runnable-set definition** (`rootRuntimeFiles`/`assetFilter`) from `deploy.mjs`
+     and guarded `main()` behind an `isMain` check, so `tests/deploy.test.mjs` can assert what
+     ships (incl. `_headers`) by importing the module without triggering a real deploy. Rejected:
+     a brittle text-scan of the script source — a real import-and-assert is higher signal.
+- **Reverse:** delete `_headers` + `tests/deploy.test.mjs`, revert `deploy.mjs` to the inline
+  rootRuntime list, drop `docs/cloudflare-pages-setup.md`.
