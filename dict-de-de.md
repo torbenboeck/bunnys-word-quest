@@ -34,6 +34,7 @@
 | ui.presetDesc | Wähle dein Level selbst |
 | ui.randomDesc | Jedes Mal eine Überraschung |
 | ui.quizDesc | Errate das Bilderwort |
+| ui.restart | Neu starten |
 | ui.rules | Regeln |
 | ui.rulesTitle | So spielst du |
 | ui.ruleSpell | Das Bild zeigt ein Wort — buchstabiere es! |

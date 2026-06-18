@@ -21,20 +21,21 @@ const OPTOUT_KEY = 'bunnys-word-quest-rules-optout';
 const LEGACY_TUTORIAL_KEY = 'bunnys-word-quest-tutorial-seen';
 
 test('top bar: icon buttons carry per-locale aria-label/title, re-localized on switch', () => {
-  const { window, menuBtn, helpBtn, rulesBtn } = bootPage(script, fakeStorage());
+  const { window, menuBtn, helpBtn, restartBtn, rulesBtn } = bootPage(script, fakeStorage());
   const labels = (loc) => ({
     menu: INLINE_DICTS[loc].ui['ui.menu'],
     help: INLINE_DICTS[loc].ui['ui.help'],
+    restart: INLINE_DICTS[loc].ui['ui.restart'], // T-038
     rules: INLINE_DICTS[loc].ui['ui.rules']
   });
   let want = labels('da-DK');
-  for (const [btn, key] of [[menuBtn, 'menu'], [helpBtn, 'help'], [rulesBtn, 'rules']]) {
+  for (const [btn, key] of [[menuBtn, 'menu'], [helpBtn, 'help'], [restartBtn, 'restart'], [rulesBtn, 'rules']]) {
     assert.strictEqual(btn.getAttribute('aria-label'), want[key], `da aria-label: ${key}`);
     assert.strictEqual(btn.getAttribute('title'), want[key], `da title: ${key}`);
   }
   window.BWQ.setLang('de-DE');
   want = labels('de-DE');
-  for (const [btn, key] of [[menuBtn, 'menu'], [helpBtn, 'help'], [rulesBtn, 'rules']]) {
+  for (const [btn, key] of [[menuBtn, 'menu'], [helpBtn, 'help'], [restartBtn, 'restart'], [rulesBtn, 'rules']]) {
     assert.strictEqual(btn.getAttribute('aria-label'), want[key], `de aria-label: ${key}`);
   }
 });
@@ -43,7 +44,7 @@ test('icon buttons in the SOURCE markup hold an svg that localize() must not wip
   // The fake DOM mirrors structure, not inline svg — pin the real markup directly:
   // each icon button wraps an aria-hidden svg, and the UI never assigns textContent
   // to a [data-menu]/[data-help]/[data-rules] node (which would erase the icon).
-  for (const name of ['data-menu', 'data-help', 'data-rules']) {
+  for (const name of ['data-menu', 'data-help', 'data-restart', 'data-rules']) {
     const btn = html.match(new RegExp('<button[^>]*' + name + '[^>]*>([\\s\\S]*?)</button>'));
     assert.ok(btn, `${name} button exists in the markup`);
     assert.match(btn[1], /<svg [^>]*aria-hidden="true"/, `${name} wraps an aria-hidden svg`);

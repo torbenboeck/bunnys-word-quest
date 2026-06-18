@@ -438,13 +438,19 @@
     <h1 data-app-name>Bunnys Sprogeventyr</h1>
     <div class="hud-badges">
       <!-- T-016 icon top bar (spec/05): Menu (home) / Help (lightbulb -> hangman rounds)
-           / Rules (book -> explainer overlay). SVG paths mirror the math game's icon set;
-           per-locale aria-label/title land in localize(). -->
+           / Restart (circular arrow -> replay this level) / Rules (book -> explainer
+           overlay). SVG paths mirror the math game's icon set; per-locale aria-label/title
+           land in localize(). -->
       <button type="button" class="menu-btn icon-btn" data-menu>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <button type="button" class="menu-btn icon-btn" data-help>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 a6 6 0 0 1 6 6 c0 2.2-1.2 3.6-2.2 4.7-.8.85-1.3 1.4-1.3 2.3 h-5 c0-.9-.5-1.45-1.3-2.3C7.2 12.6 6 11.2 6 9 a6 6 0 0 1 6-6 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 19.4 h4 M10.7 21.6 h2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <!-- T-038: Restart ("begin again") — a counter-clockwise circular arrow, replays the
+           current level from the start cell without leaving the play screen. -->
+      <button type="button" class="menu-btn icon-btn" data-restart>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 4 3 9 8 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9 a8 8 0 1 0 1.9-3.6 L3 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <button type="button" class="menu-btn icon-btn" data-rules>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 C6.5 4 9.5 4 12 5.5 C14.5 4 17.5 4 20 5.5 V18.5 C17.5 17 14.5 17 12 18.5 C9.5 17 6.5 17 4 18.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 5.5 V18.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
@@ -619,6 +625,7 @@ const INLINE_DICTS = {
       'ui.random': 'TILFÆLDIG', 'ui.minLevel': 'MIN. BANE', 'ui.back': 'TILBAGE',
       'ui.campaignDesc': 'Fortsæt dit eventyr', 'ui.presetDesc': 'Vælg din egen bane',
       'ui.randomDesc': 'En overraskelse hver gang', 'ui.quizDesc': 'Gæt ordet på billedet',
+      'ui.restart': 'Begynd forfra',
       'ui.rules': 'Regler', 'ui.rulesTitle': 'Sådan spiller du',
       'ui.ruleSpell': 'Billedet viser et ord — det skal du stave!',
       'ui.ruleWalk': 'Gå hen på bogstaverne i rækkefølge — stryg kaninen hen over bogstaverne (eller tryk på et felt ved siden af), eller brug piletasterne.',
@@ -652,6 +659,7 @@ const INLINE_DICTS = {
       'ui.random': 'RANDOM', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'BACK',
       'ui.campaignDesc': 'Continue your adventure', 'ui.presetDesc': 'Pick any level you like',
       'ui.randomDesc': 'A surprise every time', 'ui.quizDesc': 'Guess the picture word',
+      'ui.restart': 'Start over',
       'ui.rules': 'Rules', 'ui.rulesTitle': 'How to play',
       'ui.ruleSpell': 'The picture shows a word — spell it!',
       'ui.ruleWalk': 'Walk to the letters in order — swipe Bunny across the letters (or tap a cell next to it), or use the arrow keys.',
@@ -685,6 +693,7 @@ const INLINE_DICTS = {
       'ui.random': 'ZUFALL', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'ZURÜCK',
       'ui.campaignDesc': 'Setze dein Abenteuer fort', 'ui.presetDesc': 'Wähle dein Level selbst',
       'ui.randomDesc': 'Jedes Mal eine Überraschung', 'ui.quizDesc': 'Errate das Bilderwort',
+      'ui.restart': 'Neu starten',
       'ui.rules': 'Regeln', 'ui.rulesTitle': 'So spielst du',
       'ui.ruleSpell': 'Das Bild zeigt ein Wort — buchstabiere es!',
       'ui.ruleWalk': 'Gehe der Reihe nach zu den Buchstaben — wische den Hasen über die Buchstaben (oder tippe auf ein Feld daneben) oder nutze die Pfeiltasten.',
@@ -2201,6 +2210,16 @@ function startLevel(d, seed) {
   presentLevel(genLevel(d, seed, LANG));
 }
 
+// T-038: the top-bar Restart button — replay the CURRENT level (same d/seed/locale) from
+// the start cell, mid-play, without leaving the play screen or touching campaign progress.
+// It is exactly Retry's reload (startLevel keeps game.devJump set, so restarting a
+// dev-jumped level stays an inspection — same contract as Retry, T-026). A no-op before a
+// level exists.
+function restartLevel() {
+  if (game.d == null || game.seed == null) return;
+  startLevel(game.d, game.seed);
+}
+
 /* ----- hangman picture quiz (T-009, spec/05 [DECISION-G]): the same concept catalog,
    letters tapped from an on-screen set (never the board), forgiving — wrong taps shake
    gently, nothing fails. Two entry points: the hub's Quiz tile (fresh drawSeed at the
@@ -2626,7 +2645,7 @@ function localize() {
   // T-016 icon buttons: the accessible name is the per-locale aria-label/title —
   // never textContent, which would wipe the inline svg.
   for (const [sel, key] of [['[data-menu]', 'ui.menu'], ['[data-help]', 'ui.help'],
-                            ['[data-rules]', 'ui.rules']]) {
+                            ['[data-restart]', 'ui.restart'], ['[data-rules]', 'ui.rules']]) {
     const btn = $(sel);
     btn.setAttribute('aria-label', t(key));
     btn.setAttribute('title', t(key));
@@ -2683,21 +2702,54 @@ function bindInput() {
     if ((dr === 0 && dc === 0) || dr < -1 || dr > 1 || dc < -1 || dc > 1) return;
     move(dr, dc);
   };
-  let drag = null; // { r, c, moved }: the LAST finger cell + whether the drag stepped
+  // T-038 (a): TAP_SLOP dead-zone. A finger that stays within this many px of the press
+  // point is still a TAP, not a drag — we don't trace/step until it travels past the
+  // radius. This stops a stationary tap from being mis-traced backward when the board
+  // reflows under a still finger (e.g. the viewport auto-follow scroll, or the win overlay
+  // appearing) shifts which cell sits under the unchanged screen point.
+  const TAP_SLOP = 12;
+  // T-038 (b): swallow the trailing compatibility `click`. A touch tap dispatches a
+  // synthetic `click` at the same point shortly after pointerup; when that tap WON the
+  // level, the win overlay has just appeared under the finger, so the ghost click would
+  // land on the freshly-revealed Retry/Next button and silently restart/advance the
+  // level. We arm a one-shot, capture-phase swallow when a board gesture wins. The ghost
+  // click is the only click that arrives with NO preceding pointerdown, so any genuine
+  // later interaction (its own pointerdown) disarms first and is never eaten.
+  let swallowClick = false;
+  const armWinClickSwallow = () => { swallowClick = true; };
+  // A real, deliberate activation always begins with a fresh pointerdown — disarm so its
+  // click passes through. (Capture phase + window so it sees the gesture before any target.)
+  window.addEventListener('pointerdown', () => { swallowClick = false; }, true);
+  window.addEventListener('click', (ev) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    if (ev.stopPropagation) ev.stopPropagation();
+    if (ev.preventDefault) ev.preventDefault();
+  }, true);
+  let drag = null; // { r, c, moved, x0, y0 }: last finger cell, whether it stepped, press px
   board.addEventListener('pointerdown', (ev) => {
     if (!game.state || game.state.won) return;
     hideSwipeTip(); // first interaction retires the one-time tip
     hideLevelIntro(); // and the recurring level-start reminder (T-024)
     // Anchor the trace at Bunny's current cell so the first crossed segment connects
-    // Bunny -> finger; a pure tap (no movement) is resolved on pointerup instead.
-    drag = { r: game.state.r, c: game.state.c, moved: false };
+    // Bunny -> finger; a pure tap (no movement) is resolved on pointerup instead. Record
+    // the press point so the TAP_SLOP dead-zone can tell a tap from the start of a drag.
+    drag = { r: game.state.r, c: game.state.c, moved: false, x0: ev.clientX, y0: ev.clientY };
   });
   board.addEventListener('pointermove', (ev) => {
     if (!drag || !game.state) return;
+    // Until the finger leaves the TAP_SLOP radius this is still a stationary tap — never
+    // trace, so jitter or a reflow under a still finger can't turn it into a back-step.
+    if (!drag.moved) {
+      const dx = ev.clientX - drag.x0, dy = ev.clientY - drag.y0;
+      if (dx * dx + dy * dy < TAP_SLOP * TAP_SLOP) return;
+    }
     const fc = cellAt(ev.clientX, ev.clientY);
     if (!fc || (fc.r === drag.r && fc.c === drag.c)) return;
     // Refill any cells skipped since the last sample, then walk them in order.
+    const wasWon = game.state.won;
     for (const [r, c] of tracePath(drag.r, drag.c, fc.r, fc.c)) stepToward(r, c);
+    if (game.state.won && !wasWon) armWinClickSwallow(); // a swipe that won (b)
     drag.r = fc.r; drag.c = fc.c; drag.moved = true;
     ev.preventDefault();
   });
@@ -2709,7 +2761,9 @@ function bindInput() {
       const fc = cell && cell.dataset.r !== undefined
         ? { r: Number(cell.dataset.r), c: Number(cell.dataset.c) }
         : cellAt(ev.clientX, ev.clientY);
+      const wasWon = game.state && game.state.won;
       if (fc) stepToward(fc.r, fc.c);
+      if (game.state && game.state.won && !wasWon) armWinClickSwallow(); // a tap that won (b)
     }
     drag = null;
   };
@@ -2738,6 +2792,7 @@ function bindInput() {
   // Help (T-016): the lightbulb starts (or restarts) the hangman help series at the
   // live difficulty; the book icon opens the rules explainer.
   $('[data-help]').addEventListener('click', startHelp);
+  $('[data-restart]').addEventListener('click', restartLevel); // T-038: replay this level
   $('[data-rules]').addEventListener('click', openRules);
   $('[data-rules-close]').addEventListener('click', closeRules);
   // T-024 first-encounter tutorial: the only action is "got it" -> close (reference-only,
@@ -2951,6 +3006,7 @@ window.BWQ = {
   startQuiz, closeQuiz, quizSeed,
   quiz: () => quiz,
   startHelp,
+  restartLevel, // T-038: replay the current level from the start cell (top-bar Restart)
   helpNonce: () => helpNonce, // T-025: observe the persisted help-press counter
   hintEarned: () => game.hintEarned, // T-036: observe the earned-hint gate flag
   openRules, closeRules,

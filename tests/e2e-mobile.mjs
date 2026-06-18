@@ -116,6 +116,120 @@ for (const ph of phones) {
   }));
   ok(reset.moves === 0 && !reset.won && !reset.overlay, 'tapping retry replays the same board from move 0');
 
+  // 5b) RESTART (T-038): the top-bar Restart button replays the CURRENT level from the
+  //     start cell mid-play — without leaving the play screen or touching progress.
+  await p.evaluate(() => window.BWQ.playCampaign(1));
+  const rsRoute = await p.evaluate(() => window.BWQ.solved().route);
+  await tapCell(p, rsRoute[1].r, rsRoute[1].c); // one real tap step forward
+  const beforeRestart = await p.evaluate(() => ({
+    moves: window.BWQ.state().moves, won: window.BWQ.state().won
+  }));
+  ok(beforeRestart.moves > 0 && !beforeRestart.won, `made a move before restart (moves ${beforeRestart.moves})`);
+  const rsBtn = await p.evaluate(() => {
+    const r = document.querySelector('[data-restart]').getBoundingClientRect();
+    return { w: r.width, h: r.height };
+  });
+  ok(rsBtn.h >= 44 && rsBtn.w >= 44,
+    `restart is a >=44px touch target (${rsBtn.w.toFixed(0)}x${rsBtn.h.toFixed(0)})`);
+  await p.locator('[data-restart]').tap();
+  const afterRestart = await p.evaluate(() => {
+    const s = window.BWQ.state(), lv = window.BWQ.level();
+    return {
+      moves: s.moves, won: s.won, atStart: s.r === lv.start.r && s.c === lv.start.c,
+      overlay: !document.querySelector('[data-overlay]').hidden,
+      playHidden: document.querySelector('[data-play-screen]').hidden, d: lv.d
+    };
+  });
+  ok(afterRestart.moves === 0 && !afterRestart.won && afterRestart.atStart &&
+     !afterRestart.overlay && !afterRestart.playHidden && afterRestart.d === 1,
+    'restart resets to the start cell, still on the play screen (no overlay)');
+
+  // 5c) T-038 (b): a winning TAP must not let its trailing compatibility `click` restart
+  //     the level. On touch, a tap dispatches a synthetic `click` ~after pointerup; once
+  //     the tap WINS, the overlay reveals Retry/Next under the finger, so that ghost click
+  //     would silently restart/advance. We reproduce the exact platform sequence — a real
+  //     pointerdown+pointerup tap that wins, then the trailing bare `click` on the now-shown
+  //     Retry button — and assert the guard swallows that one click so the win stands.
+  await p.evaluate(() => window.BWQ.playCampaign(1));
+  const ghost = await p.evaluate(() => {
+    const g = window.BWQ.level(), route = window.BWQ.solved().route;
+    const cells = document.querySelectorAll('[data-board] > .cell');
+    const board = document.querySelector('[data-board]');
+    const centre = (r, c) => {
+      const b = cells[r * g.grid.cols + c].getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+    };
+    const ptr = (type, x, y) => board.dispatchEvent(
+      new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    // walk all but the final step via the runtime; win on the last step with a real tap
+    for (let i = 1; i < route.length - 1; i++) {
+      const s = window.BWQ.state();
+      window.BWQ.move(route[i].r - s.r, route[i].c - s.c);
+    }
+    const last = route[route.length - 1];
+    const [x, y] = centre(last.r, last.c);
+    ptr('pointerdown', x, y);
+    ptr('pointerup', x, y);                 // the winning tap — arms the click guard
+    const wonAfterTap = window.BWQ.state().won;
+    // the browser's trailing compatibility click, modelled as a bare click (no pointerdown)
+    // on the freshly-revealed Retry button
+    document.querySelector('[data-retry]').dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true }));
+    const s = window.BWQ.state();
+    return { wonAfterTap, won: s.won, moves: s.moves,
+             overlay: !document.querySelector('[data-overlay]').hidden };
+  });
+  ok(ghost.wonAfterTap, 'the final tap won the level');
+  ok(ghost.won && ghost.overlay && ghost.moves > 0,
+    'the trailing ghost click is swallowed — the win stands (no silent restart)');
+
+  // 5d) T-038 (a): TAP_SLOP dead-zone. A stationary tap (finger inside the slop radius)
+  //     must NOT begin a drag, even if a sub-slop jitter reports crossing into an adjacent
+  //     legal cell — otherwise a still finger over a reflowing board mis-steps. We press
+  //     just inside the start cell near the first legal cell's border, jitter < TAP_SLOP
+  //     across the border (which WOULD trace a step without the dead-zone), then release
+  //     OFF the board (so the legitimate release-tap is a no-op): net zero moves.
+  await p.evaluate(() => window.BWQ.playCampaign(1));
+  const slop = await p.evaluate(() => {
+    const g = window.BWQ.level(), s = window.BWQ.state();
+    const route = window.BWQ.solved().route;
+    const cells = document.querySelectorAll('[data-board] > .cell');
+    const board = document.querySelector('[data-board]');
+    const rectOf = (r, c) => cells[r * g.grid.cols + c].getBoundingClientRect();
+    const Sr = rectOf(s.r, s.c), Fr = rectOf(route[1].r, route[1].c);
+    const Sc = [Sr.left + Sr.width / 2, Sr.top + Sr.height / 2];
+    const Fc = [Fr.left + Fr.width / 2, Fr.top + Fr.height / 2];
+    // a point 3px inside `rect`, on the line toward (tx,ty)
+    const inside = (rect, tx, ty) => {
+      let x = Math.max(rect.left + 1, Math.min(rect.right - 1, tx));
+      let y = Math.max(rect.top + 1, Math.min(rect.bottom - 1, ty));
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      const len = Math.hypot(cx - x, cy - y) || 1;
+      return [x + (cx - x) / len * 3, y + (cy - y) / len * 3];
+    };
+    const P = inside(Sr, Fc[0], Fc[1]); // press, just inside the start cell
+    const M = inside(Fr, Sc[0], Sc[1]); // jitter target, just inside the first letter cell
+    const delta = Math.hypot(M[0] - P[0], M[1] - P[1]);
+    const cellUnder = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      const c = el && el.closest ? el.closest('.cell') : null;
+      return c ? c.dataset.r + ',' + c.dataset.c : null;
+    };
+    const movedToF = cellUnder(M[0], M[1]) === route[1].r + ',' + route[1].c;
+    const ptr = (type, x, y) => board.dispatchEvent(
+      new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    const before = window.BWQ.state().moves;
+    ptr('pointerdown', P[0], P[1]);
+    ptr('pointermove', M[0], M[1]);  // sub-slop jitter across the cell border
+    ptr('pointerup', P[0], P[1]);    // release back on the start cell → a no-op tap (dr=dc=0),
+                                     // so any move can only have come from a phantom trace
+    return { delta, movedToF, before, after: window.BWQ.state().moves };
+  });
+  ok(slop.delta < 12, `tap-vs-jitter precondition: jitter ${slop.delta.toFixed(1)}px is within TAP_SLOP`);
+  ok(slop.movedToF, 'the jitter point really sits over the adjacent legal cell (would step without the dead-zone)');
+  ok(slop.after === slop.before,
+    `the sub-slop jitter does not start a drag — stationary tap makes no phantom step (moves ${slop.before}->${slop.after})`);
+
   // 6) a tap on a NON-adjacent cell is ignored (adjacency is the rule, no pathfinding)
   const far = await p.evaluate(() => {
     const s = window.BWQ.state();

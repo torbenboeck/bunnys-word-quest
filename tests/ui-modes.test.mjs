@@ -254,6 +254,57 @@ test('campaign tile continues at the remembered position', () => {
   assert.strictEqual(readProgress(storage).mode, 'campaign');
 });
 
+test('T-038: the top-bar Restart button replays the current level from the start, mid-play, without leaving it', () => {
+  const storage = fakeStorage();
+  const { window, restartBtn, hub, playScreen, overlay } = bootPage(script, storage);
+  const BWQ = window.BWQ;
+  const before = BWQ.level();
+  const start = before.start;
+  // make some real moves along the oracle route — but stop short of a win
+  const route = BWQ.solved().route;
+  for (let i = 1; i < Math.min(route.length - 1, 3); i++) {
+    const s = BWQ.state();
+    BWQ.move(route[i].r - s.r, route[i].c - s.c);
+  }
+  assert.ok(BWQ.state().moves > 0, 'made moves before restarting');
+  assert.strictEqual(BWQ.state().won, false, 'not won yet');
+  const reachedBefore = readProgress(storage).campaignReached;
+
+  restartBtn.fire('click');
+
+  const s = BWQ.state();
+  assert.strictEqual(s.moves, 0, 'restart resets the move counter');
+  assert.strictEqual(s.won, false, 'restart is not a win');
+  assert.strictEqual(s.r, start.r, 'bunny is back on the start row');
+  assert.strictEqual(s.c, start.c, 'bunny is back on the start col');
+  assert.strictEqual(s.wordIndex, 0, 'back to the first word');
+  // stays on the play screen — never opens the hub or a win overlay
+  assert.strictEqual(playScreen.hidden, false, 'restart stays on the play screen');
+  assert.strictEqual(hub.hidden, true, 'restart does not open the hub');
+  assert.strictEqual(overlay.hidden, true, 'restart shows no win overlay');
+  // it is the SAME deterministic level (pure function of d/seed/locale), progress untouched
+  assert.deepStrictEqual(BWQ.level(), BWQ.genLevel(before.d, BWQ.detSeed(before.d), 'da-DK'),
+    'restart replays the same deterministic level');
+  assert.strictEqual(readProgress(storage).campaignReached, reachedBefore,
+    'restart never changes campaign progress');
+});
+
+test('T-038: restarting a dev-jumped level stays an inspection (no progress unlock), like Retry', () => {
+  const storage = fakeStorage();
+  const { window, restartBtn } = bootPage(script, storage);
+  const BWQ = window.BWQ;
+  BWQ.devJump(7); // inspect a level past the campaignReached lock (T-026 contract)
+  assert.strictEqual(BWQ.devJumped(), true, 'on a dev-jumped (inspection) level');
+  const s0 = BWQ.state();
+  BWQ.move(BWQ.solved().route[1].r - s0.r, BWQ.solved().route[1].c - s0.c);
+  restartBtn.fire('click');
+  assert.strictEqual(BWQ.level().d, 7, 'restart replays the jumped level');
+  assert.strictEqual(BWQ.state().moves, 0, 'restart resets the run');
+  assert.strictEqual(BWQ.devJumped(), true, 'restart keeps the inspection flag (no real entry)');
+  assert.strictEqual(readProgress(storage).campaignReached, 1,
+    'an inspected level never unlocks campaign progress, even after restart');
+});
+
 test('T-015 polish shell: localized mode cards, overlay brand line, dev-empty version tag', () => {
   const storage = fakeStorage();
   const { window, root, menuBtn } = bootPage(script, storage);

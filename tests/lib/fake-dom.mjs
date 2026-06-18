@@ -92,7 +92,7 @@ export function fakeStorage(init = {}) {
 
 // Mirror the <body> structure of src/index.src.html and boot the page's full <script>
 // under the fake DOM. Returns { window, document, root, playScreen, board, overlay,
-// retryBtn, nextBtn, hub, menuBtn, helpBtn, rulesBtn, rules, storage } with window.BWQ live.
+// retryBtn, nextBtn, hub, menuBtn, helpBtn, restartBtn, rulesBtn, rules, storage } with window.BWQ live.
 // The rules explainer auto-shows on EVERY boot (T-020) — pre-suppressed by default
 // (rules-optout seeded) so every existing flow test starts on a bare board; pass
 // { firstRun: true } to exercise the real cold-storage boot path.
@@ -109,6 +109,7 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   header.appendChild(el('h1', { 'data-app-name': '' }));
   const menuBtn = header.appendChild(el('button', { 'data-menu': '' }));
   const helpBtn = header.appendChild(el('button', { 'data-help': '' }));
+  const restartBtn = header.appendChild(el('button', { 'data-restart': '' })); // T-038
   const rulesBtn = header.appendChild(el('button', { 'data-rules': '' }));
   header.appendChild(el('span', { 'data-level': '' }));
   header.appendChild(el('span', { 'data-word-count': '' }));
@@ -214,5 +215,5 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
     window, document, (fn) => fn(), storage);
   return { window, document, root, playScreen, board, overlay, retryBtn, nextBtn, hub, menuBtn,
-           helpBtn, rulesBtn, rules, tutorial, devjump, storage };
+           helpBtn, restartBtn, rulesBtn, rules, tutorial, devjump, storage };
 }

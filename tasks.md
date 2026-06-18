@@ -10,7 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync). Per revised `spec/05` "Top bar". **Acceptance (e2e):** make moves (moves>0), tap Restart, assert state reset (moves=0, bunny at start cell, board re-rendered). One tested change; review per CLAUDE.md. **Hint (from a prior collided attempt — two complementary facets of the same e2e-mobile failure once the Retry/Next buttons appear; verify both via e2e):** (a) a small **TAP_SLOP dead-zone** so a stationary tap is not mis-traced backward when the board reflows under a still finger; (b) a **guard against the winning tap's trailing compatibility `click`** so it doesn't land on the now-revealed Retry/Next button and silently restart the level.
 - [ ] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — add a copy as `docs/series-conventions.md`. (1) Make **`main`** the default + production branch and retire the stale `master` (it silently breaks Cloudflare deploys). (2) **One-tree asset layout:** move `art/`'s authoring contents AND the stray **`assets/bunny-style-ref.png`** into **`assets/_src/`**, retire the now-empty `art/`, and make **`deploy.mjs` + the SW precache ship all of `assets/` EXCEPT `assets/_src/`**. (3) `.gitignore` covers `tmp/`, `logs/`, `*-tmp/`; document in `assets/README.md` + CLAUDE.md that `assets/` is ship-only minus `_src/`. One tested PR — build + e2e + dict-sync + validate-assets green, **no broken asset paths**; review per CLAUDE.md.
 
 _Queue drained — every authored task is in `## Done`._ The Round-3 play-test fixes
@@ -20,6 +19,41 @@ routine**, not a one-shot: each future iteration still runs the art-auto-commit 
 its start (commit pending art-only changes, validate-gated) even though the queue is empty.
 
 ## Done
+
+- [x] T-038 **In-level "begin again" restart button.** Add a Restart icon button to the top bar
+      that restarts the current level (`startLevel(game.d, game.seed)`) from the start cell without
+      leaving the play screen or changing progress; trilingual `aria-label`/`title` (dict-sync).
+      Per revised `spec/05` "Top bar".
+      *(Done: new circular-arrow `[data-restart]` icon button in the top bar between Help and Rules
+      (spec/05 order Menu·Help·Restart·Rules). `restartLevel()` = `startLevel(game.d, game.seed)`
+      with a null guard — identical reload semantics to Retry, so it replays the same deterministic
+      level from the start cell, stays on the play screen, opens no overlay, and (like Retry) keeps
+      `game.devJump` set so restarting a dev-jumped level remains an inspection (T-026 contract; no
+      campaign unlock). Pure UI — determinism/engine/oracle untouched. New trilingual `ui.restart`
+      ("Begynd forfra" / "Start over" / "Neu starten") through `localize()`'s icon-button loop,
+      added across `INLINE_DICTS` ⇄ all three `dict-*.md` (dict-sync). Exposed `window.BWQ.restartLevel`;
+      fake-dom mirror grew `[data-restart]`. **Two mobile touch-correctness fixes (the task's
+      "prior collided attempt" hint — both verified via e2e):** (a) a 12px **TAP_SLOP dead-zone**
+      so a stationary tap is not mis-traced into a drag/back-step when the board reflows under a
+      still finger (gate on finger travel vs the press point, not on which cell sits under the
+      unchanged point; the release-tap still resolves as a single step); (b) a **winning-tap
+      trailing-`click` guard** — a touch tap's synthetic compatibility `click` would land on the
+      Retry/Next button the win overlay just revealed and silently restart/advance, so a one-shot
+      capture-phase swallow is armed on a board-gesture win and disarmed by the next genuine
+      `pointerdown` (the ghost click is the only click with no preceding pointerdown; timer-free,
+      no race with a deliberate Retry tap). This bug reproduces against pristine `HEAD` in this
+      Playwright/Chromium env (it crashes the existing tap-to-win e2e-mobile section). Tests: ui-modes
+      (restart resets to start on the play screen + dev-jump-stays-inspection), ui-rules + e2e-features
+      [5] (per-locale aria-label incl. restart), fake-dom wiring, e2e-mobile [5b] restart button
+      (≥44px, mid-play reset, progress untouched) + [5c] ghost-click guard + [5d] TAP_SLOP dead-zone
+      — [5c]/[5d] verified to FAIL when their fix is neutered (genuine guards). 15/15 unit files +
+      build v0.5.0 + 360-sweep + all 3 e2e suites (0 problems) + validate (360 entries, 0 failures,
+      3 dark-sprite advisories) green; adversarial review PASS cycle 1 (one non-blocking note: this
+      tasks.md move, folded here). [PROVISIONAL] entries in docs/decisions.md (TAP_SLOP value,
+      click-guard design, label wording). Committed with explicit paths only. **Continuous-deploy
+      DEFERRED to T-034** — same standing call as T-035/T-036/T-037: the deploy area is
+      unscripted/inconsistent (no `deploy.mjs`) until T-034 lands the tooling + asset-layout fix;
+      `deploy/latest` still renders for play-testing via a rebuild.)*
 
 - [x] T-037 **Hangman deals FRESH words each press (not the same set).** `genHelp(d, locale,
       nonce)` uses the nonce to select the WORD, so consecutive lightbulb presses deal a DIFFERENT

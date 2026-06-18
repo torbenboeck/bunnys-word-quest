@@ -34,6 +34,7 @@
 | ui.presetDesc | Pick any level you like |
 | ui.randomDesc | A surprise every time |
 | ui.quizDesc | Guess the picture word |
+| ui.restart | Start over |
 | ui.rules | Rules |
 | ui.rulesTitle | How to play |
 | ui.ruleSpell | The picture shows a word — spell it! |

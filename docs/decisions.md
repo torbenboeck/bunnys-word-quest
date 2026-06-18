@@ -858,3 +858,45 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   flag: present art asserts the T-018 backdrop, absent art asserts the pictogram fallback. Strict
   improvement, no weakening; verified 6 consecutive green runs. *Reverse:* re-key on the manifest
   flag once the pending flags are cleared when the art set settles.
+
+## T-038 — In-level "begin again" Restart button (+ two mobile touch hardening fixes)
+- **Restart button placement & wiring.** A new circular-arrow `[data-restart]` icon sits in the
+  top bar between Help and Rules (spec/05 "Top bar" order: Menu, Help, Restart, Rules). It calls
+  `restartLevel()` = `startLevel(game.d, game.seed)` — exactly Retry's reload, so it replays the
+  same deterministic level from the start cell, stays on the play screen, and (like Retry) keeps
+  `game.devJump` set so restarting a dev-jumped level remains an inspection (T-026 contract). No
+  determinism/engine change (pure UI).
+- **New string `ui.restart`** ("Begynd forfra" / "Start over" / "Neu starten") — per-locale
+  aria-label/title via `localize()`'s icon-button loop; added across `INLINE_DICTS` ⇄ all three
+  `dict-*.md` (dict-sync). *Trivia (label wording):* "begin again / start over" chosen over
+  "retry"/"replay" to match the spec's "begin again" phrasing and to read as a child-friendly
+  fresh start; reversible by editing the three dict entries + INLINE_DICTS.
+- **[PROVISIONAL] TAP_SLOP = 12px dead-zone (mobile touch facet a).** A pointer that stays within
+  12px of the press point is treated as a stationary TAP, not a drag — `pointermove` does not
+  trace/step until the finger leaves that radius. This stops a still finger over a reflowing board
+  (viewport auto-follow scroll, or the win overlay appearing) from mis-tracing a phantom/backward
+  step, because the gate is on FINGER travel (screen delta vs the press point), not on which cell
+  currently sits under the unchanged point. *Rationale:* standard tap-vs-drag threshold; 12px is a
+  small, conservative radius (well under a ≥32px cell) that admits real swipes immediately. The tap
+  itself is still resolved at release as a single step. *Reverse:* drop the early-return block (or
+  set TAP_SLOP = 0) to restore trace-on-any-crossed-cell.
+- **[PROVISIONAL] Winning-tap trailing-`click` guard (mobile touch facet b).** A touch tap
+  dispatches a synthetic compatibility `click` shortly after `pointerup`; when that tap WON the
+  level, the win overlay has just appeared under the finger, so the ghost click would land on the
+  freshly-revealed Retry/Next button and silently restart/advance the level (reproduced in this
+  Playwright/Chromium environment: it crashes the existing tap-to-win e2e-mobile section even on
+  pristine `HEAD` src — a real latent bug, layout-sensitive). Fix: arm a one-shot, capture-phase
+  `click` swallow when a board gesture wins; the ghost click is the ONLY click that arrives with no
+  preceding `pointerdown`, so a global capture `pointerdown` listener disarms before any genuine
+  later activation — a deliberate Retry/Next tap (its own pointerdown) is never eaten. *Rationale:*
+  pointerdown-gated disarm is timer-free and deterministic (no race with the Retry-tap test), and
+  precisely distinguishes the synthetic ghost from a real tap. *Edge:* a keyboard-activated click
+  (Enter, no pointerdown) right after a touch win could be swallowed — marginal on a touch game,
+  accepted. *Reverse:* drop `armWinClickSwallow`/the two window listeners.
+- **e2e regression guards (e2e-mobile [5b]/[5c]/[5d]).** [5b] taps a move then the Restart button
+  and asserts reset-to-start on the play screen, ≥44px target, progress untouched. [5c] reproduces
+  the platform sequence (pointerdown+pointerup winning tap, then a bare trailing `click` on Retry)
+  and asserts the win stands. [5d] presses just inside the start cell near the first legal cell's
+  border, jitters < TAP_SLOP across it (verified to sit over the adjacent legal cell), releases on
+  the start cell (a dr=dc=0 no-op tap), and asserts no phantom step. Both [5c] and [5d] were
+  verified to FAIL when their respective fix is neutered (genuine guards).

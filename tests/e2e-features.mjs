@@ -301,11 +301,13 @@ const solveQuiz = (p) => p.evaluate(() => {
     title: document.title, lang: document.documentElement.lang,
     menu: document.querySelector('[data-menu]').getAttribute('aria-label'),
     rules: document.querySelector('[data-rules]').getAttribute('aria-label'),
+    restart: document.querySelector('[data-restart]').getAttribute('aria-label'), // T-038
     stored: localStorage.getItem('bunnys-word-quest-lang')
   }));
   ok(de.title === 'Bunnys Wortabenteuer' && de.lang === 'de' && de.menu === 'MENÜ',
     `de-DE relabels title/menu aria-label (got "${de.title}", "${de.menu}")`);
   ok(de.rules === 'Regeln', `the rules icon is localized too (got "${de.rules}")`);
+  ok(de.restart === 'Neu starten', `the restart icon is localized too (got "${de.restart}")`);
   ok(de.stored === 'de-DE', 'language persisted');
   await p.evaluate(() => window.BWQ.setLang('en-US'));
   const en = await p.evaluate(() => document.title);

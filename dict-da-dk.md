@@ -34,6 +34,7 @@
 | ui.presetDesc | Vælg din egen bane |
 | ui.randomDesc | En overraskelse hver gang |
 | ui.quizDesc | Gæt ordet på billedet |
+| ui.restart | Begynd forfra |
 | ui.rules | Regler |
 | ui.rulesTitle | Sådan spiller du |
 | ui.ruleSpell | Billedet viser et ord — det skal du stave! |
