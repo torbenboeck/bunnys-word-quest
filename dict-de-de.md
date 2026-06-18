@@ -10,6 +10,8 @@
 | locale | de-DE |
 | nativeName | Deutsch |
 | appName | Bunnys Wortabenteuer |
+| shortName | Wortabenteuer |
+| description | Buchstabiere Wörter, indem du den Hasen über die Buchstaben führst. |
 
 ## UI Strings
 | key | value |

@@ -7,7 +7,8 @@
 //
 // The runnable set is:
 //   - index.html            (the obfuscated build artifact)
-//   - manifest.webmanifest   (linked by index.html — PWA install metadata)
+//   - manifest-<locale>.webmanifest  (T-039: one per locale — PWA install metadata;
+//                            index.html links the da-DK file and swaps it on language change)
 //   - service-worker.js      (registered by index.html)
 //   - assets/  EXCEPT assets/_src/   (T-034: the authoring tree is never shipped)
 //   - version.txt            (the version string)
@@ -51,8 +52,13 @@ function copyInto(destDir) {
   if (dryRun) return;
   fs.mkdirSync(destDir, { recursive: true });
   fs.copyFileSync(indexPath, path.join(destDir, "index.html"));
-  // Root-level runtime files index.html links to / registers (copy if present).
-  for (const f of ["manifest.webmanifest", "service-worker.js"]) {
+  // Root-level runtime files index.html links to / registers. The per-locale PWA
+  // manifests (T-039: manifest-<locale>.webmanifest) ship as a set — index.html links one
+  // and localize() swaps the href, so all three must be present.
+  const rootRuntime = fs.readdirSync(ROOT)
+    .filter((f) => /^manifest-.*\.webmanifest$/.test(f))
+    .concat(["service-worker.js"]);
+  for (const f of rootRuntime) {
     const p = path.join(ROOT, f);
     if (fs.existsSync(p)) fs.copyFileSync(p, path.join(destDir, f));
   }

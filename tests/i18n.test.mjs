@@ -20,6 +20,13 @@ const APP_NAMES = {
   'de-DE': 'Bunnys Wortabenteuer'
 };
 
+// T-039: per-locale PWA short_name drives manifest short_name (home-screen label).
+const SHORT_NAMES = {
+  'da-DK': 'Sprogeventyr',
+  'en-US': 'Word Quest',
+  'de-DE': 'Wortabenteuer'
+};
+
 // Parse a dict-*.md: "## Meta" and "## UI Strings" sections of | key | value | rows.
 // A value may legitimately be empty; the header row and |---| separators are skipped.
 function parseDict(txt) {
@@ -42,13 +49,17 @@ test('INLINE_DICTS covers exactly the three locales; DEFAULT_LANG is da-DK (spec
   assert.strictEqual(DEFAULT_LANG, 'da-DK');
 });
 
-test('meta block: locale, nativeName and the binding appName per locale (spec/05 table)', () => {
+test('meta block: locale, nativeName, appName, shortName and description per locale (spec/05 table; T-039)', () => {
   for (const loc of LOCALES) {
     const meta = INLINE_DICTS[loc].meta;
-    assert.deepStrictEqual(Object.keys(meta).sort(), ['appName', 'locale', 'nativeName'], loc);
+    assert.deepStrictEqual(
+      Object.keys(meta).sort(),
+      ['appName', 'description', 'locale', 'nativeName', 'shortName'], loc);
     assert.strictEqual(meta.locale, loc);
     assert.ok(meta.nativeName.length > 0, `${loc}: nativeName must be non-empty`);
     assert.strictEqual(meta.appName, APP_NAMES[loc], `${loc}: appName is the binding store name`);
+    assert.strictEqual(meta.shortName, SHORT_NAMES[loc], `${loc}: shortName is the binding manifest short_name`);
+    assert.ok(meta.description.length > 0, `${loc}: description must be non-empty (drives the manifest description)`);
   }
 });
 

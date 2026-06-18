@@ -10,6 +10,8 @@
 | locale | en-US |
 | nativeName | English |
 | appName | Bunny's Word Quest |
+| shortName | Word Quest |
+| description | Spell words by walking Bunny over the letters. |
 
 ## UI Strings
 | key | value |

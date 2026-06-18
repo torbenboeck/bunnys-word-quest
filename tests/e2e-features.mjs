@@ -302,17 +302,27 @@ const solveQuiz = (p) => p.evaluate(() => {
     menu: document.querySelector('[data-menu]').getAttribute('aria-label'),
     rules: document.querySelector('[data-rules]').getAttribute('aria-label'),
     restart: document.querySelector('[data-restart]').getAttribute('aria-label'), // T-038
+    manifest: document.querySelector('[data-manifest]').getAttribute('href'), // T-039
     stored: localStorage.getItem('bunnys-word-quest-lang')
   }));
   ok(de.title === 'Bunnys Wortabenteuer' && de.lang === 'de' && de.menu === 'MENÜ',
     `de-DE relabels title/menu aria-label (got "${de.title}", "${de.menu}")`);
   ok(de.rules === 'Regeln', `the rules icon is localized too (got "${de.rules}")`);
   ok(de.restart === 'Neu starten', `the restart icon is localized too (got "${de.restart}")`);
+  ok(de.manifest && de.manifest.endsWith('manifest-de-DE.webmanifest'),
+    `the PWA manifest <link> swaps to the locale file (got "${de.manifest}")`); // T-039
   ok(de.stored === 'de-DE', 'language persisted');
   await p.evaluate(() => window.BWQ.setLang('en-US'));
-  const en = await p.evaluate(() => document.title);
-  ok(en === "Bunny's Word Quest", `en-US store name (got "${en}")`);
+  const en = await p.evaluate(() => ({
+    title: document.title,
+    manifest: document.querySelector('[data-manifest]').getAttribute('href')
+  }));
+  ok(en.title === "Bunny's Word Quest", `en-US store name (got "${en.title}")`);
+  ok(en.manifest && en.manifest.endsWith('manifest-en-US.webmanifest'),
+    `en-US manifest link (got "${en.manifest}")`); // T-039
   await p.evaluate(() => window.BWQ.setLang('da-DK'));
+  const da = await p.evaluate(() => document.querySelector('[data-manifest]').getAttribute('href'));
+  ok(da && da.endsWith('manifest-da-DK.webmanifest'), `da-DK manifest link (got "${da}")`); // T-039
   ok(errs.length === 0, 'no page errors across quiz/help/language' + (errs.length ? ': ' + errs.join('; ') : ''));
   await ctx.close();
 }

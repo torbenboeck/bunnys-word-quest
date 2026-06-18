@@ -10,33 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-039 **Per-locale PWA manifest names (spec/05 Branding drift).** The committed
-  `manifest.webmanifest` hardcodes the da-DK store/display name (`name` "Bunnys
-  Sprogeventyr", `short_name` "Sprogeventyr"); en-US/de-DE installs show the wrong app
-  name even though `<title>`/`h1` localise correctly. spec/05 requires
-  `INLINE_DICTS[locale].meta.appName` to drive the per-locale PWA manifest name — the
-  source's own comment at `src/index.src.html:7` already states this; it was never
-  implemented (`localize()` updates the title but not the manifest `<link>`). **Do:**
-  (1) add three `manifest-<locale>.webmanifest` files (da-DK, en-US, de-DE) — byte-identical
-  to today's manifest except `name`/`short_name`; default the link to
-  `<link rel="manifest" data-manifest href="manifest-da-DK.webmanifest">`. (2) In
-  `localize()` swap the href to `manifest-<LANG>.webmanifest`. (3) Ship all three in
-  `scripts/deploy.mjs` (replace the explicit `"manifest.webmanifest"` copy-entry with a
-  `manifest-*.webmanifest` glob) and retire the old generic file. (4) **Enrich each
-  manifest to Bunny-series (math-quest) parity:** add `lang` (= the locale), `"dir":"ltr"`,
-  `"categories":["games","education"]`, `"purpose":"any"` on the two non-maskable icons,
-  and a localised `description` — add `meta.description` to all three dicts (a dict-sync
-  change), or omit `description` for now and log the call in docs/decisions.md. **No SW change** —
-  `service-worker.js` is runtime cache-on-fetch, so each locale manifest is cached when
-  first requested. **Acceptance (unit):** a manifest-sync test asserts, for every locale,
-  the manifest file's `name` === `INLINE_DICTS[locale].meta.appName` (structurally guarded
-  like dict-sync; fails if a locale or file drifts). **Acceptance (e2e):** after switching
-  language, the linked manifest's href ends `manifest-<locale>.webmanifest`. One tested
-  change — build + unit + dict-sync + e2e + validate-assets all green; review per CLAUDE.md.
-  **Decide & log (docs/decisions.md):** `short_name` has no dict field today — either add
-  `meta.shortName` to all three dicts (a dict-sync change) or keep sensible per-locale
-  literals in the manifest files and assert only `name` in the sync test. Implementer's call.
-
 - [ ] T-040 **Cloudflare Pages continuous deployment (Bunny-series parity).** word-quest has
   full CI (`.github/workflows/ci.yml` verifies on push/PR) but **no CD** — nothing publishes
   the built site. Mirror math-quest's shape (a committed pre-built static site, auto-deployed
@@ -76,6 +49,30 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-039 **Per-locale PWA manifest names (spec/05 Branding drift).** en-US/de-DE PWA installs
+      showed the da-DK store name; now each locale drives its own manifest.
+      *(Done: added three `manifest-<locale>.webmanifest` files (da-DK/en-US/de-DE), each enriched to
+      Bunny-series parity — `lang`, `"dir":"ltr"`, `"categories":["games","education"]`, a localised
+      `description`, and `"purpose":"any"` on the two non-maskable icons (maskable keeps `"maskable"`).
+      The `<link rel="manifest" data-manifest href="manifest-da-DK.webmanifest">` defaults to da-DK and
+      `localize()` swaps the href to `manifest-<LANG>.webmanifest` on every language switch (alongside the
+      title), so an installed en/de app shows the right name. **Single source of truth:** added BOTH
+      `meta.shortName` and `meta.description` to all three dicts (INLINE_DICTS ⇄ dict-*.md, dict-sync;
+      implementer's call logged in docs/decisions.md) so `name`/`short_name`/`description` all derive from
+      the Meta block — rejected per-locale manifest literals (drift risk) and omitting description (loses
+      parity). Retired the generic `manifest.webmanifest` (was a dangling `<link>` ref — no file existed);
+      `scripts/deploy.mjs` now globs `manifest-*.webmanifest` instead of the single name. **No SW change**
+      (runtime cache-on-fetch; grep-confirmed it never referenced the manifest → no 404). Tests: new
+      `tests/manifest.test.mjs` (name/short_name/description/lang === dict meta per locale, all-other-fields
+      structural identity = no-drift guard like dict-sync, icon-purpose parity, generic file retired,
+      src default + swap); `i18n.test.mjs` meta block pinned to the 5-key set + shortName/description
+      assertions; `e2e-features.mjs` [5] asserts the manifest `<link>` href swaps to the locale file across
+      de/en/da. 16/16 unit files + build v0.6.0 + engine sweep 360/0 + all 3 e2e suites (0 problems) +
+      validate-assets (360 entries, 0 failures, 3 dark advisories) green; adversarial review PASS cycle 1
+      (two non-blocking notes — SW manifest ref [confirmed none] + cosmetic `id:"/"` vs `scope:"./"` mix
+      inherited from the original manifest; no action). Committed with explicit paths only. Continuous-deploy:
+      cut a release via `deploy.mjs` this iteration.)*
 
 - [x] T-034 **Align to Bunny-series conventions.** Per `../bunny-series-conventions.md` — added a
       copy as `docs/series-conventions.md`. (1) `main` branch + (2) one-tree asset layout + (3)

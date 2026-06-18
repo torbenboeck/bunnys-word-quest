@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <!-- Static title = the da-DK (default-locale) store name; the boot script re-asserts it
-     from INLINE_DICTS[locale].meta.appName, which also drives the per-locale PWA manifest
-     name when the manifest lands (spec/05 Branding). -->
+     from INLINE_DICTS[locale].meta.appName (T-039), which also drives the per-locale PWA
+     manifest name. The manifest <link> defaults to the da-DK file and localize() swaps its
+     href to manifest-<locale>.webmanifest so an en/de install shows the right app name
+     (spec/05 Branding). -->
 <title>Bunnys Sprogeventyr</title>
 <meta name="theme-color" content="#0f0f1a">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" data-manifest href="manifest-da-DK.webmanifest">
 <link rel="icon" href="assets/icons/bunny-icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -616,7 +618,7 @@
 const DEFAULT_LANG = 'da-DK';
 const INLINE_DICTS = {
   'da-DK': {
-    meta: { locale: 'da-DK', nativeName: 'Dansk', appName: 'Bunnys Sprogeventyr' },
+    meta: { locale: 'da-DK', nativeName: 'Dansk', appName: 'Bunnys Sprogeventyr', shortName: 'Sprogeventyr', description: 'Stav ord ved at gå med kaninen hen over bogstaverne.' },
     ui: {
       'ui.menu': 'MENU', 'ui.play': 'SPIL', 'ui.level': 'BANE', 'ui.word': 'ORD',
       'ui.of': 'AF', 'ui.tryAgain': 'PRØV IGEN', 'ui.nextLevel': 'NÆSTE',
@@ -650,7 +652,7 @@ const INLINE_DICTS = {
     }
   },
   'en-US': {
-    meta: { locale: 'en-US', nativeName: 'English', appName: "Bunny's Word Quest" },
+    meta: { locale: 'en-US', nativeName: 'English', appName: "Bunny's Word Quest", shortName: 'Word Quest', description: 'Spell words by walking Bunny over the letters.' },
     ui: {
       'ui.menu': 'MENU', 'ui.play': 'PLAY', 'ui.level': 'LEVEL', 'ui.word': 'WORD',
       'ui.of': 'OF', 'ui.tryAgain': 'TRY AGAIN', 'ui.nextLevel': 'NEXT',
@@ -684,7 +686,7 @@ const INLINE_DICTS = {
     }
   },
   'de-DE': {
-    meta: { locale: 'de-DE', nativeName: 'Deutsch', appName: 'Bunnys Wortabenteuer' },
+    meta: { locale: 'de-DE', nativeName: 'Deutsch', appName: 'Bunnys Wortabenteuer', shortName: 'Wortabenteuer', description: 'Buchstabiere Wörter, indem du den Hasen über die Buchstaben führst.' },
     ui: {
       'ui.menu': 'MENÜ', 'ui.play': 'SPIELEN', 'ui.level': 'LEVEL', 'ui.word': 'WORT',
       'ui.of': 'VON', 'ui.tryAgain': 'NOCHMAL', 'ui.nextLevel': 'WEITER',
@@ -2640,6 +2642,10 @@ function localize() {
   const appName = INLINE_DICTS[LANG].meta.appName;
   document.title = appName; // spec/05: meta.appName drives the title
   if (document.documentElement) document.documentElement.lang = LANG.slice(0, 2);
+  // T-039: point the PWA manifest <link> at the current locale's file so an installed
+  // app shows the localised store name (manifest name === meta.appName per locale).
+  const manifestLink = $('[data-manifest]');
+  if (manifestLink) manifestLink.setAttribute('href', 'manifest-' + LANG + '.webmanifest');
   $('[data-app-name]').textContent = appName;
   $('[data-overlay-brand]').textContent = appName; // T-015 overlay brand line
   // T-016 icon buttons: the accessible name is the per-locale aria-label/title —

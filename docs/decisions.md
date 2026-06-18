@@ -4,6 +4,19 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-039 (2026-06-18, per-locale PWA manifest names)** **`short_name` and `description` are
+  dict-driven, not manifest literals.** The task left two calls to the implementer: (1) `short_name`
+  — add a `meta.shortName` dict field or keep per-locale literals in the manifest files; (2)
+  `description` — add a `meta.description` dict field or omit it. Chose to add **both** `meta.shortName`
+  and `meta.description` to all three dicts (INLINE_DICTS ⇄ dict-*.md, a dict-sync change, the
+  i18n meta-key test updated to the five-key block). Rationale: a single source of truth — every
+  human-readable manifest string (`name`/`short_name`/`description`) now derives from the same Meta
+  block as the in-game title, so the manifest-sync test asserts equality against the dict and a locale
+  can never drift; and it reaches full Bunny-series (math-quest) parity (localised description present,
+  not omitted). Rejected per-locale manifest literals (would let `short_name`/`description` silently
+  diverge from the dict with nothing to catch it) and omitting `description` (loses parity). short_name
+  values: da "Sprogeventyr" (unchanged), en "Word Quest", de "Wortabenteuer". **Reverse:** drop the two
+  meta fields, restore the three-key meta test, and inline literals into the manifest files.
 - **T-037 (2026-06-17, fresh help words)** [PROVISIONAL] **The nonce ROTATES the gentle word
   ordering rather than seed-shuffling it.** Spec/05 says each lightbulb press deals a fresh word by
   having the nonce "shuffle/sample" the eligible pool. Chose a deterministic ROTATION: order the

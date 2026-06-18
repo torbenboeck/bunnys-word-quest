@@ -10,6 +10,8 @@
 | locale | da-DK |
 | nativeName | Dansk |
 | appName | Bunnys Sprogeventyr |
+| shortName | Sprogeventyr |
+| description | Stav ord ved at gå med kaninen hen over bogstaverne. |
 
 ## UI Strings
 | key | value |
