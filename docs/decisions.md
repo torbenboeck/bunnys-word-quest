@@ -1063,3 +1063,29 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   the default `true`. **Why Retry keeps intro:** the task scoped only Restart; Retry's one-shot
   cards are already seen (so never re-fire) and re-showing the recurring banner on a post-win replay
   is harmless. **Reverse:** drop the `showIntro` parameter (default everything to showing the cues).
+
+## T-043 — tips must NEVER auto-appear; only via the lightbulb help flow (2026-06-19)
+- **[DECISION] Removed ALL automatic in-level hint rendering, in every mode and at every
+  difficulty (reverses the T-035 `d <= 3` teaching auto-hint — the user's explicit row-13 call).**
+  Play-test feedback: a board tip leaked automatically (random mode showed none on the first level
+  then a hint on the next, making later boards "feel like every other board"). `setMarker()` no
+  longer paints a word-start nudge for tutorial levels (`d <= 3`) nor anywhere else — it now
+  early-returns unless `game.hintEarned` is set. The ONLY path to a marker is the lightbulb hangman
+  gate (T-036): solving a round sets `game.hintEarned`, `setMarker` reveals up to `HINT_REVEAL_LATER`
+  (=3) live next-step cells from `hintCells`, and the next successful `move()` consumes the flag.
+  Determinism/engine/oracle/dict untouched — pure presentation; no new strings. The now-unused
+  constants `HINT_AUTO_MAX_D`/`HINT_TUTORIAL_MAX_D` were deleted; `HINT_REVEAL_LATER` stays (earned
+  path). **Rejected:** keeping a gentler tutorial-only auto-hint — the user's call is explicit that
+  tips must come solely from the help flow, never appear on their own. **Reverse:** restore the
+  `if (game.state.matched > 0) return; if (game.d == null || game.d > HINT_AUTO_MAX_D) return; …`
+  auto block in `setMarker` and re-add the two constants.
+- **[DECISION] The task text says "after the player completes the 5 hangman rounds"; the live model
+  (T-036/T-037) is a SINGLE gating round, kept as-is.** T-043's "Do:" is solely the removal of the
+  auto-hint; the round count is a separate, already-frozen decision ([DECISION-H], revised 2026-06-17)
+  and changing it would reverse two Done tasks with no acceptance-test need (the hint already appears
+  "after the help flow" with one round). The "5" in the task is the play-tester describing the flow
+  loosely (`HELP_ROUNDS` = 5 is the genHelp pool size; the UI deals `[0]`). **Reverse:** if a future
+  task genuinely wants a 5-round help series before the hint, re-introduce the T-016 series in
+  `startHelp`. Logged [PROVISIONAL].
+- **spec/05 "In-level hint"** rewritten to "NEVER auto-shown; ONLY ever EARNED via the lightbulb",
+  so spec and code agree (spec is normative).

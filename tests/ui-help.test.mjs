@@ -268,7 +268,7 @@ test('T-036: an earned hint works MID-word too (from the live state, not only wo
   const BWQ = window.BWQ;
   const markers = () => board.querySelectorAll('.marker');
   BWQ.loadLevel(4); // calm later level
-  // take one real step into the first word (matched > 0) — the auto-hint would have cleared
+  // take one real step into the first word (matched > 0) — the board is calm (T-043: no auto-hint)
   const route = BWQ.solved().route;
   BWQ.move(route[1].r - route[0].r, route[1].c - route[0].c);
   assert.ok(BWQ.state().matched > 0, 'the word is begun (mid-word)');
@@ -284,17 +284,23 @@ test('T-036: an earned hint works MID-word too (from the live state, not only wo
     'the mid-word hint cell is a genuine next step from the current position');
 });
 
-test('T-036: tutorials (d<=3) ignore the gate — the hint still auto-shows at word start', () => {
-  const { window, board } = bootPage(script, fakeStorage());
+test('T-043: tutorials (d<=3) are calm too — the hint is gated everywhere, never auto-shown', () => {
+  const { window, board, root, helpBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;
   const markers = () => board.querySelectorAll('.marker').length;
-  // d=1: auto-shown WITHOUT any lightbulb press (teaching levels keep the gentle nudge)
+  // T-043 reverses the T-035/T-036 tutorial auto-hint: NO difficulty auto-shows a tip.
+  // d=1: calm at start WITHOUT a lightbulb press (the teaching nudge is removed).
   BWQ.loadLevel(1);
   assert.strictEqual(BWQ.hintEarned(), false, 'no gate solved');
-  assert.ok(markers() >= 1, 'd=1 tutorial auto-shows the hint with no gate');
-  // d=3: still auto-previews the upcoming cells
+  assert.strictEqual(markers(), 0, 'd=1 tutorial is calm — no auto-hint without the gate');
+  // d=3: also calm at start.
   BWQ.loadLevel(3);
-  assert.ok(markers() >= 1, 'd=3 tutorial auto-shows the hint with no gate');
+  assert.strictEqual(markers(), 0, 'd=3 tutorial is calm — no auto-hint without the gate');
+  // ...but the lightbulb gate still works on a tutorial level: solving it earns the hint.
+  helpBtn.fire('click');
+  solveQuizRound(root, window);
+  assert.strictEqual(BWQ.hintEarned(), true, 'solving the gate earns the hint on a tutorial level');
+  assert.ok(markers() >= 1, 'the earned hint renders on d=3');
 });
 
 test('T-036: solving a help round shows the reveal beat (tiles lit + word spelled out)', () => {

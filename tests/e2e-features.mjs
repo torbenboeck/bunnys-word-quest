@@ -652,9 +652,9 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
-/* ---- 14. T-035 in-level hint: later levels (d>3) start calm; tutorials (d<=3) auto-hint ---- */
+/* ---- 14. T-043 in-level hint: NO mode/difficulty auto-shows a tip; only the help flow does ---- */
 {
-  console.log('[14] T-035 calm board on later levels, auto-hint kept on tutorials');
+  console.log('[14] T-043 board always calm (campaign + random, all difficulties); tip only via the help flow');
   const { ctx, p, errs } = await fresh();
   const markers = () => p.evaluate(() => document.querySelectorAll('.cell.marker').length);
 
@@ -678,13 +678,20 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(after.progressed, 'completed the first word on the d=4 level');
   ok(after.markers === 0, 'd=4 board stays calm right after a word completes (no auto-hint)');
 
-  // A d<=3 tutorial level: the gentle auto-hint STILL shows at level start (teaching).
+  // T-043: tutorial levels (d<=3) are now CALM too — the teaching auto-hint is removed.
   await p.evaluate(() => window.BWQ.loadLevel(1));
-  ok((await markers()) >= 1, 'd=1 tutorial DOES auto-show hint cell(s) at level start');
+  ok((await markers()) === 0, 'd=1 tutorial shows ZERO auto-hint cells (T-043)');
   await p.evaluate(() => window.BWQ.loadLevel(3));
-  ok((await markers()) >= 1, 'd=3 tutorial DOES auto-show hint cell(s) at level start');
+  ok((await markers()) === 0, 'd=3 tutorial shows ZERO auto-hint cells (T-043)');
 
-  // T-036 acceptance: on a d>3 level the in-level hint is EARNED via the lightbulb
+  // T-043: Random mode is calm at start too (the play-test bug was a leak there) — drive a
+  // few random draws without touching the lightbulb and assert no tip ever renders.
+  for (let i = 0; i < 5; i++) {
+    await p.evaluate(() => window.BWQ.playRandom());
+    ok((await markers()) === 0, `random draw #${i + 1} starts calm — no auto-hint (T-043)`);
+  }
+
+  // T-036/T-043 acceptance: the in-level hint is EARNED via the lightbulb
   // hangman gate — solving one round lights the next steppable cell(s); closing a round
   // unsolved leaves the board calm.
   await p.evaluate(() => window.BWQ.loadLevel(4));

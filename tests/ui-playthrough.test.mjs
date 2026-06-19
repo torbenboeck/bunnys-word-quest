@@ -20,47 +20,62 @@ test('boot: appName drives the title, no boot error, board rendered for d=1', ()
   assert.strictEqual(root.querySelector('[data-status]').hidden, true, 'boot did not error');
   const n = window.BWQ.level().grid.rows;
   assert.strictEqual(board.querySelectorAll('.cell').length, n * n, 'board has n*n cells');
-  assert.strictEqual(board.querySelectorAll('.marker').length, 1, 'word 1 start marker pulses ([DECISION-B])');
+  // T-043: the board boots CALM — a tip is never auto-shown, only earned via the help flow.
+  assert.strictEqual(board.querySelectorAll('.marker').length, 0, 'no auto-hint marker at boot (T-043)');
 });
 
-test('in-level hint (T-023/T-035): tutorials (d<=3) auto-nudge; later levels (d>3) stay calm', () => {
-  const { window, board } = fresh();
+// Tap the needed letters until every masked slot is filled (tiles re-render per tap) —
+// the same machinery ui-help.test.mjs uses to drive a help round to SOLVED.
+function solveQuizRound(root, window) {
+  const q = window.BWQ.quiz();
+  const letters = [...q.data.word];
+  for (let guard = 0; guard < 20 && !q.filled.every(f => f); guard++) {
+    const m = q.filled.findIndex(f => !f);
+    const needed = letters[q.data.masked[m]];
+    const tile = root.querySelector('[data-quiz-letters]').children
+      .find((b, i) => b.textContent === needed && !q.used[i]);
+    tile.fire('click');
+  }
+}
+
+test('in-level hint (T-043): NO mode/difficulty ever auto-shows a tip — the board is always calm', () => {
+  const { window, board, root, helpBtn } = fresh();
   const BWQ = window.BWQ;
-  const markerCells = () => board.querySelectorAll('.marker')
-    .map(c => ({ r: Number(c.dataset.r), c: Number(c.dataset.c) }));
-  const adj = (a, b) => Math.max(Math.abs(a.r - b.r), Math.abs(a.c - b.c));
+  const markerCount = () => board.querySelectorAll('.marker').length;
 
-  // Tutorial level d=1: a single first-letter nudge, adjacent to the bunny.
+  // T-043 acceptance: across tutorial (d<=3) AND later (d>3) campaign levels, ZERO .marker
+  // cells at level start — the always-on / d<=3 teaching auto-hint is fully removed.
+  for (const d of [1, 2, 3, 4, 6, 9]) {
+    BWQ.loadLevel(d);
+    assert.strictEqual(markerCount(), 0, `d=${d} shows ZERO auto-hint markers at level start`);
+  }
+
+  // ... and the board stays calm while playing through — no marker appears at a word
+  // boundary either. Walk the d=1 oracle route to the end of the first word.
   BWQ.loadLevel(1);
-  let st = BWQ.state();
-  let mk = markerCells();
-  assert.strictEqual(mk.length, 1, 'd=1 reveals a single first-letter nudge');
-  assert.strictEqual(adj(st, mk[0]), 1, 'the tutorial hint is adjacent to the bunny');
-
-  // Tutorial level d=3 (still <= HINT_AUTO_MAX_D): the auto-hint STAYS — a short preview of
-  // up to 3 upcoming cells, at least one adjacent to the bunny and a legal next step.
-  BWQ.loadLevel(3);
-  st = BWQ.state();
-  mk = markerCells();
-  assert.ok(mk.length >= 1 && mk.length <= 3, 'd=3 tutorial still auto-shows a short path (1..3 cells)');
-  const first = mk.find(m => adj(st, m) === 1);
-  assert.ok(first, 'a hint cell adjacent to the bunny exists on the d=3 tutorial');
-  BWQ.move(first.r - st.r, first.c - st.c);
-  assert.strictEqual(BWQ.state().moves, 1, 'stepping onto the adjacent hint cell is accepted');
-
-  // Later level d=4 (> HINT_AUTO_MAX_D): the board is CALM. T-035 acceptance — ZERO
-  // .marker cells at level start AND right after a word completes; no auto-reveal.
-  BWQ.loadLevel(4);
-  assert.strictEqual(markerCells().length, 0, 'd=4 shows ZERO auto-hint markers at level start');
-  // Walk the oracle route to the end of the first word, then assert the board stays calm.
   const route = BWQ.solved().route;
   for (let i = 1; i < route.length; i++) {
     const s = BWQ.state();
     BWQ.move(route[i].r - s.r, route[i].c - s.c);
+    assert.strictEqual(markerCount(), 0, 'no auto-hint marker appears mid-play (T-043)');
     if (BWQ.state().wordIndex > 0 || BWQ.state().won) break; // first word just completed
   }
-  assert.ok(BWQ.state().wordIndex > 0 || BWQ.state().won, 'completed the first word on d=4');
-  assert.strictEqual(markerCells().length, 0, 'd=4 stays calm right after a word completes (no auto-hint)');
+  assert.strictEqual(markerCount(), 0, 'board stays calm right after a word completes');
+
+  // Positive control — the EARNED path is the ONLY way a tip ever renders now: solving the
+  // lightbulb hangman gate (T-036) reveals 1..3 live next-step cell(s) adjacent to the bunny.
+  BWQ.loadLevel(2); // even a tutorial level (d<=3) is calm until the gate is solved (T-043)
+  assert.strictEqual(markerCount(), 0, 'd=2 starts calm — no tip before the help flow');
+  helpBtn.fire('click');
+  assert.strictEqual(markerCount(), 0, 'opening the round (unsolved) grants nothing');
+  solveQuizRound(root, window);
+  assert.strictEqual(BWQ.hintEarned(), true, 'solving the gate earns the hint');
+  const st = BWQ.state();
+  const earned = board.querySelectorAll('.marker')
+    .map(c => ({ r: Number(c.dataset.r), c: Number(c.dataset.c) }));
+  assert.ok(earned.length >= 1 && earned.length <= 3, 'an earned hint marks 1..3 cells');
+  assert.ok(earned.some(m => Math.max(Math.abs(m.r - st.r), Math.abs(m.c - st.c)) === 1),
+    'an earned hint cell is a genuine next step adjacent to the bunny');
 });
 
 test('the oracle route wins through the runtime move() — d=1..3 (agreement, [DECISION-C])', () => {

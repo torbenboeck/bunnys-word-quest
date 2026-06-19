@@ -1967,49 +1967,26 @@ function renderHud() {
 // play-test bug where the precomputed wordPaths cell stopped being adjacent after the
 // player completed a word on a different valid walk.
 //
-// T-035 (play-test 2026-06-17): the AUTO-shown hint is now TEACHING-ONLY. It appears at
-// word start only on the first 3 tutorial levels (d <= HINT_AUTO_MAX_D). On later levels
-// (d > 3) the board stays CALM — no marker is auto-shown at level start nor after a word
-// completes; the hint there is EARNED via the lightbulb hangman gate (T-036). This
-// supersedes the always-on auto-cue that lit the next 1-3 cells at every level start.
+// T-043 (play-test 2026-06-19): a board tip is NEVER auto-shown — in ANY mode (campaign,
+// preset, random) and at ANY difficulty. The ONLY path to a marker is the lightbulb
+// hangman help flow (T-036): solving the gate sets game.hintEarned, and the hint — drawn
+// from the LIVE state via hintCells, so every marker is a genuine next step — is revealed
+// here and consumed by the next successful move (move() clears the flag), so it lights at
+// most one reveal of the current word. This REVERSES the T-035 d<=3 teaching auto-hint
+// (user's explicit call): a tip must only ever come from the help flow, never appear on
+// its own — the auto-hint made later levels "feel like every other board".
 //
-// T-036 (play-test 2026-06-17): on a later (d > 3) calm level the hint is EARNED — solving
-// one lightbulb hangman round sets game.hintEarned, and setMarker then reveals the next
-// few cells of the current word exactly like a tutorial preview (still from the LIVE state
-// via hintCells, so every marker is a genuine next step). The grant is consumed by the
-// first successful move (move() clears the flag), so it lights at most one word's start.
-//
-// Shown as a gentle word-START cue only (cleared the moment the word is begun), keeping
-// the calm board of the original [DECISION-B] marker:
-//   - First tutorial levels (d <= HINT_TUTORIAL_MAX_D): the gentlest nudge — only the
-//     current word's first letter cell.
-//   - Remaining tutorial level (d == 3) AND earned later-level hints: a short preview of
-//     the next few cells of the current word (HINT_REVEAL_LATER), never the whole route
-//     and never across a word boundary.
-const HINT_AUTO_MAX_D = 3;       // [T-035] only the first 3 tutorial levels auto-show the hint
-const HINT_TUTORIAL_MAX_D = 2;   // within tutorials, the gentlest tier reveals only one cell
-const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells (d == 3 / earned)
+// Still shown as a short preview (HINT_REVEAL_LATER cells of the current word, from live
+// state — never the whole route, never across a word boundary), keeping the calm board.
+const HINT_REVEAL_LATER = 3;     // tunable upper bound on revealed upcoming cells (earned hint)
 function setMarker() {
   for (const row of game.cellEls) for (const el of row) el.classList.remove('marker');
   if (!game.state || game.state.won) return;
-  // T-036: an EARNED hint (the lightbulb gate was solved) reveals the next steppable
-  // cell(s) from the LIVE state — including mid-word — and is consumed by the next move
-  // (move() clears the flag), so it lights at most one reveal. It overrides the calm
-  // board on later (d > 3) levels and is honoured on tutorials too (harmless: those
-  // already auto-show).
-  if (game.hintEarned) {
-    for (const cell of hintCells(game.grid, game.state, HINT_REVEAL_LATER)) {
-      game.cellEls[cell.r][cell.c].classList.add('marker');
-    }
-    return;
-  }
-  // The AUTO (teaching) hint is a word-START cue only: once the bunny has begun the word
-  // (matched > 0) it clears, and only the first 3 tutorial levels (d <= HINT_AUTO_MAX_D)
-  // show it at all — later levels stay calm until the hint is earned via the gate (above).
-  if (game.state.matched > 0) return;
-  if (game.d == null || game.d > HINT_AUTO_MAX_D) return;
-  const maxCells = (game.d <= HINT_TUTORIAL_MAX_D) ? 1 : HINT_REVEAL_LATER;
-  for (const cell of hintCells(game.grid, game.state, maxCells)) {
+  // T-043: the board stays calm until a hint is EARNED via the lightbulb gate (T-036).
+  // No mode and no difficulty auto-reveals a marker; the grant is consumed by the next
+  // successful move (move() clears the flag), so a solved round lights at most one reveal.
+  if (!game.hintEarned) return;
+  for (const cell of hintCells(game.grid, game.state, HINT_REVEAL_LATER)) {
     game.cellEls[cell.r][cell.c].classList.add('marker');
   }
 }
@@ -2056,9 +2033,9 @@ function move(dr, dc) {
   }
   game.history = res.history;
   game.state = res.history[res.history.length - 1];
-  // T-036: a successful move consumes any EARNED later-level hint — the grant lights the
-  // current word's start once, then the board returns to calm (the next word must earn
-  // its own hint via the lightbulb). Tutorials (d <= 3) ignore the flag and auto-show.
+  // T-036/T-043: a successful move consumes any EARNED hint — the grant lights the current
+  // word's reveal once, then the board returns to calm (the next hint must be earned again
+  // via the lightbulb). No mode/difficulty auto-shows a marker, so this is the only path.
   game.hintEarned = false;
   // Sprite pose only (T-012) — rules came from applyMove above; vertical steps keep
   // the front pose like the math game.

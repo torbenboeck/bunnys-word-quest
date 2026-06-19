@@ -10,16 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-043 **Tips must NEVER auto-appear — only via the help flow (row-13 #1,#11).** Tips leak
-  automatically (random mode: none on the first level, then hints on the next — feels like every
-  other board). The ONLY path to a board tip is the lightbulb → `HELP_ROUNDS` (=5) hangman flow
-  (already the intended model). **Do:** remove ALL automatic hint rendering from every mode
-  (campaign, random, preset, daily) — including the `d≤3` auto-hint introduced by **T-035**
-  (this intentionally reverses that part of T-035; user's explicit call). A hint is shown only
-  after the player completes the 5 hangman rounds. **Acceptance (e2e):** play several random +
-  campaign levels without touching the lightbulb and assert **zero** hint cells ever render;
-  after the help flow the hint appears. Review per CLAUDE.md.
-
 - [ ] T-051 **"Tilbage" from hangman returns to the last play level, not the menu (row-13
   #13).** Pressing Back/Tilbage out of the standalone hangman/quiz drops the player onto the
   last main-game level instead of the hub. **Do:** make the hangman Back action return to the
@@ -72,7 +62,7 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
   **Acceptance:** menu shows "Hangman" in da/en/de; three difficulty tiles; rounds randomise
   per start and scale with the band; unit + e2e green; review per CLAUDE.md.
 
-_Nine tasks queued — Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability) has landed._ The Round-3 play-test fixes
+_Eight tasks queued — Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability) and T-043 (no auto-tips) have landed._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
 difficulty) — it never auto-flips. T-033 is a **standing routine**, not a one-shot: each future
@@ -87,6 +77,35 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-043 **Tips must NEVER auto-appear — only via the help flow (row-13 #1,#11).** Tips leaked
+      automatically (random mode: none on the first level, then a hint on the next — "felt like every
+      other board"); the only intended path is the lightbulb hangman gate.
+      *(Done: removed ALL automatic in-level hint rendering — `setMarker()` now early-returns unless
+      `game.hintEarned` is set, deleting the T-035 `d<=3` teaching auto-hint branch (the unused
+      `HINT_AUTO_MAX_D`/`HINT_TUTORIAL_MAX_D` constants went with it; `HINT_REVEAL_LATER`=3 stays for
+      the earned path). The ONLY way a marker renders now is the T-036 lightbulb gate: solving a
+      hangman round sets `hintEarned`, `setMarker` reveals up to 3 live next-step cells via
+      `hintCells`, and the next successful `move()` consumes it. This fixes the random-mode leak at
+      the source — every random/campaign/preset draw is a fresh level, so the board is always calm
+      until the gate is solved, in every mode and at every difficulty. Pure presentation —
+      engine/oracle/determinism/dict untouched, no new strings. **[PROVISIONAL]** the task text said
+      "after the player completes the 5 hangman rounds"; the live model is the single gating round
+      ([DECISION-H], revised 2026-06-17) — kept as-is (the round count is a separate frozen decision,
+      not part of T-043's "Do:"; the hint already appears "after the help flow" with one round).
+      spec/05 "In-level hint" rewritten to "NEVER auto-shown; ONLY ever EARNED via the lightbulb" so
+      spec (normative) and code agree. Tests: ui-playthrough (boot calm; ZERO markers across
+      d∈{1,2,3,4,6,9} at start AND mid-play; positive control — the d=2 gate still earns a 1..3-cell
+      adjacent hint); ui-help (the old "tutorials auto-show" test INVERTED — d=1/d=3 calm, the gate
+      still earns on a tutorial level); e2e-features [14] (tutorials calm, 5 random draws calm, the
+      earned gate still lights 1..3 adjacent cells). All FAILED against pre-fix code (boot-marker, the
+      inverted tutorial assertions). Gates green: 18/18 unit files, lint OK, build v0.8.3, engine
+      sweep 360/0, all 3 e2e suites 0 problems, validate-assets 360/0 failures/3 dark advisories.
+      Adversarial review PASS cycle 1 (no actionable findings; it decoded the obfuscated `index.html`
+      to confirm `setMarker` has no residual `matched>0`/`d>3` branch — build matches source).
+      [DECISION]/[PROVISIONAL] entries in docs/decisions.md. Committed with explicit paths only.
+      Continuous-deploy: patch bump v0.8.2 → v0.8.3, cut via `deploy.mjs` this iteration (UI change
+      ships in index.html).)*
 
 - [x] T-042 **One-shot tutorial/intro popups are re-firing (row-13 #4,#5,#6).** The first-encounter
       popups (Velkommen/Mure/Flere ord/Stjerner) reappeared when they should show once ever.

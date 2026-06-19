@@ -151,19 +151,22 @@ remains available **standalone in the hub's Quiz tile** (unchanged).
   illustration/animation) — "Swipe Bunny across the letters" — gated by
   `bunnys-word-quest-seen-swipe`, trilingual. Tap still works and is mentioned as the alternative.
 
-## In-level hint — auto-shown on tutorials, otherwise EARNED via the lightbulb (hangman gate)
-`[DECISION]` (play-test 2026-06-17) **Tutorial levels (the first 3, `d <= 3`): the hint IS
-auto-shown** at word start — a gentle nudge (the next cell(s) of the current word) — because these
-levels teach the mechanic. **Later levels (`d > 3`): the board is calm at start** — no path/marker
-cells are highlighted automatically; the hint is instead **earned** by tapping the lightbulb and
-solving one hangman round (the gate above), which then highlights the next steppable cell(s). This
-supersedes the old always-on auto-cue that lit up the first 1-3 letters at *every* level start.
+## In-level hint — NEVER auto-shown; ONLY ever EARNED via the lightbulb (hangman gate)
+`[DECISION]` (play-test 2026-06-19, T-043 — **supersedes** the 2026-06-17 "tutorials auto-show"
+rule) **A board tip is NEVER auto-shown** — in **every** mode (Campaign, Preset, Random) and at
+**every** difficulty, including the first tutorial levels (`d <= 3`). The board is **always calm at
+level start and word start**: no path/marker cells are highlighted automatically. The **only** path
+to a tip is **tapping the lightbulb and solving the hangman gate** (the Help flow above), which then
+highlights the next steppable cell(s). This reverses the T-035 `d <= 3` teaching auto-hint (the user's
+explicit call: an auto-appearing hint made later levels "feel like every other board"; tips must come
+solely from the help flow). It also supersedes the older always-on auto-cue that lit the first 1-3
+letters at *every* level start.
 - Highlighted cells come from the **live game state** via `applyStep`/`hintCells` — always
   genuinely steppable next, never a stale precomputed snapshot.
-- Reveal up to the next **~3 cells** of the current word (tunable), cleared the moment the player
-  begins the word; never across the next word boundary, never the whole route.
-- On later levels (`d > 3`), before a hint is earned and at level start, the board shows **zero**
-  `.marker`/hint cells.
+- Reveal up to the next **~3 cells** of the current word (tunable), consumed by the next successful
+  move; never across the next word boundary, never the whole route.
+- Before a hint is earned — at level start, at word start, and mid-word — the board shows **zero**
+  `.marker`/hint cells, in all modes and at all difficulties.
 
 ## Level jump via version triple-tap (like the math game)
 `[DECISION]` (play-test 2026-06-12) **Triple-tapping the version label** opens a hidden level-jump
