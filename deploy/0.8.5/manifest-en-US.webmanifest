@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "lang": "en-US",
+  "dir": "ltr",
+  "name": "Bunny's Word Quest",
+  "short_name": "Word Quest",
+  "description": "Spell words by walking Bunny over the letters.",
+  "categories": ["games", "education"],
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f0f1a",
+  "theme_color": "#0f0f1a",
+  "icons": [
+    { "src": "assets/icons/bunny-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/bunny-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/bunny-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
