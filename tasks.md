@@ -10,13 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-049 **da-DK "JET" → "FLY" (row-13 #10).** In `catalog.json` the `jet` concept's
-  da-DK label is "JET"; "FLY" is the natural Danish word for the aircraft picture. **Do:**
-  change ONLY the da-DK label to "FLY" (keep en-US/de-DE "JET"; the locale-neutral id `jet`
-  and `assets/concepts/jet.png` stay); mirror into the inline `CATALOG` so catalog-sync holds.
-  **Acceptance:** da-DK renders "FLY" for that concept, en/de unchanged; catalog-sync +
-  validate-assets green. Review per CLAUDE.md.
-
 - [ ] T-047 **"Tilfældig": concept image overflows its scroll window (row-13 #8).** In random
   mode the target picture row can't fit inside its scroll container (see play-test screenshot).
   **Do:** fix the picto-row / board-viewport layout so the concept image sits fully within its
@@ -71,6 +64,26 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-049 **da-DK "JET" → "FLY" (row-13 #10).** The `jet` concept's da-DK label was "JET";
+      "FLY" is the natural, idiomatic Danish word for the aircraft picture.
+      *(Done: changed ONLY the da-DK label `JET` → `FLY` in lockstep across the two
+      catalog-sync artifacts — `catalog.json` (source of truth) and the inline `CATALOG` in
+      `src/index.src.html` (`tests/catalog.test.mjs` `deepStrictEqual` holds) — plus the
+      rebuilt obfuscated `index.html`. en-US/de-DE stay `JET`; the locale-neutral id `jet` and
+      `assets/concepts/jet.png` are untouched (single-locale catalog edit is legitimate — catalog
+      words are language-specific per spec/02; the "localise across all three" rule governs UI
+      strings in INLINE_DICTS, not catalog words). Determinism untouched: FLY is 3 letters like
+      JET, all in the da-DK alphabet `^[A-ZÆØÅ]+$`, so difficulty band membership (d=1, tier 3–4)
+      and the construct-and-verify + BFS oracle are unaffected; no frozen oracle/gen fixture
+      references `jet` (the da-DK frozen case is d=1 ARM). No "FLY" collision with another da-DK
+      word; dicts carry no catalog words (dict-sync needed no change). Gates green: 18/18 unit
+      files, lint OK, build v0.8.5, engine sweep 360/0, all 3 e2e suites 0 problems, validate-assets
+      360/0 failures/3 dark advisories. Adversarial review PASS cycle 1 (no actionable findings; it
+      decoded the obfuscated `index.html` to confirm da-DK now uses a distinct string index from the
+      shared en/de JET — FLY landed in the artifact). Committed with explicit paths only.
+      Continuous-deploy: patch bump v0.8.4 → v0.8.5, cut via `deploy.mjs` this iteration (content
+      change ships in index.html).)*
 
 - [x] T-051 **"Tilbage" from hangman returns to the last play level, not the menu (row-13 #13).**
       Pressing Back out of the standalone hangman/quiz dropped the player onto the last main-game
