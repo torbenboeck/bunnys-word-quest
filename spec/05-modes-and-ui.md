@@ -170,6 +170,11 @@ letters at *every* level start.
   genuinely steppable next, never a stale precomputed snapshot.
 - Reveal up to the next **~3 cells** of the current word (tunable), consumed by the next successful
   move; never across the next word boundary, never the whole route.
+- `[DECISION]` (T-044) Each highlighted hint cell additionally carries an **8-direction arrow**
+  pointing to the **following cell** along the route, so the child sees not just *which* cells to
+  walk but the *order/direction*. The arrow is drawn from the live route (`hintCells`), so it always
+  matches a genuine next step; the last revealed cell points one step further along the same word
+  (or, when the word ends within the reveal, keeps the bunny's travel direction into that cell).
 - Before a hint is earned — at level start, at word start, and mid-word — the board shows **zero**
   `.marker`/hint cells, in all modes and at all difficulties.
 

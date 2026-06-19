@@ -734,6 +734,42 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(gate.count >= 1 && gate.count <= 3, `the earned hint marks 1..3 cells (got ${gate.count})`);
   ok(gate.adjacent, 'the first earned hint cell is a genuine next step (8-dir neighbour)');
 
+  // T-044: the earned hint cells also carry directional ARROWS pointing along the route.
+  const arrows = await p.evaluate(() => {
+    const GLYPHS = ['↖', '↑', '↗', '←', '→', '↙', '↓', '↘'];
+    const out = [...document.querySelectorAll('.cell.marker')].map((el) => {
+      const a = el.querySelector('.hint-arrow');
+      return a ? { dir: a.dataset.dir, glyph: a.textContent } : null;
+    });
+    return { out, GLYPHS };
+  });
+  ok(arrows.out.length >= 1 && arrows.out.every((a) => a && /^-?[01],-?[01]$/.test(a.dir) && a.dir !== '0,0'),
+    'every hinted cell carries a directional arrow (T-044)');
+  ok(arrows.out.every((a) => arrows.GLYPHS.includes(a.glyph)),
+    'each arrow renders one of the 8 direction glyphs');
+  // the arrows chain from the bunny along adjacent cells — i.e. they trace the oracle order
+  const chain = await p.evaluate(() => {
+    const key = (r, c) => r + ',' + c;
+    const cells = [...document.querySelectorAll('.cell.marker')].map((el) => ({
+      r: Number(el.dataset.r), c: Number(el.dataset.c),
+      dir: el.querySelector('.hint-arrow').dataset.dir.split(',').map(Number)
+    }));
+    const byKey = new Map(cells.map((c) => [key(c.r, c.c), c]));
+    const pointed = new Set(cells.map((c) => key(c.r + c.dir[0], c.c + c.dir[1])));
+    const heads = cells.filter((c) => !pointed.has(key(c.r, c.c)));
+    const s = window.BWQ.state();
+    let cur = heads[0]; const visited = [];
+    for (let guard = 0; cur && guard <= cells.length; guard++) {
+      visited.push(key(cur.r, cur.c));
+      cur = byKey.get(key(cur.r + cur.dir[0], cur.c + cur.dir[1]));
+    }
+    const headAdj = !!heads[0] && (heads[0].r !== s.r || heads[0].c !== s.c) &&
+      Math.abs(heads[0].r - s.r) <= 1 && Math.abs(heads[0].c - s.c) <= 1;
+    return { heads: heads.length, headAdj, visited: visited.length, count: cells.length };
+  });
+  ok(chain.heads === 1 && chain.headAdj, 'the arrows form one chain starting next to the bunny');
+  ok(chain.visited === chain.count, 'following the arrows visits every hint cell in route order');
+
   ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
   await ctx.close();
 }

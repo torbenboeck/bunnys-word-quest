@@ -1139,3 +1139,33 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   (the task's acceptance surface): enter Random at `randomMin=36` (biggest boards) and assert the
   `[data-picto]` rect sits fully within the viewport and the document never overflows vertically.
   Genuine guard — it FAILs against the pre-fix build (iPhone-SE vertical overflow) and passes after.
+
+## T-044 — Directional arrows on earned-hint cells (2026-06-19)
+- **[DECISION] Each highlighted hint cell carries an 8-direction arrow pointing to the FOLLOWING
+  cell on the oracle route.** The earned hint (T-036/T-043 lightbulb gate) already lit up to
+  `HINT_REVEAL_LATER` (=3) live-route cells via `hintCells`; T-044 overlays a directional arrow on
+  each so the child sees the *order/direction* to walk, not just *which* cells. `setMarker()` now
+  asks `hintCells` for **one extra look-ahead cell** (`HINT_REVEAL_LATER + 1`) so the LAST
+  highlighted cell still has a following cell to point at, but highlights only the first
+  `HINT_REVEAL_LATER` (the gentle-nudge contract is unchanged). Arrow direction = `Math.sign` of the
+  (next − cell) delta, mapped to one of the eight glyphs (↖↑↗←→↙↓↘); the cell records `data-dir`
+  "dr,dc" for test assertions. Pure presentation — engine/oracle/determinism/dict untouched; the
+  arrows are drawn from the LIVE route so they always match a genuine next step (movement legality
+  still comes from `applyStep`).
+- **[PROVISIONAL] Tail fallback = arrival direction.** When the current word ends within the reveal
+  so the last cell has no following route cell, its arrow keeps the bunny's *travel direction into*
+  that cell (from the previous hint cell, or from the bunny for a single-cell reveal) rather than
+  drawing no arrow — so EVERY highlighted cell always carries a meaningful arrow (the acceptance
+  surface). **Reverse:** drop the `prev` fallback in `addHintArrow` to leave the terminal cell
+  arrow-less.
+- **[PROVISIONAL] Arrow is a corner badge, not a centred overlay.** Rendered as an absolutely
+  positioned `.hint-arrow` span pinned to the cell's bottom-right (`font-size:calc(var(--cell)*0.44)`,
+  accent colour, `pointer-events:none`) so it never occludes the cell's own letter — itself a cue
+  (the next letter to spell) — and never blocks the tap target. The spec under-determines exact
+  placement/size; this is the readable on-spec choice. **Reverse:** re-style `.hint-arrow` (e.g. a
+  larger translucent centred glyph behind the letter) without touching the JS.
+- **Test:** `tests/ui-help.test.mjs` (T-044) — solve the gate on a calm d=4 level, assert every
+  `.marker` carries a `.hint-arrow` whose glyph matches its `data-dir`, then reconstruct the chain
+  by following the arrows and assert it forms ONE route (single head, head adjacent to the bunny,
+  visits every marker exactly once). `e2e-features.mjs` [14] adds the same checks against the built
+  HTML. Genuine guards — the arrow elements do not exist in the pre-T-044 build.

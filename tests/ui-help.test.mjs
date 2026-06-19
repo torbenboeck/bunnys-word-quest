@@ -287,6 +287,62 @@ test('T-036: an earned hint works MID-word too (from the live state, not only wo
     'the mid-word hint cell is a genuine next step from the current position');
 });
 
+test('T-044: each earned-hint cell carries a directional arrow matching the oracle route', () => {
+  const { window, root, board, helpBtn } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+  const GLYPHS = { '-1,-1': '↖', '-1,0': '↑', '-1,1': '↗', '0,-1': '←',
+                   '0,1': '→', '1,-1': '↙', '1,0': '↓', '1,1': '↘' };
+
+  // Earn a hint on a calm d>3 level, then inspect the markers' arrow overlays.
+  BWQ.loadLevel(4);
+  helpBtn.fire('click');
+  solveQuizRound(root, window);
+  assert.strictEqual(BWQ.hintEarned(), true, 'the gate is solved → the hint is earned');
+
+  const cells = board.querySelectorAll('.marker').map((el) => ({
+    r: Number(el.dataset.r), c: Number(el.dataset.c), arrow: el.querySelector('.hint-arrow')
+  }));
+  assert.ok(cells.length >= 1, 'at least one hint cell is highlighted');
+
+  // (a) EVERY highlighted cell carries exactly one valid directional arrow.
+  for (const cell of cells) {
+    assert.ok(cell.arrow, 'each highlighted hint cell carries a .hint-arrow indicator (T-044)');
+    const dir = cell.arrow.dataset.dir;
+    assert.ok(GLYPHS[dir], `the arrow records a unit 8-dir step (got "${dir}")`);
+    assert.strictEqual(cell.arrow.textContent, GLYPHS[dir],
+      'the rendered glyph matches the recorded direction');
+  }
+
+  // (b) The arrows form ONE connected chain that starts adjacent to the bunny and steps
+  // cell-to-cell, i.e. they trace the oracle route order. Reconstruct it by following each
+  // arrow: the head is the only marker no other marker's arrow points to.
+  const key = (r, c) => r + ',' + c;
+  const byKey = new Map(cells.map((c) => [key(c.r, c.c), c]));
+  const pointedTo = new Set();
+  for (const c of cells) {
+    const [dr, dc] = c.arrow.dataset.dir.split(',').map(Number);
+    pointedTo.add(key(c.r + dr, c.c + dc));
+  }
+  const heads = cells.filter((c) => !pointedTo.has(key(c.r, c.c)));
+  assert.strictEqual(heads.length, 1, 'the arrows form a single chain (one route head)');
+  const s = BWQ.state();
+  const adj = (a, b) => (a.r !== b.r || a.c !== b.c) &&
+    Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1;
+  assert.ok(adj(heads[0], s), 'the chain head is a genuine next step from the bunny');
+
+  // Walk the chain via the arrows: it must visit every marker exactly once, in order.
+  const visited = [];
+  let cur = heads[0];
+  for (let guard = 0; cur && guard <= cells.length; guard++) {
+    visited.push(key(cur.r, cur.c));
+    const [dr, dc] = cur.arrow.dataset.dir.split(',').map(Number);
+    cur = byKey.get(key(cur.r + dr, cur.c + dc)); // next marker, or undefined at the tail
+  }
+  assert.strictEqual(visited.length, cells.length,
+    'following the arrows visits every hint cell exactly once (one ordered route)');
+  assert.strictEqual(new Set(visited).size, cells.length, 'no marker repeats in the chain');
+});
+
 test('T-043: tutorials (d<=3) are calm too — the hint is gated everywhere, never auto-shown', () => {
   const { window, board, root, helpBtn } = bootPage(script, fakeStorage());
   const BWQ = window.BWQ;

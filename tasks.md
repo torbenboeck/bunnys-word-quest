@@ -10,13 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-044 **Directional arrows on hinted cells (row-13 #2).** When a tip is shown (after the
-  help flow), render, in addition to the yellow highlighted cells, **arrows on the cells**
-  indicating the direction of the next move(s) along the correct path. **Do:** overlay an 8-dir
-  arrow per hinted step pointing to the following cell. **Acceptance (e2e/visual):** after the
-  help flow, the hinted cells carry directional arrow indicators matching the oracle path.
-  Review per CLAUDE.md.
-
 - [ ] T-045 **Dead-end help: flag it + arrow the way out (row-13 #3/#3A — user decision).**
   Builds on T-044's arrows. Leave generation as-is (dead-ends are allowed). When the player
   **requests help** (completes the 5 hangman rounds) **while standing in a dead-end** (no
@@ -58,6 +51,34 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-044 **Directional arrows on hinted cells (row-13 #2).** When a tip is shown (after the
+      help flow), each highlighted cell now also carries an 8-dir arrow pointing along the route.
+      *(Done: the earned hint (T-036/T-043 lightbulb gate) already lit up to `HINT_REVEAL_LATER`
+      (=3) live-route cells via `hintCells`; T-044 overlays a directional arrow on each so the child
+      sees the ORDER/direction to walk, not just WHICH cells. `setMarker()` now asks `hintCells` for
+      ONE extra look-ahead cell (`HINT_REVEAL_LATER + 1`) so the LAST highlighted cell still has a
+      following cell to point at, but still highlights only the first 3 (gentle-nudge contract
+      unchanged). New `addHintArrow(el, cell, next, prev)`: arrow dir = `Math.sign` of (next − cell);
+      when the word ends within the reveal (no following cell) it falls back to the bunny's travel
+      direction INTO the cell (from `prev` = the previous hint cell, or the bunny for the first), so
+      EVERY highlighted cell always carries a meaningful arrow. Eight glyphs ↖↑↗←→↙↓↘ keyed by the
+      unit (dr,dc); the cell records `data-dir` for tests. Rendered as a `.hint-arrow` corner badge
+      (`position:absolute` bottom-right, `pointer-events:none`) over a now `position:relative` `.cell`
+      — never occludes the cell's own letter (itself a cue) nor blocks the tap target. Pure
+      presentation — engine/oracle/`hintCells`/determinism/dict untouched, no new strings (locale-
+      neutral glyphs); the arrows are drawn from the LIVE route so they always match a genuine next
+      step. spec/05 "In-level hint" gained a normative `[DECISION]`. Tests: ui-help (T-044) — solve
+      the gate on a calm d=4 level, assert every `.marker` carries a `.hint-arrow` whose glyph matches
+      its `data-dir`, then reconstruct the chain by following the arrows and assert it forms ONE route
+      (single head, head adjacent to the bunny, visits every marker exactly once); e2e-features [14]
+      adds the same checks against the built HTML. Genuine guards — `.hint-arrow` does not exist in the
+      pre-T-044 build. Gates green: lint OK (38 files), 18/18 unit files, engine sweep 360/0, all 3
+      e2e suites 0 problems, validate-assets 360/0 failures/3 dark advisories, build v0.9.0.
+      Adversarial review PASS cycle 1 (no blocking findings; one negligible cosmetic note — a 1px
+      bottom badge overflow — left as-is). [DECISION]/[PROVISIONAL] entries in docs/decisions.md.
+      Committed with explicit paths only. Continuous-deploy: minor bump v0.8.6 → v0.9.0 (feature),
+      cut via `deploy.mjs` this iteration (UI change ships in index.html).)*
 
 - [x] T-047 **"Tilfældig": concept image overflows its scroll window (row-13 #8).** In Random
       mode the target picture row couldn't fit inside its scroll window.
