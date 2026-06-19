@@ -569,6 +569,18 @@
           <button type="button" data-band="hard"></button>
         </div>
       </div>
+      <!-- T-050 (spec/05 Hangman picture quiz): a Let/Mellem/Svær difficulty selector for
+           the standalone Hangman tile (parity with Random's band selector). Each tile starts
+           a fresh in-band hangman round immediately (one tap = play); the words are drawn
+           randomly from the chosen band's difficulty window, so the round scales + varies. -->
+      <div data-hub-hangman hidden>
+        <p class="hub-section-label" data-hangman-label></p>
+        <div class="band-row" data-hangman-bands>
+          <button type="button" data-hangman-band="easy"></button>
+          <button type="button" data-hangman-band="medium"></button>
+          <button type="button" data-hangman-band="hard"></button>
+        </div>
+      </div>
       <button type="button" class="hub-wide" data-hub-back></button>
       <!-- T-015: discreet studio mark (brand name is a proper noun — no i18n needed) -->
       <div class="hub-footer">
@@ -669,7 +681,7 @@ const INLINE_DICTS = {
       'ui.menu': 'MENU', 'ui.play': 'SPIL', 'ui.level': 'BANE', 'ui.word': 'ORD',
       'ui.of': 'AF', 'ui.tryAgain': 'PRØV IGEN', 'ui.nextLevel': 'NÆSTE',
       'ui.language': 'SPROG', 'ui.wellDone': 'Flot klaret', 'ui.help': 'Hjælp',
-      'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'VÆLG BANE',
+      'ui.quiz': 'Hangman', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'VÆLG BANE',
       'ui.random': 'TILFÆLDIG', 'ui.difficulty': 'SVÆRHEDSGRAD', 'ui.back': 'TILBAGE',
       'ui.easy': 'LET', 'ui.medium': 'MELLEM', 'ui.hard': 'SVÆR',
       'ui.campaignDesc': 'Fortsæt dit eventyr', 'ui.presetDesc': 'Vælg din egen bane',
@@ -705,7 +717,7 @@ const INLINE_DICTS = {
       'ui.menu': 'MENU', 'ui.play': 'PLAY', 'ui.level': 'LEVEL', 'ui.word': 'WORD',
       'ui.of': 'OF', 'ui.tryAgain': 'TRY AGAIN', 'ui.nextLevel': 'NEXT',
       'ui.language': 'LANGUAGE', 'ui.wellDone': 'Well done', 'ui.help': 'Help',
-      'ui.quiz': 'Quiz', 'ui.campaign': 'CAMPAIGN', 'ui.preset': 'CHOOSE LEVEL',
+      'ui.quiz': 'Hangman', 'ui.campaign': 'CAMPAIGN', 'ui.preset': 'CHOOSE LEVEL',
       'ui.random': 'RANDOM', 'ui.difficulty': 'DIFFICULTY', 'ui.back': 'BACK',
       'ui.easy': 'EASY', 'ui.medium': 'MEDIUM', 'ui.hard': 'HARD',
       'ui.campaignDesc': 'Continue your adventure', 'ui.presetDesc': 'Pick any level you like',
@@ -741,7 +753,7 @@ const INLINE_DICTS = {
       'ui.menu': 'MENÜ', 'ui.play': 'SPIELEN', 'ui.level': 'LEVEL', 'ui.word': 'WORT',
       'ui.of': 'VON', 'ui.tryAgain': 'NOCHMAL', 'ui.nextLevel': 'WEITER',
       'ui.language': 'SPRACHE', 'ui.wellDone': 'Gut gemacht', 'ui.help': 'Hilfe',
-      'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'LEVEL WÄHLEN',
+      'ui.quiz': 'Hangman', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'LEVEL WÄHLEN',
       'ui.random': 'ZUFALL', 'ui.difficulty': 'SCHWIERIGKEIT', 'ui.back': 'ZURÜCK',
       'ui.easy': 'LEICHT', 'ui.medium': 'MITTEL', 'ui.hard': 'SCHWER',
       'ui.campaignDesc': 'Setze dein Abenteuer fort', 'ui.presetDesc': 'Wähle dein Level selbst',
@@ -1878,13 +1890,15 @@ function migrateLocalStorage() {
 }
 
 // The spec/05 progress shape: { mode, campaignReached, campaignCurrent, presetCurrent,
-// randomBand, randomRef:{d,seed,locale} }. randomBand (T-048) is the last-chosen Random
-// difficulty tier ('easy'|'medium'|'hard'), superseding the old numeric randomMin.
-// randomRef remembers Random mode's last drawn level so reload (and retry) replays the
-// SAME board; NEXT draws a fresh one.
+// randomBand, hangmanBand, randomRef:{d,seed,locale} }. randomBand (T-048) is the
+// last-chosen Random difficulty tier ('easy'|'medium'|'hard'), superseding the old numeric
+// randomMin. hangmanBand (T-050) is the same tier for the standalone Hangman quiz tile —
+// it is NOT a play mode, so it has no randomRef and never sets progress.mode. randomRef
+// remembers Random mode's last drawn level so reload (and retry) replays the SAME board;
+// NEXT draws a fresh one.
 function defaultProgress() {
   return { mode: 'campaign', campaignReached: 1, campaignCurrent: 1,
-           presetCurrent: 1, randomBand: 'easy', randomRef: null };
+           presetCurrent: 1, randomBand: 'easy', hangmanBand: 'easy', randomRef: null };
 }
 const progress = defaultProgress();
 
@@ -1905,6 +1919,8 @@ function loadProgress() {
   progress.presetCurrent = clampInt(p.presetCurrent, 1, PRESET_MAX, 1);
   // T-048: a foreign/old/corrupt band (incl. an old numeric randomMin) falls back to 'easy'.
   progress.randomBand = RANDOM_BANDS[p.randomBand] ? p.randomBand : 'easy';
+  // T-050: the Hangman tile's chosen band, fail-soft like randomBand (missing → 'easy').
+  progress.hangmanBand = RANDOM_BANDS[p.hangmanBand] ? p.hangmanBand : 'easy';
   const ref = p.randomRef;
   progress.randomRef = (ref && typeof ref === 'object' &&
     typeof ref.d === 'number' && isFinite(ref.d) && ref.d >= 1 &&
@@ -2496,6 +2512,21 @@ function startQuiz(d, seed, after) {
   openQuizRound(genQuiz(d, seed, LANG), after);
 }
 
+// T-050 (spec/05 Hangman): the standalone Hangman tile deals a fresh round at a difficulty
+// drawn uniformly from the chosen band, so harder bands give harder words and every press
+// randomises (different each time). Mirrors playRandom's band→d draw: drawSeed is the ONE
+// sanctioned nondeterminism (genQuiz stays a pure function of (d, seed, locale)). The band
+// persists as progress.hangmanBand; this never sets progress.mode (a quiz is not a play mode).
+function playHangman(band) {
+  band = RANDOM_BANDS[band] ? band : (RANDOM_BANDS[progress.hangmanBand] ? progress.hangmanBand : 'easy');
+  const range = RANDOM_BANDS[band];
+  const seed = drawSeed();
+  const d = range.lo + (seed % (range.hi - range.lo + 1)); // d within the chosen band (spec/05)
+  progress.hangmanBand = band;
+  saveProgress();
+  startQuiz(d, seed, null);
+}
+
 // Closing always succeeds (forgiving — the quiz never blocks): the interstitial's
 // continuation runs whether the child solved or skipped, and closing a help round just
 // uncovers the untouched level ([DECISION-H]: "finishing or closing returns to the
@@ -2772,6 +2803,7 @@ function hubView(view) {
   $('[data-hub-main]').hidden = view !== 'main';
   $('[data-hub-preset]').hidden = view !== 'preset';
   $('[data-hub-random]').hidden = view !== 'random';
+  $('[data-hub-hangman]').hidden = view !== 'hangman'; // T-050
   renderHub();
 }
 
@@ -2863,6 +2895,15 @@ function renderHub() {
     if (!b) continue;
     b.textContent = t(RANDOM_BAND_LABELS[key]);
     b.className = (progress.mode === 'random' && progress.randomBand === key) ? 'sel' : '';
+  }
+  // T-050: the Hangman tile's own band selector (same Let/Mellem/Svær labels). Hangman is
+  // not a play mode, so highlight purely on the last-chosen band (progress.hangmanBand).
+  $('[data-hangman-label]').textContent = t('ui.difficulty');
+  for (const key of RANDOM_BAND_KEYS) {
+    const b = $('[data-hangman-band="' + key + '"]');
+    if (!b) continue;
+    b.textContent = t(RANDOM_BAND_LABELS[key]);
+    b.className = progress.hangmanBand === key ? 'sel' : '';
   }
   $('[data-hub-back]').textContent = t('ui.back');
   const row = $('[data-lang-row]');
@@ -3086,23 +3127,27 @@ function bindInput() {
   });
   $('[data-mode-preset]').addEventListener('click', () => hubView('preset'));
   $('[data-mode-random]').addEventListener('click', () => hubView('random'));
-  // Standalone Quiz tile ([DECISION-G]): a fresh quiz at the live difficulty; the
-  // board underneath is untouched, BACK returns straight to it.
-  $('[data-mode-quiz]').addEventListener('click', () => {
-    closeHub();
-    startQuiz(game.d, drawSeed(), null);
-  });
+  // Standalone Hangman tile (T-050, [DECISION-G]): opens a Let/Mellem/Svær band selector
+  // (the round was far too easy when pinned to the live difficulty); a band tile then deals
+  // a fresh, harder, randomised round. BACK from the round returns to the hub (T-051).
+  $('[data-mode-quiz]').addEventListener('click', () => hubView('hangman'));
   $('[data-quiz-back]').addEventListener('click', quizBack);
   $('[data-quiz-next]').addEventListener('click', () => {
     if (quiz.help) closeQuiz();                      // help round (T-036): back to the board, hint already granted
     else if (quiz.after) closeQuiz();               // interstitial: continue the campaign
-    else startQuiz(game.d, drawSeed(), null);       // standalone: another quiz
+    else playHangman(progress.hangmanBand);         // standalone: another round in the chosen band (T-050)
   });
   // T-048: each band tile starts a fresh in-band level immediately (math-quest Endless
   // parity — one tap = play; the chosen band persists as progress.randomBand).
   for (const key of RANDOM_BAND_KEYS) {
     const b = $('[data-band="' + key + '"]');
     if (b) b.addEventListener('click', () => { closeHub(); playRandom(key); });
+  }
+  // T-050: each Hangman band tile deals a fresh in-band round immediately (one tap = play;
+  // the chosen band persists as progress.hangmanBand).
+  for (const key of RANDOM_BAND_KEYS) {
+    const b = $('[data-hangman-band="' + key + '"]');
+    if (b) b.addEventListener('click', () => { closeHub(); playHangman(key); });
   }
 
   // T-026 hidden level jump: triple-tap the hub version tag (3 taps within ~600ms) to
@@ -3272,7 +3317,7 @@ window.BWQ = {
   state: () => game.state,
   history: () => game.history,
   solved: () => game.solved,
-  startQuiz, closeQuiz, quizSeed,
+  startQuiz, playHangman, closeQuiz, quizSeed,
   quiz: () => quiz,
   startHelp,
   restartLevel, // T-038: replay the current level from the start cell (top-bar Restart)

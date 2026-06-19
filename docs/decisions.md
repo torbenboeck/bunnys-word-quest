@@ -1245,3 +1245,50 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   [17] drives the built hub UI: the stepper is gone, three labelled tiles, and each band's presses
   deal fresh seeds landing in its d-range. New `ui.difficulty`/`ui.easy`/`ui.medium`/`ui.hard`
   strings added across INLINE_DICTS ⇄ all three dict-*.md (dict-sync); `ui.minLevel` removed.
+
+## T-050 — Menu "Quiz" → "Hangman", with difficulty band + randomised, harder words (row-13 #12) (2026-06-19)
+- **[DECISION] Rename the standalone hub tile Quiz → "Hangman" in all three locales.** The
+  in-level lightbulb help is already a hangman round, so "Hangman" aligns the naming; the
+  standalone tile is the same mechanic. Changed only the `ui.quiz` **value** (kept the key, for
+  minimal blast radius — renaming the key would ripple through the dict files, the quiz-title
+  setter, and several tests for no behavioural gain) in lockstep across INLINE_DICTS ⇄ all three
+  dict-*.md (dict-sync). The quiz-overlay title (`data-quiz-title`, `t('ui.quiz')` for a
+  standalone/interstitial round) now reads "Hangman" too — consistent.
+- **[PROVISIONAL] "Hangman" is the same loanword in da/en/de.** The acceptance reads "menu shows
+  'Hangman' in da/en/de"; "Hangman" is an internationally recognised game name and a common
+  loanword in both Danish and German gaming contexts, so all three locales carry the literal
+  string. Rejected localising it (da "Galgeleg", de "Galgenmännchen") — for a picture+letter-tile
+  quiz with no gallows drawn, the loanword reads cleaner and matches the acceptance most directly.
+  **Reverse:** edit the `ui.quiz` value per locale (one row each in INLINE_DICTS + the dict-*.md);
+  dict-sync just requires the three to agree with INLINE_DICTS.
+- **[DECISION] The Hangman tile opens a Let/Mellem/Svær band selector (Random parity); a band
+  tile deals a round at a `d` drawn uniformly inside the band.** Before, the tile started a round
+  pinned to the player's **live** campaign difficulty (`startQuiz(game.d, …)`) — on the early
+  campaign levels that meant `d`≈1–3, so rounds were "far too easy and drew from a fixed/easy set"
+  (the play-test complaint). Now a new `playHangman(band)` mirrors `playRandom(band)`:
+  `seed = drawSeed(); d = lo + (seed % (hi − lo + 1)); startQuiz(d, seed, null)`, reusing the
+  **same `RANDOM_BANDS` ranges** (easy `[1,4]`, medium `[5,10]`, hard `[11,18]`). So each press
+  **randomises** (fresh seed → fresh word) and **scales** with the band. `drawSeed` is the ONE
+  sanctioned nondeterminism (outside the engine region); `genQuiz` stays a pure function of
+  `(d, seed, locale)` — determinism untouched. Standalone **Next** calls `playHangman(progress.hangmanBand)`
+  (another round in the chosen band) instead of `startQuiz(game.d, …)`.
+- **[DECISION] Reuse `RANDOM_BANDS` for the Hangman bands.** One band table, one source of truth —
+  the two selectors share the gentlest-first `RANDOM_BAND_KEYS` + `RANDOM_BAND_LABELS`
+  (`ui.easy`/`ui.medium`/`ui.hard`). Reverse: split into a separate `HANGMAN_BANDS` table if the
+  quiz ever needs its own ranges.
+- **Persistence.** `progress.hangmanBand` ('easy'|'medium'|'hard', default 'easy') added to
+  `defaultProgress`; `loadProgress` fail-softs any foreign/old/missing value to 'easy' (same shape
+  as `randomBand`). Hangman is **not** a play mode, so it never sets `progress.mode` and has no
+  `randomRef`; the active band is highlighted purely on `progress.hangmanBand`. No migration step
+  needed (fail-soft loader covers an old save with no `hangmanBand`).
+- **Tests.** New HTML sub-view `[data-hub-hangman]` + `[data-hangman-band="…"]` tiles mirrored in
+  `tests/lib/fake-dom.mjs`. `ui-quiz.test.mjs`: the standalone test now goes tile → band selector →
+  band tap (asserts three labelled tiles + the round opens); two new T-050 tests pin the in-band
+  `d` draw + `genQuiz` determinism + per-band persistence + randomisation across bands×seeds, and
+  the band-tile→`playHangman` wiring. `ui-modes.test.mjs`: the persisted-shape key set gains
+  `hangmanBand`, the T-015 card title pins "Hangman", the hostile-progress test asserts a bogus
+  `hangmanBand` → 'easy'. `ui-help.test.mjs`: the two standalone-quiz opens route through the band
+  selector; the quiz-title pin is "Hangman". `e2e-features.mjs` [2] asserts the tile reads
+  "Hangman", opens a three-band selector, deals a round, and a hard-band tap persists + deals.
+  `e2e-mobile.mjs` [9] taps a band tile (and checks it is a ≥44px target) before the round.
+- spec/05 "Hangman picture quiz" + the progress-shape line gained normative `[DECISION]` notes.

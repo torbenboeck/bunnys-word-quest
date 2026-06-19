@@ -26,7 +26,7 @@
 | ui.language | LANGUAGE |
 | ui.wellDone | Well done |
 | ui.help | Help |
-| ui.quiz | Quiz |
+| ui.quiz | Hangman |
 | ui.campaign | CAMPAIGN |
 | ui.preset | CHOOSE LEVEL |
 | ui.random | RANDOM |

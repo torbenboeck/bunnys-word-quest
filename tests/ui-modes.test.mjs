@@ -42,7 +42,7 @@ test('first boot: campaign d=1, spec/05 progress shape persisted, version stampe
   assert.strictEqual(window.BWQ.level().d, 1, 'boots into campaign d=1');
   const p = readProgress(storage);
   assert.deepStrictEqual(Object.keys(p).sort(),
-    ['campaignCurrent', 'campaignReached', 'mode', 'presetCurrent', 'randomBand', 'randomRef'].sort(),
+    ['campaignCurrent', 'campaignReached', 'mode', 'presetCurrent', 'randomBand', 'hangmanBand', 'randomRef'].sort(),
     'persisted progress carries exactly the spec/05 fields');
   assert.strictEqual(p.mode, 'campaign');
   assert.strictEqual(p.campaignReached, 1);
@@ -206,7 +206,8 @@ test('hostile progress values are clamped: campaignCurrent never exceeds campaig
   const storage = fakeStorage({
     [PROGRESS_KEY]: JSON.stringify({
       mode: 'campaign', campaignReached: 3, campaignCurrent: 99,
-      presetCurrent: 999, randomBand: 'bogus', randomRef: { d: 'NaN', seed: 'x', locale: 'xx' }
+      presetCurrent: 999, randomBand: 'bogus', hangmanBand: 'bogus',
+      randomRef: { d: 'NaN', seed: 'x', locale: 'xx' }
     })
   });
   const { window } = bootPage(script, storage);
@@ -215,6 +216,7 @@ test('hostile progress values are clamped: campaignCurrent never exceeds campaig
   assert.strictEqual(window.BWQ.level().d, 3, 'boots at the clamped position');
   assert.strictEqual(p.presetCurrent, 36, 'preset clamps into 1..36');
   assert.strictEqual(p.randomBand, 'easy', 'a foreign/old randomBand falls back to easy (T-048)');
+  assert.strictEqual(p.hangmanBand, 'easy', 'a foreign/old hangmanBand falls back to easy (T-050)');
   assert.strictEqual(p.randomRef, null, 'an invalid randomRef is dropped');
 });
 
@@ -333,7 +335,7 @@ test('T-015 polish shell: localized mode cards, overlay brand line, dev-empty ve
     ['[data-mode-campaign]', 'KAMPAGNE · BANE 1', 'Fortsæt dit eventyr'],
     ['[data-mode-preset]', 'VÆLG BANE', 'Vælg din egen bane'],
     ['[data-mode-random]', 'TILFÆLDIG', 'En overraskelse hver gang'],
-    ['[data-mode-quiz]', 'Quiz', 'Gæt ordet på billedet']
+    ['[data-mode-quiz]', 'Hangman', 'Gæt ordet på billedet'] // T-050: renamed Quiz → Hangman
   ];
   for (const [sel, title, desc] of cards) {
     const btn = root.querySelector(sel);

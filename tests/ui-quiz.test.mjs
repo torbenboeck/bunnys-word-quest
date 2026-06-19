@@ -107,16 +107,26 @@ test('genQuiz: masked-letter count scales with difficulty (spec/05)', () => {
 
 /* ===== quiz UI (fake DOM) ===== */
 
-test('hub Quiz tile: opens the quiz, picture never the word, forgiving taps solve it', () => {
+test('hub Hangman tile: opens a band selector, then a round; picture never the word, forgiving taps solve it', () => {
   const storage = fakeStorage();
   const { window, root, menuBtn } = bootPage(script, storage);
   const movesBefore = window.BWQ.state().moves;
   menuBtn.fire('click');
   const tile = root.querySelector('[data-mode-quiz]');
-  // T-015 mode cards: the label moved into a .card-title child span
-  assert.strictEqual(tile.querySelector('.card-title').textContent, 'Quiz',
-    'the hub shows the standalone Quiz tile');
-  withRandom(0.5, () => tile.fire('click'));
+  // T-015 mode cards: the label moved into a .card-title child span. T-050: renamed Hangman.
+  assert.strictEqual(tile.querySelector('.card-title').textContent, 'Hangman',
+    'the hub shows the standalone Hangman tile (T-050)');
+  // T-050: the tile opens a Let/Mellem/Svær band selector (not a round straight away).
+  tile.fire('click');
+  assert.strictEqual(root.querySelector('[data-hub-hangman]').hidden, false,
+    'tapping Hangman shows the band selector');
+  const bands = root.querySelector('[data-hangman-bands]').children;
+  assert.strictEqual(bands.length, 3, 'three difficulty tiles');
+  assert.deepStrictEqual(bands.map(b => b.getAttribute('data-hangman-band')), ['easy', 'medium', 'hard']);
+  assert.deepStrictEqual(bands.map(b => b.textContent), ['LET', 'MELLEM', 'SVÆR'], 'da-DK band labels');
+  // Tapping a band tile deals a fresh in-band round immediately (one tap = play).
+  withRandom(0.5, () => bands.find(b => b.getAttribute('data-hangman-band') === 'easy').fire('click'));
+  assert.strictEqual(window.BWQ.progress().hangmanBand, 'easy', 'the chosen band persists');
   const quizEl = root.querySelector('[data-quiz]');
   assert.strictEqual(quizEl.hidden, false, 'the quiz overlay opens');
   assert.strictEqual(root.querySelector('[data-hub]').hidden, true, 'the hub closed');
@@ -177,7 +187,8 @@ test('keyboard guard: movement keys are ignored while the quiz is open', () => {
   const storage = fakeStorage();
   const { window, root, menuBtn } = bootPage(script, storage);
   menuBtn.fire('click');
-  withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
+  root.querySelector('[data-mode-quiz]').fire('click'); // T-050: open the band selector
+  withRandom(0.5, () => root.querySelector('[data-hangman-band="easy"]').fire('click'));
   const keydown = window._l.keydown;
   const fireAllDirs = () => {
     for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'q', 'e', 'z', 'c']) {
@@ -195,6 +206,52 @@ test('keyboard guard: movement keys are ignored while the quiz is open', () => {
   window.BWQ.closeHub();
   fireAllDirs();
   assert.ok(window.BWQ.state().moves > 0, 'keys move the bunny once back on the play screen');
+});
+
+test('T-050: Hangman band selector — each band deals an in-band, deterministic, randomising round', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn } = bootPage(script, storage);
+  const BWQ = window.BWQ;
+  // Tapping the tile opens the band view; tapping a band deals the round (UI path).
+  menuBtn.fire('click');
+  root.querySelector('[data-mode-quiz]').fire('click');
+  assert.strictEqual(root.querySelector('[data-hub-hangman]').hidden, false, 'band view shows');
+  const ranges = { easy: [1, 4], medium: [5, 10], hard: [11, 18] }; // spec/05 bands (shared with Random)
+  const seenWords = new Set();
+  // Sweep each band over several seeds (drawSeed = Math.floor(r * 2^32)). The tile handler
+  // calls closeHub() then playHangman(band) — exercise that exact code path via the API,
+  // which is what the band tile fires; the UI wiring itself is covered above + per band here.
+  for (const band of ['easy', 'medium', 'hard']) {
+    for (const r of [0.01, 0.37, 0.73, 0.99]) {
+      withRandom(r, () => BWQ.playHangman(band));
+      const seed = Math.floor(r * 4294967296) >>> 0;
+      const [lo, hi] = ranges[band];
+      const d = lo + (seed % (hi - lo + 1));
+      assert.ok(d >= lo && d <= hi, `${band}: drawn d=${d} within [${lo},${hi}]`);
+      assert.deepStrictEqual(BWQ.quiz().data, BWQ.genQuiz(d, seed, 'da-DK'),
+        `${band}: the round is genQuiz(d-in-band, drawnSeed, locale) — words scale with the band`);
+      assert.strictEqual(BWQ.progress().hangmanBand, band, 'the tapped band persists');
+      assert.strictEqual(JSON.parse(storage.getItem('bunnys-word-quest-progress')).hangmanBand, band,
+        'the band is saved to localStorage');
+      seenWords.add(band + ':' + BWQ.quiz().data.word);
+    }
+  }
+  // Across bands × seeds the rounds are NOT one fixed easy word — they randomise + scale.
+  assert.ok(seenWords.size > 1, 'rounds randomise / scale, not one repeated fixed word');
+});
+
+test('T-050: the Hangman tile band tiles wire to playHangman; each persists its own band', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn } = bootPage(script, storage);
+  const BWQ = window.BWQ;
+  for (const band of ['hard', 'medium', 'easy']) {
+    menuBtn.fire('click');
+    root.querySelector('[data-mode-quiz]').fire('click');
+    withRandom(0.5, () => root.querySelector('[data-hangman-band="' + band + '"]').fire('click'));
+    assert.strictEqual(root.querySelector('[data-quiz]').hidden, false, band + ': a round opened');
+    assert.strictEqual(root.querySelector('[data-hub]').hidden, true, band + ': the hub closed');
+    assert.strictEqual(BWQ.progress().hangmanBand, band, band + ': tapping it persists that band');
+  }
 });
 
 test('campaign interstitial: quiz after every 3rd level, deterministic, solve or skip continues', () => {

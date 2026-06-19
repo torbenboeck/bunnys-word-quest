@@ -41,7 +41,9 @@ explainer is an overlay — that's intended.)
   dict-sync).
 
 Persistence: `bunnys-word-quest-progress` =
-`{ mode, campaignReached, campaignCurrent, presetCurrent, randomBand, randomRef:{d,seed,locale} }`,
+`{ mode, campaignReached, campaignCurrent, presetCurrent, randomBand, hangmanBand, randomRef:{d,seed,locale} }`
+(`hangmanBand` (T-050) is the standalone Hangman tile's last-chosen difficulty band — see
+"Hangman picture quiz"; it is not a play mode, so it has no `randomRef` and never sets `mode`),
 plus a `migrateLocalStorage()` chain if keys evolve. Other keys mirror the math game
 (`bunnys-word-quest-{name,lang,last,rules-optout,highscore,version}`), plus
 `bunnys-word-quest-help-nonce` (T-025 — the persisted help-press counter). The T-016
@@ -113,8 +115,22 @@ opt out (intended).
 ## Hangman picture quiz
 Show a concept's **picture** and its word with some letters **masked**; the player fills the
 missing letters. Uses the same concept catalog.
+`[DECISION]` (play-test 2026-06-19, T-050) The standalone **hub tile is named "Hangman"** (not
+"Quiz") in all three locales (`ui.quiz` value, dict-sync) — the in-level help is already a
+hangman round, so the naming aligns. Tapping the tile opens a **Let / Mellem / Svær**
+(easy / medium / hard) difficulty selector (parity with the Random band selector); tapping a band
+tile **deals a fresh round immediately** (one tap = play). The round's word is drawn from a
+difficulty `d` chosen **uniformly inside the band** (same `RANDOM_BANDS` ranges as Random:
+easy `d∈[1,4]`, medium `d∈[5,10]`, hard `d∈[11,18]`) via the sanctioned `drawSeed` — so each
+press **randomises** (a different word each time) and **scales** with the chosen band, rather
+than being pinned to the player's live campaign difficulty (which made the rounds far too easy).
+`genQuiz(d, seed, locale)` stays a pure function of its arguments (the seed is drawn outside the
+engine). The chosen band persists as `progress.hangmanBand`; standalone **Next** deals another
+round in the same band. The campaign **interstitial** is unaffected (still deterministic per
+`(d, locale)` from the campaign's own `d`).
 `[DECISION-G]` **Both placements, on-screen letter input.** The quiz is available as a
-**standalone "Quiz" tile** in the mode hub **and** appears as a short **interstitial** after
+**standalone hub tile** (named **"Hangman"** since T-050 — see the dated `[DECISION]` below; it
+read "Quiz" before) in the mode hub **and** appears as a short **interstitial** after
 every few Campaign levels (e.g. every 3rd). Letters are entered by **tapping from an on-screen
 letter set** (the missing letters plus a few distractors), never from the board. Number of
 masked letters scales with difficulty. Forgiving: wrong taps shake gently, no fail.

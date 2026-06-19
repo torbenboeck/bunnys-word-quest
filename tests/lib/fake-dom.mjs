@@ -159,6 +159,14 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   bandRow.appendChild(el('button', { 'data-band': 'easy' }));
   bandRow.appendChild(el('button', { 'data-band': 'medium' }));
   bandRow.appendChild(el('button', { 'data-band': 'hard' }));
+  // T-050: the standalone Hangman tile's Let/Mellem/Svær band selector.
+  const hubHangman = hub.appendChild(el('div', { 'data-hub-hangman': '' }));
+  hubHangman.hidden = true;
+  hubHangman.appendChild(el('p', { 'data-hangman-label': '' }));
+  const hangmanBandRow = hubHangman.appendChild(el('div', { 'data-hangman-bands': '' }));
+  hangmanBandRow.appendChild(el('button', { 'data-hangman-band': 'easy' }));
+  hangmanBandRow.appendChild(el('button', { 'data-hangman-band': 'medium' }));
+  hangmanBandRow.appendChild(el('button', { 'data-hangman-band': 'hard' }));
   hub.appendChild(el('button', { 'data-hub-back': '' }));
   // T-015 hub footer: studio mark + version tag (the version is stamped by build.mjs
   // into the BUILT artifact only, so under the fake DOM it must render empty).

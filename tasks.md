@@ -10,14 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-050 **Menu "Quiz" → "Hangman", with difficulty + randomised, harder (row-13 #12).**
-  Rename the standalone menu tile **Quiz → Hangman** in all three locales (dict-sync; the
-  in-level help is already hangman, so this aligns naming). Add a **Let / Mellem / Svær**
-  selector. Today the rounds are far too easy and draw from a fixed/easy set — **generate the
-  words randomly** per start (different each time) and scale word difficulty by the chosen band.
-  **Acceptance:** menu shows "Hangman" in da/en/de; three difficulty tiles; rounds randomise
-  per start and scale with the band; unit + e2e green; review per CLAUDE.md.
-
 _Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability), T-043 (no auto-tips), and T-047 (Random-mode picture-row overflow) have landed._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
@@ -33,6 +25,42 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-050 **Menu "Quiz" → "Hangman", with difficulty + randomised, harder (row-13 #12).**
+      The standalone hub tile is renamed Quiz → Hangman and now opens a Let/Mellem/Svær band
+      selector that deals a fresh, harder, randomised round.
+      *(Done: **(1) Rename** — changed only the `ui.quiz` VALUE to "Hangman" (kept the key for
+      minimal blast radius) in lockstep across INLINE_DICTS ⇄ all three dict-*.md (dict-sync); the
+      in-level help is already a hangman round, so the naming aligns. The quiz-overlay title
+      (`t('ui.quiz')`) reads "Hangman" too. [PROVISIONAL]: "Hangman" is the same recognised loanword
+      in da/en/de (rejected da "Galgeleg"/de "Galgenmännchen" — cleaner + matches the acceptance
+      "shows Hangman in da/en/de"; reverse = edit the per-locale value). **(2) Band selector** — the
+      tile now opens a `[data-hub-hangman]` sub-view with three `[data-hangman-band="…"]` tiles
+      (Let/Mellem/Svær), parity with T-048's Random selector and reusing the SAME `RANDOM_BANDS`
+      ranges (easy `d∈[1,4]`, medium `[5,10]`, hard `[11,18]`) + `RANDOM_BAND_KEYS`/`_LABELS`.
+      **(3) Randomised + harder** — new `playHangman(band)` mirrors `playRandom`:
+      `seed=drawSeed(); d=lo+(seed%(hi−lo+1)); startQuiz(d,seed,null)`. Before, the tile pinned the
+      round to the player's LIVE campaign `d` (≈1–3 early on → "far too easy, fixed/easy set"); now
+      each press randomises (fresh seed→fresh word) and scales with the band. `drawSeed` is the ONE
+      sanctioned nondeterminism (outside the engine region); `genQuiz` stays a pure function of
+      `(d,seed,locale)` — determinism untouched. Standalone NEXT → `playHangman(progress.hangmanBand)`.
+      Persists `progress.hangmanBand` (default 'easy'; `loadProgress` fail-softs foreign/missing →
+      'easy'; not a play mode, so no `progress.mode`/`randomRef`). Tests: `[data-hub-hangman]` +
+      band tiles mirrored in `tests/lib/fake-dom.mjs`; ui-quiz standalone test routes tile → band
+      selector → band tap, two new T-050 tests pin the in-band `d` draw + `genQuiz` determinism +
+      randomisation across bands×seeds + per-band persistence (incl. localStorage) + band-tile→
+      `playHangman` wiring; ui-modes persisted-shape key set gains `hangmanBand`, card title pins
+      "Hangman", hostile-progress asserts bogus `hangmanBand`→'easy'; ui-help routes its two
+      standalone opens through the band selector + quiz-title pins "Hangman"; e2e-features [2]
+      asserts the tile reads "Hangman", opens a three-band selector, deals a round, and a hard-band
+      tap persists + deals; e2e-mobile [9] taps a band tile (≥44px target) before the round. Gates
+      green: lint OK (39 files), 19/19 unit files, engine sweep 360/0, all 3 e2e suites 0 problems,
+      validate-assets 360/0 failures/3 dark advisories, build v0.12.0. Adversarial review PASS cycle
+      1 (no blocking findings; folded its one doc nit — refreshed the stale `[DECISION-G]` "Quiz"
+      prose in spec/05). spec/05 "Hangman picture quiz" + the progress-shape line gained normative
+      `[DECISION]` notes. [DECISION]/[PROVISIONAL] entries in docs/decisions.md. Committed with
+      explicit paths only. Continuous-deploy: minor bump v0.11.0 → v0.12.0 (feature), cut via
+      `deploy.mjs` this iteration (UI change ships in index.html).)*
 
 - [x] T-048 **"Tilfældig" difficulty selector Let/Mellem/Svær (row-13 #9).** Replaced the numeric
       MIN. BANE stepper with a Let/Mellem/Svær difficulty-band selector (math-quest Endless parity).

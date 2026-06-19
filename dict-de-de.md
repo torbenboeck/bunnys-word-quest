@@ -26,7 +26,7 @@
 | ui.language | SPRACHE |
 | ui.wellDone | Gut gemacht |
 | ui.help | Hilfe |
-| ui.quiz | Quiz |
+| ui.quiz | Hangman |
 | ui.campaign | KAMPAGNE |
 | ui.preset | LEVEL WÄHLEN |
 | ui.random | ZUFALL |

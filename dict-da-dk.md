@@ -26,7 +26,7 @@
 | ui.language | SPROG |
 | ui.wellDone | Flot klaret |
 | ui.help | Hjælp |
-| ui.quiz | Quiz |
+| ui.quiz | Hangman |
 | ui.campaign | KAMPAGNE |
 | ui.preset | VÆLG BANE |
 | ui.random | TILFÆLDIG |

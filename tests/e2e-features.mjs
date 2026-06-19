@@ -176,7 +176,20 @@ const solveQuiz = (p) => p.evaluate(() => {
 
   console.log('[2] hangman quiz — standalone (hub tile)');
   await p.evaluate(() => window.BWQ.openHub());
+  // T-050: the menu tile reads "Hangman" (renamed Quiz → Hangman) and opens a Let/Mellem/
+  // Svær band selector with three tiles; tapping a band deals a fresh, randomised, in-band round.
+  const tile = await p.evaluate(() =>
+    document.querySelector('[data-mode-quiz] .card-title').textContent);
+  ok(tile === 'Hangman', `the menu tile reads "Hangman" (got "${tile}")`);
   await p.click('[data-mode-quiz]');
+  const bandSel = await p.evaluate(() => ({
+    shown: !document.querySelector('[data-hub-hangman]').hidden,
+    tiles: [...document.querySelectorAll('[data-hangman-bands] button')]
+      .map((b) => b.getAttribute('data-hangman-band'))
+  }));
+  ok(bandSel.shown && bandSel.tiles.join(',') === 'easy,medium,hard',
+    `Hangman tile opens a three-band selector (${bandSel.tiles.join('/')})`);
+  await p.click('[data-hangman-band="easy"]');
   let q = await p.evaluate(() => {
     const data = window.BWQ.quiz().data;
     return {
@@ -258,6 +271,16 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(!after.quizShown && after.hubShown && !after.playShown
      && after.moves === before.moves && after.d === before.d,
     'BACK from the standalone quiz returns to the hub (not the play level); progress untouched');
+  // T-050: a harder band persists its choice and deals a round (word difficulty scales with
+  // the band; the unit suite pins the exact in-band d draw + determinism + randomisation).
+  await p.click('[data-mode-quiz]');
+  await p.click('[data-hangman-band="hard"]');
+  const hard = await p.evaluate(() => ({
+    band: window.BWQ.progress().hangmanBand,
+    shown: !document.querySelector('[data-quiz]').hidden
+  }));
+  ok(hard.band === 'hard' && hard.shown, 'a hard-band tap persists the band and deals a round');
+  await p.evaluate(() => window.BWQ.closeQuiz());
   // Leave the hub for the play screen (as a player would by picking a mode) so the
   // programmatic play* entries in the steps below run against a visible board.
   await p.evaluate(() => window.BWQ.closeHub());

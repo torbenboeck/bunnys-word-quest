@@ -534,10 +534,12 @@ test('a standalone quiz after a closed help round carries no help flag', () => {
   helpBtn.fire('click');
   root.querySelector('[data-quiz-back]').fire('click'); // close the help round
   menuBtn.fire('click');
-  withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
+  // T-050: the Hangman tile opens a band selector; a band tile then deals the round.
+  root.querySelector('[data-mode-quiz]').fire('click');
+  withRandom(0.5, () => root.querySelector('[data-hangman-band="easy"]').fire('click'));
   assert.strictEqual(BWQ.quiz().help, false, 'a hub quiz is not a help round');
-  assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Quiz',
-    'standalone quiz shows the plain quiz title');
+  assert.strictEqual(root.querySelector('[data-quiz-title]').textContent, 'Hangman',
+    'standalone quiz shows the plain Hangman title');
 });
 
 test('Help is a no-op while any overlay is open (hub / quiz / win / rules)', () => {
@@ -550,9 +552,10 @@ test('Help is a no-op while any overlay is open (hub / quiz / win / rules)', () 
   assert.strictEqual(BWQ.quiz().data, null, 'no help round behind the open hub');
   assert.strictEqual(root.querySelector('[data-hub]').hidden, false, 'the hub stays open');
   root.querySelector('[data-hub-back]').fire('click');
-  // standalone quiz open
+  // standalone quiz open (T-050: via the Hangman band selector)
   menuBtn.fire('click');
-  withRandom(0.5, () => root.querySelector('[data-mode-quiz]').fire('click'));
+  root.querySelector('[data-mode-quiz]').fire('click');
+  withRandom(0.5, () => root.querySelector('[data-hangman-band="easy"]').fire('click'));
   helpBtn.fire('click');
   assert.strictEqual(BWQ.quiz().help, false, 'no help round behind the open quiz');
   root.querySelector('[data-quiz-back]').fire('click');

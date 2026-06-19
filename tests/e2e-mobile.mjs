@@ -390,7 +390,15 @@ for (const ph of phones) {
   // 9) quiz letter buttons are >=44px touch targets and tappable
   await p.evaluate(() => window.BWQ.playCampaign(1));
   await p.locator('[data-menu]').tap();
-  await p.locator('[data-mode-quiz]').tap();
+  await p.locator('[data-mode-quiz]').tap(); // T-050: opens the band selector
+  // T-050: the band tiles are large touch targets too; tap one to deal the round.
+  const bandBtn = await p.evaluate(() => {
+    const r = document.querySelector('[data-hangman-bands] button').getBoundingClientRect();
+    return { w: r.width, h: r.height };
+  });
+  ok(bandBtn.w >= 44 && bandBtn.h >= 44,
+    `hangman band tiles are >=44px touch targets (${bandBtn.w.toFixed(0)}x${bandBtn.h.toFixed(0)})`);
+  await p.locator('[data-hangman-band="easy"]').tap();
   const quizBtn = await p.evaluate(() => {
     const r = document.querySelector('[data-quiz-letters] button').getBoundingClientRect();
     return { w: r.width, h: r.height, panelFits:
