@@ -10,12 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-047 **"Tilfældig": concept image overflows its scroll window (row-13 #8).** In random
-  mode the target picture row can't fit inside its scroll container (see play-test screenshot).
-  **Do:** fix the picto-row / board-viewport layout so the concept image sits fully within its
-  container. **Acceptance (e2e-mobile + a desktop viewport):** in random mode the concept image
-  is fully visible within its container at the tested viewports. Review per CLAUDE.md.
-
 - [ ] T-044 **Directional arrows on hinted cells (row-13 #2).** When a tip is shown (after the
   help flow), render, in addition to the yellow highlighted cells, **arrows on the cells**
   indicating the direction of the next move(s) along the correct path. **Do:** overlay an 8-dir
@@ -49,7 +43,7 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
   **Acceptance:** menu shows "Hangman" in da/en/de; three difficulty tiles; rounds randomise
   per start and scale with the band; unit + e2e green; review per CLAUDE.md.
 
-_Eight tasks queued — Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability) and T-043 (no auto-tips) have landed._ The Round-3 play-test fixes
+_Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability), T-043 (no auto-tips), and T-047 (Random-mode picture-row overflow) have landed._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
 difficulty) — it never auto-flips. T-033 is a **standing routine**, not a one-shot: each future
@@ -64,6 +58,33 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-047 **"Tilfældig": concept image overflows its scroll window (row-13 #8).** In Random
+      mode the target picture row couldn't fit inside its scroll window.
+      *(Done: **runtime-probed root cause first** (CLAUDE.md) — `.board-viewport` carried a brittle
+      magic reservation `max-height:calc(100dvh - 230px)` with the play screen in normal document
+      flow. In Random mode the player routinely lands on the biggest boards (`d` up to
+      `randomMin(36)+RANDOM_SPREAD-1 = 40`, a 12×12 board), where header + board exceeded the
+      reservation and the **page itself** grew taller than the screen (probe: iPhone-SE 320×568
+      overflowed ~7px); the unpinned header could then scroll, taking the concept-picture row
+      (`.hud-target`) with it. **Fix (pure CSS/layout):** `.play-screen` becomes a flex column
+      `display:flex; flex-direction:column; max-height:calc(100dvh - 36px)` (36px = main's 12px top
+      + 24px bottom padding), `> header { flex:0 0 auto }` pins the picture row (never compressed),
+      and `.board-viewport { flex:1 1 auto; min-height:0 }` takes the remaining column space and
+      scrolls the board **internally** instead of the page growing. `max-height` (not `height`)
+      keeps small boards top-aligned (column shrinks to content); the board's `margin:auto` still
+      centres small boards and scrolls oversized ones from their true edge ([DECISION-F], unchanged).
+      Engine/oracle/determinism/dict/strings untouched; mode-agnostic but most visible in Random.
+      **Test:** e2e-mobile gains a T-047 section over BOTH phone viewports AND a desktop viewport
+      (the task's acceptance surface) — enter Random at `randomMin=36` (biggest boards) and assert
+      `[data-picto]` sits fully within the viewport and the page never overflows vertically. Genuine
+      guard: it FAILs against the pre-fix build (iPhone-SE vertical overflow), passes after. Gates
+      green: lint OK, 18/18 unit files, engine sweep 360/0, all 3 e2e suites 0 problems,
+      validate-assets 360/0 failures/3 dark advisories, build v0.8.6. Adversarial review PASS cycle 1
+      (no blocking findings; one non-blocking note — the test mutates the live `progress()` object,
+      consistent with the harness's existing patterns). [DECISION]/[PROVISIONAL] entries in
+      docs/decisions.md. Committed with explicit paths only. Continuous-deploy: patch bump
+      v0.8.5 → v0.8.6, cut via `deploy.mjs` this iteration (layout change ships in index.html).)*
 
 - [x] T-049 **da-DK "JET" → "FLY" (row-13 #10).** The `jet` concept's da-DK label was "JET";
       "FLY" is the natural, idiomatic Danish word for the aircraft picture.
