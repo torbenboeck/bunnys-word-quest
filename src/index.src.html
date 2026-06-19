@@ -111,7 +111,12 @@
     display:flex; overflow:auto; -webkit-overflow-scrolling:touch;
     /* 24px = main's horizontal padding, so the panning viewport never pushes the page
        wider than the screen (T-011 mobile pass — caught by e2e-mobile overflow checks). */
-    max-width:calc(100vw - 24px); max-height:calc(100dvh - 230px);
+    max-width:calc(100vw - 24px);
+    /* T-047: take all the column space left under the pinned header and scroll the board
+       INTERNALLY (min-height:0 lets a flex item shrink below its content so overflow:auto
+       engages instead of the page growing). The board's margin:auto still centres small
+       boards and scrolls oversized ones from their true edge ([DECISION-F]). */
+    flex:1 1 auto; min-height:0;
     margin:0 auto;
   }
   .board{
@@ -297,6 +302,15 @@
          "Modes"), mirroring Bunny's Math Quest. The play screen is the normal in-flow
          content; openHub() hides it (display:none) and shows the opaque .hub-screen so the
          board never shows through — the hub is a SCREEN, not a board overlay. --- */
+  /* T-047: the play screen is a flex COLUMN bounded to the (dynamic) viewport height, so the
+     header — and with it the concept-picture row (.hud-target) — is PINNED and always fully
+     visible, while only the board scrolls. This replaces the old brittle magic reservation
+     (.board-viewport max-height:calc(100dvh - 230px)) that let big boards (common in Random,
+     d up to 40) push the page taller than the screen and shove the picture row out of view.
+     100dvh - 36px accounts for main's 12px top + 24px bottom padding so the column never
+     overflows the page. */
+  .play-screen{ display:flex; flex-direction:column; max-height:calc(100dvh - 36px); }
+  .play-screen > header{ flex:0 0 auto; } /* never compress the pinned picture row */
   .play-screen[hidden]{ display:none; }
   .hub-screen{
     /* opaque, full-viewport — the page background (not an rgba dim), so leaving the play

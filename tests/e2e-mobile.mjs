@@ -412,6 +412,48 @@ for (const ph of phones) {
   await ctx.close();
 }
 
+// T-047 (row-13 #8): in Random mode the player routinely lands on the biggest boards
+// (d up to 40), and the concept-picture row must stay fully visible. The play screen is a
+// flex COLUMN bounded to the dynamic viewport height: the header (with .hud-target's picto)
+// is pinned and only the board scrolls, so the page never grows taller than the screen and
+// shoves the picture out of view. Pre-fix the board-viewport's magic max-height reservation
+// let big boards overflow the page vertically (the bug the play-test screenshot caught).
+// Covered across BOTH phone viewports AND a desktop viewport (the task's acceptance surface).
+console.log('\n=== T-047 Random-mode concept picture stays within its container ===');
+for (const vp of [
+  { name: 'iPhone 14 (390x844)', viewport: { width: 390, height: 844 }, mobile: true },
+  { name: 'iPhone SE (320x568)', viewport: { width: 320, height: 568 }, mobile: true },
+  { name: 'desktop (1280x800)', viewport: { width: 1280, height: 800 }, mobile: false }
+]) {
+  const ctx = await b.newContext({
+    viewport: vp.viewport, deviceScaleFactor: vp.mobile ? 3 : 1, isMobile: vp.mobile, hasTouch: vp.mobile
+  });
+  const p = await ctx.newPage();
+  await p.addInitScript(() => { window.BWQ_SKIP_SPLASH = true; window.BWQ_SKIP_INTRO = true; });
+  await p.addInitScript(() => {
+    try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
+  });
+  await p.goto(URL);
+  // crank the random minimum to the top so the draw lands on the biggest boards (d up to 40)
+  await p.evaluate(() => { const pr = window.BWQ.progress(); pr.randomMin = 36; window.BWQ.playRandom(); });
+  const r = await p.evaluate(() => {
+    const pic = document.querySelector('[data-picto]').getBoundingClientRect();
+    const vpEl = document.querySelector('.board-viewport');
+    return {
+      d: window.BWQ.level().d, rows: window.BWQ.level().grid.rows,
+      top: pic.top, bottom: pic.bottom, left: pic.left, right: pic.right,
+      innerW: window.innerWidth, innerH: window.innerHeight,
+      scrollH: document.documentElement.scrollHeight,
+      pansInternally: vpEl.scrollHeight > vpEl.clientHeight + 1
+    };
+  });
+  ok(r.top >= -1 && r.bottom <= r.innerH + 1 && r.left >= -1 && r.right <= r.innerW + 1,
+    `${vp.name}: random d=${r.d} (${r.rows}x${r.rows}) — concept picture fully within the viewport`);
+  ok(r.scrollH <= r.innerH + 1,
+    `${vp.name}: page never overflows vertically — header pinned, board scrolls internally${r.pansInternally ? ' (board pans)' : ''}`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nMOBILE PROBLEMS: ${problems}`);
 process.exit(problems > 0 ? 1 : 0);

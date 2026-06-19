@@ -1110,3 +1110,32 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   programmatic play* entries run against a visible play screen — a test-harness adjustment, not a
   runtime behaviour change (a real player always re-enters play through a hub tile, which closes the
   hub). ui-help's overlay-guard sweep likewise leaves the hub after the standalone-quiz step.
+
+## T-047 — "Tilfældig": concept-picture row overflows its scroll window (row-13 #8)
+- **[DECISION] Pin the header, scroll only the board (flex-column play screen).** Root cause
+  (runtime-probed first, per CLAUDE.md): `.board-viewport` carried a brittle magic reservation
+  `max-height:calc(100dvh - 230px)`, with the play screen in normal document flow. In Random mode
+  the player routinely lands on the biggest boards (`d` up to `randomMin(36)+RANDOM_SPREAD-1 = 40`,
+  a 12×12 board), where header + board exceeded the reservation and the **page itself** grew taller
+  than the screen (probe: iPhone-SE 320×568 overflowed ~7px). The unpinned header could then be
+  pushed/scrolled, taking the concept-picture row (`.hud-target`) with it. **Fix:** make
+  `.play-screen` a `display:flex; flex-direction:column; max-height:calc(100dvh - 36px)` column
+  (36px = main's 12px top + 24px bottom padding), with `> header { flex:0 0 auto }` (the picture row
+  is never compressed) and `.board-viewport { flex:1 1 auto; min-height:0 }` so the board takes the
+  remaining column space and scrolls **internally** (`min-height:0` lets the flex item shrink below
+  its content so `overflow:auto` engages instead of the page growing). The board's `margin:auto`
+  still centres small boards and scrolls oversized ones from their true edge ([DECISION-F],
+  unchanged). Pure CSS/layout — engine/oracle/determinism/dict/strings untouched; mode-agnostic but
+  most visible in Random.
+- **Why `max-height` not `height` on `.play-screen`:** small boards keep their original top-aligned
+  feel (the column shrinks to content); only when content would exceed the viewport does the cap
+  engage and the board scroll internally. Verified visually (campaign-1 5×5 top-aligned; random
+  12×12 pinned header + internal board scroll).
+- **[PROVISIONAL] `--cell` clamp keeps its own `260px`/`24px` reservations.** Those size the *cells*
+  (not page overflow) and are independently safe, so they were left as-is to minimise blast radius.
+  **Reverse:** revert the three CSS edits (`.play-screen`, `.play-screen > header`,
+  `.board-viewport`) to restore the `max-height:calc(100dvh - 230px)` reservation.
+- **Test:** e2e-mobile gains a T-047 section over **both phone viewports AND a desktop viewport**
+  (the task's acceptance surface): enter Random at `randomMin=36` (biggest boards) and assert the
+  `[data-picto]` rect sits fully within the viewport and the document never overflows vertically.
+  Genuine guard — it FAILs against the pre-fix build (iPhone-SE vertical overflow) and passes after.
