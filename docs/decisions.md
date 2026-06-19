@@ -1040,3 +1040,26 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   route and asserts a non-empty, legal hint at every word>=1 boundary entry across many seeds at
   d~=12. (A mid-word WITHIN-word decoy dead-end can still yield an empty forward hint; that is the
   separate T-045 dead-end-escape task, out of scope here.)
+
+## T-042 — one-shot tutorial/intro popups re-firing (2026-06-19)
+- **[DECISION] Welcome is gated to (mode==='campaign' && game.d===1), not merely an unseen
+  flag.** The play-test saw "Velkommen" on bane 11 and a wall card re-appear after walls were
+  already met. Root cause: on a cold boot the rules explainer (T-020) opens over level 1, so
+  `maybeShowLevelTutorial` *defers* (its modal-stacking guard returns false) and the welcome card
+  never marks itself seen — it then surfaces on the next *present* with no modal open (a later
+  level, or a Restart). Tying welcome to campaign level 1 means it can ONLY ever appear where it
+  belongs and never afterwards, independent of whether it managed to show on level 1. **Rejected:**
+  (a) re-attempting welcome after the rules overlay closes — more state/coupling for a card the
+  rules explainer already substitutes for; (b) marking deferred cards seen anyway — wrong, the
+  child never saw them. **Consequence:** on a true firstRun cold boot where the player keeps "show
+  rules at startup" ticked, the welcome *card* is skipped on level 1 (the rules explainer is the
+  greeting); acceptable since both teach the same basics. **Reverse:** restore the
+  `if (!hasSeen('welcome'))` form in `maybeShowLevelTutorial`.
+- **[DECISION] presentLevel/startLevel gained a `showIntro` flag; Restart (T-038) and dev-jump
+  (T-026) pass false.** A Restart and a dev-jump are REPLAYS/INSPECTIONS of a level the child
+  already entered (or never truly reached), so re-running the level-start cues (first-encounter
+  cards + recurring banner + swipe tip) is exactly the cascade the play-test flagged. `restartLevel`
+  and `devJump` now suppress all three; a fresh mode entry (campaign/preset/random) and Retry keep
+  the default `true`. **Why Retry keeps intro:** the task scoped only Restart; Retry's one-shot
+  cards are already seen (so never re-fire) and re-showing the recurring banner on a post-win replay
+  is harmless. **Reverse:** drop the `showIntro` parameter (default everything to showing the cues).

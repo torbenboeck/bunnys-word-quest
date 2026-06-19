@@ -722,6 +722,67 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
+{
+  console.log('[15] T-042 one-shot tutorials never re-fire; Welcome is campaign-level-1 only; restart shows nothing');
+  // intro live + rules opted out (default), so boot lands on campaign level 1 with the
+  // Welcome card already up (no explainer to defer it behind).
+  const { ctx, p, errs } = await fresh(null, { intro: true });
+  const boot = await p.evaluate(() => ({
+    open: !document.querySelector('[data-tutorial]').hidden,
+    title: document.querySelector('[data-tutorial-title]').textContent
+  }));
+  ok(boot.open, 'Welcome fires on campaign level 1 (boot)');
+  const welcomeTitle = boot.title;
+  await p.evaluate(() => window.BWQ.closeTutorial());
+
+  // Re-enter level 1 (proving Welcome never repeats even there) then climb 2..12,
+  // recording which first-encounter card fires at each level. Close any card before the
+  // next entry so a still-open card can't bleed across levels.
+  const fired = await p.evaluate(() => {
+    const out = [];
+    const tut = document.querySelector('[data-tutorial]');
+    const titleEl = document.querySelector('[data-tutorial-title]');
+    for (let d = 1; d <= 12; d++) {
+      window.BWQ.playCampaign(d);
+      out.push({ d, title: tut.hidden ? null : titleEl.textContent });
+      window.BWQ.closeTutorial();
+    }
+    return out;
+  });
+
+  // Welcome (the level-1 greeting) never appears again on any later level entry.
+  const welcomeAfter = fired.filter(f => f.title === welcomeTitle).map(f => f.d);
+  ok(welcomeAfter.length === 0, `Welcome never re-appears after level 1 (saw on ${JSON.stringify(welcomeAfter)})`);
+
+  // Every distinct first-encounter card fires at most once across the whole walk (boot
+  // Welcome + levels 1..12). Tally by title and assert no card exceeds 1.
+  const counts = {};
+  counts[welcomeTitle] = 1; // the boot Welcome
+  for (const f of fired) if (f.title) counts[f.title] = (counts[f.title] || 0) + 1;
+  ok(Object.values(counts).every(n => n === 1),
+    `each tutorial fires at most once over levels 1..12 (saw ${JSON.stringify(counts)})`);
+
+  // Restart (T-038) of the current level (now 12) must show NO intro/tutorial/swipe — the
+  // play-test cascade. Set a clean baseline (everything hidden) then restart and assert
+  // nothing re-appears. The banner is the load-bearing check: the old path called
+  // showLevelIntro() on every present, so a restart would flip it visible.
+  const afterRestart = await p.evaluate(() => {
+    const tut = document.querySelector('[data-tutorial]');
+    const banner = document.querySelector('[data-level-intro]');
+    const swipe = document.querySelector('[data-swipe-tip]');
+    window.BWQ.closeTutorial();
+    banner.hidden = true; swipe.hidden = true; // clean baseline
+    window.BWQ.restartLevel();
+    return { tut: tut.hidden, banner: banner.hidden, swipe: swipe.hidden };
+  });
+  ok(afterRestart.tut, 'restart shows no first-encounter tutorial card');
+  ok(afterRestart.banner, 'restart shows no level-start banner (no intro cascade)');
+  ok(afterRestart.swipe, 'restart shows no swipe tip');
+
+  ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems > 0 ? 1 : 0);

@@ -149,3 +149,48 @@ test('each card marks ONLY its own seen flag (no cross-contamination)', () => {
     assert.strictEqual(seen(storage, c), null, `${c} not marked by the welcome card`);
   }
 });
+
+// T-042: Welcome greets the player on their FIRST board only — it is gated to campaign
+// level 1, not merely to an unseen flag. Without the gate it could surface on a later
+// level (the play-test saw "Velkommen" on bane 11) whenever it had deferred under the
+// cold-boot rules explainer on level 1.
+test('Welcome is gated to campaign level 1 (T-042): a later campaign level never shows it', () => {
+  const storage = fakeStorage();
+  const { root, window } = bootPage(script, storage, { intro: true }); // boot greets at d=1
+  const BWQ = window.BWQ;
+  const wTitle = ui('da-DK')['ui.tutWelcomeTitle'];
+  const tut = root.querySelector('[data-tutorial]');
+  const title = () => root.querySelector('[data-tutorial-title]').textContent;
+  // Clear the seen flag so the GATE (not the seen-flag) is what must block it on d>1.
+  BWQ.closeTutorial();
+  storage.removeItem('bunnys-word-quest-seen-welcome');
+  for (const d of [2, 3, 4, 5, 6]) {
+    BWQ.playCampaign(d);
+    const shownWelcome = !tut.hidden && title() === wTitle;
+    assert.strictEqual(shownWelcome, false, `welcome must not show on campaign level ${d}`);
+    BWQ.closeTutorial();
+  }
+  // Positive control: re-entering level 1 with the flag cleared DOES greet again — proving
+  // the block above is the level gate, not some other suppression.
+  BWQ.playCampaign(1);
+  assert.strictEqual(!tut.hidden && title() === wTitle, true,
+    'campaign level 1 still greets when welcome is unseen');
+});
+
+// T-042: a Restart (T-038) replays a level the child already entered, so it must re-run
+// NONE of the one-shot level-start cues. Even with every seen flag cleared (the state the
+// old code would re-teach from), a restart opens no card and marks nothing seen.
+test('restart shows no intro/tutorial (T-042): a replay never re-fires the one-shot cards', () => {
+  const storage = fakeStorage();
+  const { root, window } = bootPage(script, storage, { intro: true }); // greets at d=1
+  const BWQ = window.BWQ;
+  BWQ.closeTutorial();
+  for (const c of ['welcome', 'wall', 'multiword', 'stars']) {
+    storage.removeItem('bunnys-word-quest-seen-' + c);
+  }
+  const tut = root.querySelector('[data-tutorial]');
+  BWQ.restartLevel(); // replays campaign level 1
+  assert.strictEqual(tut.hidden, true, 'restart opens no first-encounter tutorial card');
+  // The card never showed, so its seen flag was never (re)written by the restart.
+  assert.strictEqual(seen(storage, 'welcome'), null, 'restart marks nothing seen');
+});

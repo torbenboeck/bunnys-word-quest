@@ -2090,7 +2090,11 @@ function onWin() {
 
 // Put a level on screen (shared by startLevel and the help walkthrough): grid, state,
 // oracle solve (markers [DECISION-B] + par [DECISION-C]), board, HUD.
-function presentLevel(level) {
+// T-042: showIntro gates the level-start intro/tutorial/swipe cues. A fresh level entry
+// (campaign/preset/random) shows them; an in-place REPLAY of the same level (the Restart
+// button, T-038) or a dev-jump inspection (T-026) passes false so it never re-fires the
+// one-shot tutorial cascade — those one-time cards already showed on the first real entry.
+function presentLevel(level, showIntro = true) {
   game.level = level;
   game.grid = new WordGrid(level);
   game.state = initialState(game.grid);
@@ -2107,8 +2111,10 @@ function presentLevel(level) {
   // T-024: a first-encounter tutorial modal takes priority on level start (it teaches a
   // newly-appearing concept once); only when no modal is shown does the recurring
   // one-line intro banner appear, so the child is never double-taught on the same level.
-  if (!maybeShowLevelTutorial(level)) showLevelIntro();
-  showSwipeTipIfNew();
+  if (showIntro) {
+    if (!maybeShowLevelTutorial(level)) showLevelIntro();
+    showSwipeTipIfNew();
+  }
 }
 
 /* ----- T-032 one-time swipe tutorial (spec/05 "Touch input — swipe to move"). Shown
@@ -2259,14 +2265,19 @@ function maybeShowLevelTutorial(level) {
       !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return false;
   const hasWall = level.cells.some(row => row.includes('#'));
   const multi = level.words.length > 1;
-  if (!hasSeen('welcome')) return showTutorial('welcome', level);
+  // T-042: the Welcome card greets the player on their very first board — it is gated to
+  // CAMPAIGN LEVEL 1 only. Without this gate it merely waited for an unseen flag, so if it
+  // deferred under the cold-boot rules explainer on level 1 it would surface later (the
+  // play-test saw "Velkommen" on bane 11) or on a restart. Tying it to (campaign, d===1)
+  // means it can only ever appear where it belongs, and never again afterwards.
+  if (progress.mode === 'campaign' && game.d === 1 && !hasSeen('welcome')) return showTutorial('welcome', level);
   if (hasWall && !hasSeen('wall')) return showTutorial('wall', level);
   if (multi && !hasSeen('multiword')) return showTutorial('multiword', level);
   if (!hasSeen('stars')) return showTutorial('stars', level);
   return false;
 }
 
-function startLevel(d, seed) {
+function startLevel(d, seed, showIntro = true) {
   game.d = d;
   game.seed = seed;
   // An explicit level load discards any open quiz (e.g. picking a mode from the hub
@@ -2274,7 +2285,7 @@ function startLevel(d, seed) {
   // and any open help round (same rule, T-016/T-036).
   quiz.data = null; quiz.after = null; quiz.help = false;
   $('[data-quiz]').hidden = true;
-  presentLevel(genLevel(d, seed, LANG));
+  presentLevel(genLevel(d, seed, LANG), showIntro);
 }
 
 // T-038: the top-bar Restart button — replay the CURRENT level (same d/seed/locale) from
@@ -2282,9 +2293,13 @@ function startLevel(d, seed) {
 // It is exactly Retry's reload (startLevel keeps game.devJump set, so restarting a
 // dev-jumped level stays an inspection — same contract as Retry, T-026). A no-op before a
 // level exists.
+// T-042: a restart is a REPLAY of a level the child already entered, so it must show NO
+// intro/tutorial/swipe cue — those one-shot cards fired (and marked seen) on the first
+// entry; re-firing them on restart is exactly the cascade the play-test flagged. Pass
+// showIntro=false so presentLevel skips the level-start cues.
 function restartLevel() {
   if (game.d == null || game.seed == null) return;
-  startLevel(game.d, game.seed);
+  startLevel(game.d, game.seed, false);
 }
 
 /* ----- hangman picture quiz (T-009, spec/05 [DECISION-G]): the same concept catalog,
@@ -2623,7 +2638,10 @@ function devJump(d) {
   // would not clear it either — it is only cleared by a real play* mode entry).
   quiz.data = null; quiz.after = null; quiz.help = false;
   $('[data-quiz]').hidden = true;
-  presentLevel(genLevel(d, game.seed, LANG));
+  // T-042: a dev-jump is an INSPECTION (T-026), not a real entry — never fire the one-shot
+  // tutorial cards from it (they would mark themselves seen against a level the child never
+  // actually reached, and could surface Welcome on a jump to d=1).
+  presentLevel(genLevel(d, game.seed, LANG), false);
 }
 
 // T-015: a hub mode tile in the math game's card layout — icon box + title + one-line
