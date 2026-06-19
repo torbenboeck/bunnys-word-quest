@@ -10,17 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-042 **One-shot tutorial/intro popups are re-firing (row-13 #4,#5,#6).** The
-  first-encounter popups — **Velkommen** (welcome), **Mure** (walls), **Flere ord** (multi-word),
-  **Stjerner** (stars) — reappear when they should show **once ever**: Velkommen showed on bane
-  11 (must be **bane 1 only**), Mure showed again after already meeting walls, and pressing
-  **start forfra** (restart, T-038) on bane 12 re-triggered a cascade of info popups. Root: the
-  `bunnys-word-quest-seen-*` gating isn't written/checked consistently, and restart re-runs the
-  intro path. **Do:** each first-encounter popup must check+set its own seen flag and never show
-  twice; gate Velkommen to campaign level 1; ensure `restartLevel` (T-038) shows NO intro/
-  tutorial. **Acceptance (e2e):** play 1→12 then restart; assert each tutorial fires at most
-  once and Velkommen never after level 1. No new strings (gating only). Review per CLAUDE.md.
-
 - [ ] T-043 **Tips must NEVER auto-appear — only via the help flow (row-13 #1,#11).** Tips leak
   automatically (random mode: none on the first level, then hints on the next — feels like every
   other board). The ONLY path to a board tip is the lightbulb → `HELP_ROUNDS` (=5) hangman flow
@@ -98,6 +87,36 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-042 **One-shot tutorial/intro popups are re-firing (row-13 #4,#5,#6).** The first-encounter
+      popups (Velkommen/Mure/Flere ord/Stjerner) reappeared when they should show once ever.
+      *(Done: **root cause** — on a cold boot the rules explainer (T-020) opens over level 1, so
+      `maybeShowLevelTutorial`'s modal-stacking guard DEFERS the Welcome card; deferred means it
+      never marks itself seen, so it surfaces on the next *present* with no modal open — a later
+      level (the play-test saw "Velkommen" on bane 11) or a Restart (the "start forfra" cascade on
+      bane 12). **Fix:** (1) **gate Welcome to `progress.mode==='campaign' && game.d===1`** in
+      `maybeShowLevelTutorial`, so it can only ever appear on the very first board regardless of
+      whether it managed to show there (call-order safe: `startLevel` sets `game.d`/the play* entry
+      sets `progress.mode` before `presentLevel`→`maybeShowLevelTutorial`); (2) **`presentLevel`/
+      `startLevel` gain a `showIntro` flag** wrapping all three level-start cues
+      (first-encounter card + recurring banner + swipe tip); **`restartLevel` (T-038) and `devJump`
+      (T-026) pass `false`** — a replay/inspection of an already-entered level never re-runs the
+      cascade. A fresh mode entry (campaign/preset/random) and Retry keep the default `true`. No new
+      strings (gating only); engine/determinism/dict untouched (pure UI). Tests: ui-intro gains a
+      Welcome-gate test (loops d=2..6 with `seen-welcome` CLEARED so the *gate*, not the flag, must
+      block; positive control re-enters d=1) + a restart-shows-nothing test (clears all four seen
+      flags, asserts restart opens no card and marks nothing seen — both FAIL under pre-fix code);
+      e2e-features [15] plays campaign 1..12 asserting each card fires ≤1× and Welcome never after
+      level 1, then restarts asserting tut/banner/swipe all hidden (the banner is the load-bearing
+      regression catcher — the old path called `showLevelIntro()` on every present). Gates green:
+      18/18 unit files, build v0.8.2, engine sweep 360/0, all 3 e2e suites 0 problems, lint OK,
+      validate 360/0 failures/3 dark advisories. Adversarial review PASS cycle 1 (no actionable
+      findings; it decoded the obfuscated `index.html` to confirm the build matches source).
+      [DECISION] entries in docs/decisions.md (Welcome level-1 gate + its accepted tradeoff that a
+      default-config first-timer who keeps "show rules at startup" ticked sees the rules explainer
+      as the greeting instead of the Welcome card; the `showIntro` flag). Committed with explicit
+      paths only. Continuous-deploy: patch bump v0.8.1 → v0.8.2, cut via `deploy.mjs` this
+      iteration (UI change ships in index.html).)*
 
 - [x] T-046 **(CRITICAL) Multi-word level solvability + hint on words ≥2 (row-13 #7).** Every
       word in a chain must be solvable from wherever the previous word ends; the in-level hint must
