@@ -10,7 +10,80 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-_Queue fully drained — all authored work (T-001..T-041) is Done._ The Round-3 play-test fixes
+- [ ] T-042 **One-shot tutorial/intro popups are re-firing (row-13 #4,#5,#6).** The
+  first-encounter popups — **Velkommen** (welcome), **Mure** (walls), **Flere ord** (multi-word),
+  **Stjerner** (stars) — reappear when they should show **once ever**: Velkommen showed on bane
+  11 (must be **bane 1 only**), Mure showed again after already meeting walls, and pressing
+  **start forfra** (restart, T-038) on bane 12 re-triggered a cascade of info popups. Root: the
+  `bunnys-word-quest-seen-*` gating isn't written/checked consistently, and restart re-runs the
+  intro path. **Do:** each first-encounter popup must check+set its own seen flag and never show
+  twice; gate Velkommen to campaign level 1; ensure `restartLevel` (T-038) shows NO intro/
+  tutorial. **Acceptance (e2e):** play 1→12 then restart; assert each tutorial fires at most
+  once and Velkommen never after level 1. No new strings (gating only). Review per CLAUDE.md.
+
+- [ ] T-043 **Tips must NEVER auto-appear — only via the help flow (row-13 #1,#11).** Tips leak
+  automatically (random mode: none on the first level, then hints on the next — feels like every
+  other board). The ONLY path to a board tip is the lightbulb → `HELP_ROUNDS` (=5) hangman flow
+  (already the intended model). **Do:** remove ALL automatic hint rendering from every mode
+  (campaign, random, preset, daily) — including the `d≤3` auto-hint introduced by **T-035**
+  (this intentionally reverses that part of T-035; user's explicit call). A hint is shown only
+  after the player completes the 5 hangman rounds. **Acceptance (e2e):** play several random +
+  campaign levels without touching the lightbulb and assert **zero** hint cells ever render;
+  after the help flow the hint appears. Review per CLAUDE.md.
+
+- [ ] T-051 **"Tilbage" from hangman returns to the last play level, not the menu (row-13
+  #13).** Pressing Back/Tilbage out of the standalone hangman/quiz drops the player onto the
+  last main-game level instead of the hub. **Do:** make the hangman Back action return to the
+  menu (`openHub`). **Acceptance (e2e):** open hangman from the menu, press Back, assert the hub
+  is shown (not a play level). Review per CLAUDE.md.
+
+- [ ] T-049 **da-DK "JET" → "FLY" (row-13 #10).** In `catalog.json` the `jet` concept's
+  da-DK label is "JET"; "FLY" is the natural Danish word for the aircraft picture. **Do:**
+  change ONLY the da-DK label to "FLY" (keep en-US/de-DE "JET"; the locale-neutral id `jet`
+  and `assets/concepts/jet.png` stay); mirror into the inline `CATALOG` so catalog-sync holds.
+  **Acceptance:** da-DK renders "FLY" for that concept, en/de unchanged; catalog-sync +
+  validate-assets green. Review per CLAUDE.md.
+
+- [ ] T-047 **"Tilfældig": concept image overflows its scroll window (row-13 #8).** In random
+  mode the target picture row can't fit inside its scroll container (see play-test screenshot).
+  **Do:** fix the picto-row / board-viewport layout so the concept image sits fully within its
+  container. **Acceptance (e2e-mobile + a desktop viewport):** in random mode the concept image
+  is fully visible within its container at the tested viewports. Review per CLAUDE.md.
+
+- [ ] T-044 **Directional arrows on hinted cells (row-13 #2).** When a tip is shown (after the
+  help flow), render, in addition to the yellow highlighted cells, **arrows on the cells**
+  indicating the direction of the next move(s) along the correct path. **Do:** overlay an 8-dir
+  arrow per hinted step pointing to the following cell. **Acceptance (e2e/visual):** after the
+  help flow, the hinted cells carry directional arrow indicators matching the oracle path.
+  Review per CLAUDE.md.
+
+- [ ] T-045 **Dead-end help: flag it + arrow the way out (row-13 #3/#3A — user decision).**
+  Builds on T-044's arrows. Leave generation as-is (dead-ends are allowed). When the player
+  **requests help** (completes the 5 hangman rounds) **while standing in a dead-end** (no
+  forward-solvable route to finish the current word from the current cell), show BOTH: (a) an
+  on-screen message that the bunny is in a dead-end ("blindgyde"), trilingual (dict-sync), AND
+  (b) arrows for the moves to get OUT — back to the branch point and then the **first cell of
+  the correct way forward** (include that first correct cell). Compute the escape via the oracle
+  from the live state. **Acceptance (e2e):** drive the bunny into a dead-end, run the help flow,
+  assert the dead-end message + escape arrows (incl. the first correct cell) render. Review per
+  CLAUDE.md.
+
+- [ ] T-048 **"Tilfældig" difficulty selector Let/Mellem/Svær (row-13 #9).** Replace the
+  numeric **MIN. BANE** stepper with a **Let / Mellem / Svær** selector (math-quest Endless
+  parity — not intuitive to pick a board number). Map each band to a difficulty range
+  (board size + word count) as math-quest's Endless does. Trilingual labels (dict-sync; reuse
+  existing Let/Mellem/Svær keys if present). **Acceptance:** random start offers three
+  difficulty tiles, each yields a fresh in-band level; e2e covers the three. Review per CLAUDE.md.
+
+- [ ] T-050 **Menu "Quiz" → "Hangman", with difficulty + randomised, harder (row-13 #12).**
+  Rename the standalone menu tile **Quiz → Hangman** in all three locales (dict-sync; the
+  in-level help is already hangman, so this aligns naming). Add a **Let / Mellem / Svær**
+  selector. Today the rounds are far too easy and draw from a fixed/easy set — **generate the
+  words randomly** per start (different each time) and scale word difficulty by the chosen band.
+  **Acceptance:** menu shows "Hangman" in da/en/de; three difficulty tiles; rounds randomise
+  per start and scale with the band; unit + e2e green; review per CLAUDE.md.
+
+_Nine tasks queued — Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability) has landed._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
 difficulty) — it never auto-flips. T-033 is a **standing routine**, not a one-shot: each future
@@ -25,6 +98,39 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-046 **(CRITICAL) Multi-word level solvability + hint on words ≥2 (row-13 #7).** Every
+      word in a chain must be solvable from wherever the previous word ends; the in-level hint must
+      return a route for any word index.
+      *(Done: **runtime probe FIRST** (CLAUDE.md) confirmed the failure class before any change — on
+      a FULL letter grid the bunny does not lift between words, so an earlier word can be spelled
+      along an UNINTENDED valid path (a cross-word letter coincidence the fill rule's per-route ban
+      can't cover) and banked at a cell from which a later word's first letter is unreachable: a
+      forward STRAND at a word boundary. `solveLevel` still passes (the intended route exists), which
+      is exactly why construct-and-verify let it through and why the lightbulb hint — computed forward
+      from the live cell — was empty there (both reported symptoms are this one class). Probe: **~31%
+      of multi-word levels at d=8..14 were strandable**. **Fix:** new DOM-free engine function
+      `chainEntriesSolvable(level)` — from the start cell it propagates the set of cells where each
+      word can END (= the next word's entry cell, since `applyStep` returns the last-letter cell on
+      completion) and requires EVERY reachable entry to be able to complete its word; `generateCore`
+      now ANDs it into the accept condition (reject-and-reroll). Reuses `applyStep`, so it agrees with
+      the runtime move()/oracle exactly; determinism untouched (pure, no Math.random/wall-clock).
+      **Post-fix: 0/8400 strandable; d=12 keeps its full 5-word count in all 1200 cases (no difficulty
+      collapse); the gate adds ~1.9s/8400 levels.** The two frozen generator fixtures (gen-d4-en,
+      gen-d9-de) were already robust → no refreeze; engine sweep 360/0 unchanged. **hintCells was NOT
+      index-broken** — its emptiness at word index ≥1 was a downstream symptom of the strand, fixed
+      upstream; no hintCells/setMarker change (documented in docs/decisions.md; within-word dead-ends
+      stay scoped to T-045). New `tests/chain-solvability.test.mjs` (4 subtests): a hand-built
+      STRANDABLE level proves the detector catches what `solveLevel` cannot (solvable=true yet
+      chainEntriesSolvable=false, with the empty-hint symptom reproduced); a generator sweep over
+      d∈{8,10,11,12,13,14,16}×3 locales×41 seeds asserts the guarantee; a replay test asserts
+      `hintCells` returns a non-empty legal route at every word-index ≥1 boundary entry. Gates green:
+      18/18 unit files, lint OK, build v0.8.1, engine sweep 360/0, all 3 e2e suites 0 problems,
+      validate-assets 360/0 failures/3 dark advisories. Adversarial review PASS cycle 1 (no actionable
+      findings; two non-blocking notes — the Done-move performed at this commit step, and a loose
+      sweep bound the decision-doc probe already covers). [DECISION] entries in docs/decisions.md.
+      Committed with explicit paths only. Continuous-deploy: patch bump v0.8.0 → v0.8.1, cut via
+      `deploy.mjs` this iteration (engine change ships in index.html).)*
 
 - [x] T-041 **Standardize CI/CD + hosting to series-conventions §7 ("CI/CD standard").**
       Tooling/CI/hosting hygiene only — no game/engine/dict change; verified against the §7

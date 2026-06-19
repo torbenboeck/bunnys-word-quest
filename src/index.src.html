@@ -1370,6 +1370,67 @@ function eligibleConcepts(params, locale) {
 
 const GEN_ATTEMPTS = 60; // carve rerolls per word count before reducing the word count
 
+// chainEntriesSolvable(level) — T-046 robustness gate on multi-word chains. solveLevel
+// proves SOME full route exists, but on a FULL letter grid the bunny does NOT lift between
+// words: it can spell an earlier word along an UNINTENDED path (a cross-word letter
+// coincidence the fill rule's per-route ban can't cover) and bank it at a cell from which
+// the next word's first letter is unreachable — a forward STRAND at a word boundary. The
+// intended route still wins, so solveLevel/generateCore accept the level, yet a child who
+// completes a word on the "wrong" valid path is stuck (only an unintuitive cross-boundary
+// backtrack escapes) and the in-level hint, computed forward from the live cell, is empty
+// (hintCells returns [] — there is no forward route). This gate rejects such levels at
+// construct-and-verify time so EVERY word is solvable from wherever the previous word ends.
+//
+// Method: starting from the start cell, propagate the set of cells where each word can END.
+// applyStep returns the LAST letter cell on completion, so a word's end cell IS the next
+// word's entry cell (matched 0, fresh visited). For each reachable entry, the word must be
+// completable from it; if any entry can complete the word, all its end cells become the next
+// word's entries and are checked in turn. Returns true iff every reachable entry can complete
+// its word (the whole chain stays solvable from any banked position). Reuses applyStep, so it
+// agrees with the runtime move()/oracle exactly. Single-word levels are trivially robust
+// (solveLevel already proved word 0 from the start).
+function chainEntriesSolvable(level) {
+  const grid = new WordGrid(level);
+  if (grid.words.length < 2) return true;
+  // All cells where word `wi` can be completed, the bunny standing on `entry` (matched 0).
+  const wordEndCells = (entry, wi) => {
+    const start = { r: entry.r, c: entry.c, wordIndex: wi, matched: 0, visited: [], moves: 0, won: false };
+    const keyOf = s => s.r + ',' + s.c + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
+    const seen = new Set([keyOf(start)]);
+    let frontier = [start];
+    const ends = new Set();
+    while (frontier.length) {
+      const next = [];
+      for (const st of frontier) {
+        for (const d of DIRS8) {
+          const res = applyStep(grid, st, d[0], d[1]);
+          if (!res) continue;
+          const ns = res.state;
+          if (ns.wordIndex > st.wordIndex) { ends.add(ns.r + ',' + ns.c); continue; } // word done here
+          const k = keyOf(ns);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          next.push(ns);
+        }
+      }
+      frontier = next;
+    }
+    return ends;
+  };
+  let entries = new Set([grid.start.r + ',' + grid.start.c]);
+  for (let i = 0; i < grid.words.length; i++) {
+    const nextEntries = new Set();
+    for (const ek of entries) {
+      const parts = ek.split(',');
+      const ends = wordEndCells({ r: +parts[0], c: +parts[1] }, i);
+      if (ends.size === 0) return false; // a reachable banked position can't finish word i
+      for (const e of ends) nextEntries.add(e);
+    }
+    entries = nextEntries;
+  }
+  return true;
+}
+
 // generateCore (spec/03): construct-and-verify. params is difficultyParams(d) plus d
 // itself. Returns { level, route }: route is the carved construction witness (tests
 // replay it through applyStep to pin the placement guarantee); genLevel ships the
@@ -1401,7 +1462,11 @@ function generateCore(params, seed, locale) {
         maxMoves: (carved.route.length - 1) + n // carved walk + search headroom
       };
       const res = solveLevel(level); // spec/03 step 4: verify with the independent oracle
-      if (res.solvable && res.minMoves <= level.maxMoves) return { level, route: carved.route };
+      // T-046: also require the chain to stay solvable from EVERY banked word-boundary
+      // position (not just along the intended route) — no forward strand a child can't escape.
+      if (res.solvable && res.minMoves <= level.maxMoves && chainEntriesSolvable(level)) {
+        return { level, route: carved.route };
+      }
     }
   }
   throw new Error('generateCore: could not construct a level for d=' + params.d + ' ' + locale + ' seed=' + seed);

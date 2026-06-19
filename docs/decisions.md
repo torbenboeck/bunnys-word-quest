@@ -1008,3 +1008,35 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   src unchanged) reverted to drop the obfuscator's name-mangling churn. **Reverse:** `npm version patch`
   → `npm run build` → `node scripts/deploy.mjs` at any time. **Reverse the whole task:** remove the
   lint files + `.nvmrc`, revert ci.yml/package.json/docs §7.
+
+## T-046 — multi-word chain robustness (forward strand at word boundaries)
+- **[DECISION] The generator now rejects "strandable" multi-word levels.** On a full letter
+  grid the bunny does not lift between words, so an earlier word can be spelled along an
+  UNINTENDED valid path (a cross-word letter coincidence the fill rule's per-route ban cannot
+  cover) and banked at a cell from which a later word's first letter is unreachable — a forward
+  STRAND at a word boundary. `solveLevel` still passes (the intended route exists), which is why
+  the play-test bug ("bane 12, ord 2 GLAS unsolvable", empty lightbulb hint) slipped through
+  construct-and-verify. New engine function `chainEntriesSolvable(level)` propagates, from the
+  start cell, the set of cells where each word can END (= the next word's entry cell, since
+  applyStep returns the last letter cell on completion) and requires EVERY reachable entry to be
+  able to complete its word; `generateCore` now ANDs it into the accept condition. **Probe (pre-fix):
+  ~31% of multi-word levels at d=8..14 were strandable; post-fix 0/8400, and d=12 keeps its full
+  5-word count in all 1200 cases (no difficulty collapse).** Reuses `applyStep`, so it agrees with
+  the runtime move()/oracle exactly. **Rationale:** the spec's backtracking affordance technically
+  makes such a level still "solvable", but a 5-year-old who completes a word and sees a fresh picture
+  with no way forward cannot be expected to backtrack across a banked word boundary — T-046 makes
+  "every word is solvable from where the previous word ended" a binding generator guarantee.
+  **Rejected:** (a) leaving generation as-is and only teaching the escape — that is T-045's dead-end
+  help, which addresses WITHIN-word decoy dead-ends, not a banked-boundary strand; (b) a full
+  all-states cross-word BFS — the per-word entry propagation is cheaper (1.9s for 8400 levels incl.
+  the check) and exact. **Reverse:** drop the `&& chainEntriesSolvable(level)` conjunct in
+  generateCore (levels become strandable again).
+- **[DECISION] hintCells / the help path were NOT index-broken — the empty hint was a downstream
+  symptom, fixed upstream.** `hintCells` already walks forward from the LIVE state for any word
+  index; it returned `[]` at word index >= 1 only because the player's banked position genuinely had
+  no forward route (the strand above). With the generator guarantee, every reachable word entry is
+  forward-solvable, so `hintCells` now returns a non-empty legal route at the start of every word —
+  no change to hintCells/setMarker logic was needed or made. A new regression test replays the oracle
+  route and asserts a non-empty, legal hint at every word>=1 boundary entry across many seeds at
+  d~=12. (A mid-word WITHIN-word decoy dead-end can still yield an empty forward hint; that is the
+  separate T-045 dead-end-escape task, out of scope here.)
