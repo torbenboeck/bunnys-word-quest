@@ -2325,6 +2325,18 @@ function closeQuiz() {
   if (after) after();
 }
 
+// T-051 (play-test row-13 #13): BACK out of a STANDALONE quiz (the menu's Quiz/Hangman
+// tile) must return to the mode HUB, not the play level underneath — the standalone quiz
+// was reached FROM the menu, so Back goes back there. The other two BACK cases are
+// unchanged: a lightbulb HELP round returns to the interrupted board (the earned hint is
+// already granted), and an interstitial round runs its campaign continuation. Capture the
+// branch BEFORE closeQuiz clears quiz.help/quiz.after.
+function quizBack() {
+  const standalone = !quiz.help && !quiz.after;
+  closeQuiz();
+  if (standalone) openHub();
+}
+
 function renderQuiz() {
   const letters = [...quiz.data.word];
   const solved = quizSolved();
@@ -2884,7 +2896,7 @@ function bindInput() {
     closeHub();
     startQuiz(game.d, drawSeed(), null);
   });
-  $('[data-quiz-back]').addEventListener('click', closeQuiz);
+  $('[data-quiz-back]').addEventListener('click', quizBack);
   $('[data-quiz-next]').addEventListener('click', () => {
     if (quiz.help) closeQuiz();                      // help round (T-036): back to the board, hint already granted
     else if (quiz.after) closeQuiz();               // interstitial: continue the campaign

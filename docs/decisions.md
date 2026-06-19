@@ -1089,3 +1089,24 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   `startHelp`. Logged [PROVISIONAL].
 - **spec/05 "In-level hint"** rewritten to "NEVER auto-shown; ONLY ever EARNED via the lightbulb",
   so spec and code agree (spec is normative).
+
+## T-051 — "Tilbage" from the standalone hangman returns to the menu, not the play level (row-13 #13)
+- **[DECISION] Back navigation is reached-from-aware.** The single `[data-quiz-back]` button is
+  shared by three callers; a new `quizBack()` wrapper branches on the round's origin (captured
+  BEFORE `closeQuiz` clears the flags): a **standalone** quiz (the hub Quiz/Hangman tile;
+  `!quiz.help && !quiz.after`) returns to the **mode hub** via `openHub()` after closing — it was
+  reached from the menu, so Back goes back there. The **help** round (`quiz.help`) and the campaign
+  **interstitial** (`quiz.after`) keep their existing Back behaviour (return to the interrupted
+  board with any earned hint / run the campaign continuation respectively) — `quizBack` calls plain
+  `closeQuiz` for them. **Rejected:** routing ALL quiz Backs to the hub — that would wrongly yank a
+  lightbulb help user out to the menu and break the interstitial's forgiving "skip continues the
+  campaign" flow. **Reverse:** point `[data-quiz-back]` back at `closeQuiz` and delete `quizBack`.
+- **[PROVISIONAL] spec/05 silent on Back routing → added a normative [DECISION] note** under
+  "Hangman picture quiz" stating the reached-from rule, so spec (normative) and code agree.
+  **Reverse:** drop the note if the routing changes.
+- **Test-env note:** the e2e suites drive later modes via programmatic `window.BWQ.playCampaign()`
+  etc., which (unlike the real tile click handlers) do NOT `closeHub()`. Since standalone Back now
+  leaves the hub open, e2e-features [2] ends with an explicit `closeHub()` so the subsequent
+  programmatic play* entries run against a visible play screen — a test-harness adjustment, not a
+  runtime behaviour change (a real player always re-enters play through a hub tile, which closes the
+  hub). ui-help's overlay-guard sweep likewise leaves the hub after the standalone-quiz step.

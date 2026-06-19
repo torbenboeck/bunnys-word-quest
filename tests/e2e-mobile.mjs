@@ -400,8 +400,13 @@ for (const ph of phones) {
     `quiz letter buttons are >=44px touch targets (${quizBtn.w.toFixed(0)}x${quizBtn.h.toFixed(0)})`);
   ok(quizBtn.panelFits, 'quiz panel fits the viewport width');
   await p.locator('[data-quiz-back]').tap();
-  const closed = await p.evaluate(() => document.querySelector('[data-quiz]').hidden);
-  ok(closed, 'tapping BACK closes the quiz');
+  // T-051 (row-13 #13): BACK out of the standalone quiz returns to the mode hub, not the
+  // play level underneath.
+  const back = await p.evaluate(() => ({
+    quizClosed: document.querySelector('[data-quiz]').hidden,
+    hubShown: !document.querySelector('[data-hub]').hidden
+  }));
+  ok(back.quizClosed && back.hubShown, 'tapping BACK closes the quiz and returns to the hub');
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   await ctx.close();

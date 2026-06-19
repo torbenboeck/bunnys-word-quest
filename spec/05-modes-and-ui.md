@@ -107,6 +107,11 @@ missing letters. Uses the same concept catalog.
 every few Campaign levels (e.g. every 3rd). Letters are entered by **tapping from an on-screen
 letter set** (the missing letters plus a few distractors), never from the board. Number of
 masked letters scales with difficulty. Forgiving: wrong taps shake gently, no fail.
+`[DECISION]` (play-test 2026-06-19, T-051) **Back navigation follows where the round was reached
+from:** Back out of the **standalone** quiz (the hub tile) returns to the **mode hub** — not a
+play level — since the standalone quiz was opened from the menu. (The campaign **interstitial**'s
+Back still continues the campaign; the lightbulb **help** round's Back still returns to the
+interrupted board with any earned hint intact — see the Help flow.)
 
 ## Help flow — the lightbulb is a hangman GATE to the board hint
 `[DECISION-H]` **(revised 2026-06-17 — play-test)** The **Help** button (the **lightbulb**) deals

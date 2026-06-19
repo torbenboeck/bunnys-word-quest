@@ -209,12 +209,21 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(chained.shown && chained.filled === 0, 'standalone NEXT chains a fresh quiz');
   const before = await p.evaluate(() => ({ moves: window.BWQ.state().moves, d: window.BWQ.progress().campaignCurrent }));
   await p.click('[data-quiz-back]');
+  // T-051 (row-13 #13): BACK out of the STANDALONE quiz returns to the mode HUB, not the
+  // play level underneath (the standalone quiz was reached FROM the menu). Progress is still
+  // untouched (no campaign advance), but the hub — not a play level — is now on screen.
   const after = await p.evaluate(() => ({
     quizShown: !document.querySelector('[data-quiz]').hidden,
+    hubShown: !document.querySelector('[data-hub]').hidden,
+    playShown: !document.querySelector('[data-play-screen]').hidden,
     moves: window.BWQ.state().moves, d: window.BWQ.progress().campaignCurrent
   }));
-  ok(!after.quizShown && after.moves === before.moves && after.d === before.d,
-    'BACK closes the quiz and the board underneath is untouched');
+  ok(!after.quizShown && after.hubShown && !after.playShown
+     && after.moves === before.moves && after.d === before.d,
+    'BACK from the standalone quiz returns to the hub (not the play level); progress untouched');
+  // Leave the hub for the play screen (as a player would by picking a mode) so the
+  // programmatic play* entries in the steps below run against a visible board.
+  await p.evaluate(() => window.BWQ.closeHub());
 
   console.log('[3] hangman quiz — campaign interstitial (every 3rd level)');
   await p.evaluate(() => window.BWQ.playCampaign(3));

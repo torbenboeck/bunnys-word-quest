@@ -157,7 +157,7 @@ test('hub Quiz tile: opens the quiz, picture never the word, forgiving taps solv
   assert.strictEqual(wordLine.hidden, false, 'the solved word line shows');
   assert.strictEqual(wordLine.textContent, 'Ordet er ' + window.BWQ.quiz().data.word,
     'the complete word is spelled out next to its picture');
-  // standalone NEXT draws ANOTHER quiz; BACK returns to the untouched board
+  // standalone NEXT draws ANOTHER quiz; BACK returns to the menu HUB (T-051), not the board
   withRandom(0.25, () => root.querySelector('[data-quiz-next]').fire('click'));
   assert.strictEqual(quizEl.hidden, false, 'NEXT keeps quizzing');
   assert.ok(window.BWQ.quiz().filled.every(f => !f), 'a fresh quiz starts unfilled');
@@ -165,7 +165,11 @@ test('hub Quiz tile: opens the quiz, picture never the word, forgiving taps solv
     'the reveal line resets for the fresh quiz');
   root.querySelector('[data-quiz-back]').fire('click');
   assert.strictEqual(quizEl.hidden, true, 'BACK closes the quiz');
-  assert.strictEqual(window.BWQ.state().moves, movesBefore, 'the board underneath is untouched');
+  // T-051 (row-13 #13): the standalone quiz was reached FROM the menu, so BACK returns to
+  // the hub — not the play level underneath.
+  assert.strictEqual(root.querySelector('[data-hub]').hidden, false,
+    'BACK from the standalone quiz returns to the menu hub, not the play level');
+  assert.strictEqual(window.BWQ.state().moves, movesBefore, 'campaign progress is untouched');
   assert.strictEqual(window.BWQ.level().d, 1, 'still on the same level');
 });
 
@@ -183,8 +187,14 @@ test('keyboard guard: movement keys are ignored while the quiz is open', () => {
   fireAllDirs();
   assert.strictEqual(window.BWQ.state().moves, 0, 'no movement while the quiz is open');
   root.querySelector('[data-quiz-back]').fire('click');
+  // T-051: BACK from the standalone quiz returns to the hub — itself a key-guarded screen,
+  // so keys stay inert until the player leaves the hub for the play screen.
+  assert.strictEqual(root.querySelector('[data-hub]').hidden, false, 'BACK returns to the hub');
   fireAllDirs();
-  assert.ok(window.BWQ.state().moves > 0, 'keys move the bunny once the quiz closes');
+  assert.strictEqual(window.BWQ.state().moves, 0, 'keys stay guarded while the hub is open');
+  window.BWQ.closeHub();
+  fireAllDirs();
+  assert.ok(window.BWQ.state().moves > 0, 'keys move the bunny once back on the play screen');
 });
 
 test('campaign interstitial: quiz after every 3rd level, deterministic, solve or skip continues', () => {

@@ -10,12 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-051 **"Tilbage" from hangman returns to the last play level, not the menu (row-13
-  #13).** Pressing Back/Tilbage out of the standalone hangman/quiz drops the player onto the
-  last main-game level instead of the hub. **Do:** make the hangman Back action return to the
-  menu (`openHub`). **Acceptance (e2e):** open hangman from the menu, press Back, assert the hub
-  is shown (not a play level). Review per CLAUDE.md.
-
 - [ ] T-049 **da-DK "JET" → "FLY" (row-13 #10).** In `catalog.json` the `jet` concept's
   da-DK label is "JET"; "FLY" is the natural Danish word for the aircraft picture. **Do:**
   change ONLY the da-DK label to "FLY" (keep en-US/de-DE "JET"; the locale-neutral id `jet`
@@ -77,6 +71,32 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-051 **"Tilbage" from hangman returns to the last play level, not the menu (row-13 #13).**
+      Pressing Back out of the standalone hangman/quiz dropped the player onto the last main-game
+      level instead of the hub.
+      *(Done: the single `[data-quiz-back]` button is shared by three round types, so a blanket
+      `openHub` would wrongly yank a lightbulb-help user out to the menu and break the interstitial's
+      forgiving "skip continues the campaign" flow. New `quizBack()` wrapper branches on the round's
+      ORIGIN — captured BEFORE `closeQuiz` clears the flags: a **standalone** quiz (hub Quiz tile;
+      `!quiz.help && !quiz.after`) closes then `openHub()`; a **help** round (`quiz.help`) and a
+      campaign **interstitial** (`quiz.after`) keep plain `closeQuiz` (return to the interrupted board
+      with any earned hint / run the campaign continuation). Pure UI — engine/oracle/determinism/dict
+      untouched, no new strings (reuses `ui.back`). spec/05 "Hangman picture quiz" gained a normative
+      `[DECISION]` note on the reached-from Back rule (spec is normative). Tests: ui-quiz standalone
+      BACK now asserts the hub is shown (was "untouched board"); ui-quiz keyboard-guard asserts keys
+      stay inert on the returned hub until `closeHub()`; ui-help help-round BACK gains a hub-stays-
+      hidden guard against mis-routing; e2e-features [2] + e2e-mobile [9] assert BACK→hub. **Test-env
+      adjustment (not a behaviour hack):** the e2e suites enter later modes via programmatic
+      `playCampaign()` etc., which (unlike the tile click handlers) do NOT `closeHub()`; since
+      standalone BACK now leaves the hub open, e2e-features [2] + ui-help's overlay-guard sweep add an
+      explicit `closeHub()` so subsequent programmatic play* entries run against a visible board (a
+      real player always re-enters play through a hub tile, which closes the hub). Gates green: 18/18
+      unit files, lint OK, build v0.8.4, engine sweep 360/0, all 3 e2e suites 0 problems, validate
+      360/0 failures/3 dark advisories. Adversarial review PASS cycle 1 (no blocking findings; folded
+      its one non-blocking note — the help-round hub-hidden guard). [DECISION]/[PROVISIONAL] entries
+      in docs/decisions.md. Committed with explicit paths only. Continuous-deploy: patch bump
+      v0.8.3 → v0.8.4, cut via `deploy.mjs` this iteration (UI change ships in index.html).)*
 
 - [x] T-043 **Tips must NEVER auto-appear — only via the help flow (row-13 #1,#11).** Tips leaked
       automatically (random mode: none on the first level, then a hint on the next — "felt like every

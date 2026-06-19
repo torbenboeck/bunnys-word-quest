@@ -207,6 +207,9 @@ test('lightbulb: ONE hangman round over the UNTOUCHED interrupted level (T-036)'
   // closing returns to the same level with its progress kept (help never reloads it)
   root.querySelector('[data-quiz-back]').fire('click');
   assert.strictEqual(quizEl.hidden, true, 'closing the round uncovers the level');
+  // T-051: a HELP round's Back returns to the interrupted board, NOT the hub (only the
+  // standalone hub quiz routes Back to the menu) — guard against mis-routing the help case.
+  assert.strictEqual(root.querySelector('[data-hub]').hidden, true, 'help-round Back stays on the board, not the hub');
   assert.strictEqual(BWQ.quiz().data, null, 'no round state lingers');
   assert.strictEqual(JSON.stringify(BWQ.level()), levelBefore, 'the interrupted level is back');
   assert.strictEqual(BWQ.state().moves, movesBefore,
@@ -400,6 +403,9 @@ test('Help is a no-op while any overlay is open (hub / quiz / win / rules)', () 
   helpBtn.fire('click');
   assert.strictEqual(BWQ.quiz().help, false, 'no help round behind the open quiz');
   root.querySelector('[data-quiz-back]').fire('click');
+  // T-051: standalone-quiz BACK returns to the hub — leave it for the play screen so the
+  // rest of this guard sweep exercises the other overlays from a live board.
+  root.querySelector('[data-hub-back]').fire('click');
   // rules overlay open
   rulesBtn.fire('click');
   helpBtn.fire('click');
