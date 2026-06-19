@@ -27,10 +27,21 @@ explainer is an overlay — that's intended.)
   not a digit; there is no last campaign level); clear `d` → unlock `d+1`; remembers
   position. Deterministic per `d`.
 - **Preset** — a 1..36 grid; free access to a specific difficulty (same deterministic level).
-- **Random** — a fresh level at a random `d ≥ a chosen minimum` (minimum set in the hub).
+- **Random** — a fresh level drawn from a **chosen difficulty band** set in the hub.
+  `[DECISION]` (play-test 2026-06-19, T-048 — **supersedes** the earlier numeric "min. level"
+  stepper) The Random hub offers a **Let / Mellem / Svær** (easy / medium / hard) selector
+  instead of a numeric minimum (math-quest Endless parity — a tier is more intuitive for a
+  child than picking a board number). Each band maps to a contiguous `d`-range scaling the two
+  `spec/04` axes (board size + word count, per `difficultyParams`): **easy** `d∈[1,4]` (5×5–7×7
+  boards, 1–2 words), **medium** `d∈[5,10]` (7×7–9×9 boards, 3–4 words), **hard** `d∈[11,18]`
+  (10×10–12×12 boards — the cap, 4–6 words). Tapping a band tile **starts a fresh in-band level immediately** (one tap =
+  play); `d` is drawn uniformly inside the band from the sanctioned `drawSeed` (the only
+  nondeterminism — the level stays a pure function of `(d, seed, locale)`). The chosen band
+  persists as `progress.randomBand`. Band labels are trilingual (`ui.easy`/`ui.medium`/`ui.hard`,
+  dict-sync).
 
 Persistence: `bunnys-word-quest-progress` =
-`{ mode, campaignReached, campaignCurrent, presetCurrent, randomMin, randomRef:{d,seed,locale} }`,
+`{ mode, campaignReached, campaignCurrent, presetCurrent, randomBand, randomRef:{d,seed,locale} }`,
 plus a `migrateLocalStorage()` chain if keys evolve. Other keys mirror the math game
 (`bunnys-word-quest-{name,lang,last,rules-optout,highscore,version}`), plus
 `bunnys-word-quest-help-nonce` (T-025 — the persisted help-press counter). The T-016

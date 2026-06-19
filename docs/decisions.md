@@ -1211,3 +1211,37 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   escape cells, then walk it via live `move()` and confirm recovery). `e2e-features.mjs` [16] mirrors
   it against the built artifact. New `ui.deadEnd` string added across INLINE_DICTS ⇄ all three
   dict-*.md (dict-sync). spec/05 "In-level hint" gained a normative `[DECISION]`.
+
+## T-048 — "Tilfældig" difficulty selector Let/Mellem/Svær (row-13 #9) (2026-06-19)
+- **[DECISION] Replace the numeric MIN. BANE stepper with a Let/Mellem/Svær band selector
+  (math-quest Endless parity).** A child can't intuit "minimum board number" — a named tier is the
+  established sibling pattern (math-quest's Endless card has exactly three `ui.easy`/`ui.medium`/
+  `ui.hard` diff buttons). Each band tile **starts a fresh in-band level immediately** (one tap =
+  play), matching math-quest's `startEndless(diff)`; the old two-step (set minimum → press Play) and
+  the separate `[data-random-play]` button are gone. The chosen band persists as
+  `progress.randomBand` ('easy'|'medium'|'hard') and the active tile is highlighted with `.sel`.
+  spec/05 "Modes" + spec/04 "Modes use d" gained normative `[DECISION]` notes.
+- **[PROVISIONAL] Band → d-range mapping.** Each band is a contiguous `d`-range scaling the two
+  spec/04 axes (board size + word count, per `difficultyParams`): **easy** `d∈[1,4]` (5×5–7×7
+  boards, 1–2 words), **medium** `d∈[5,10]` (7×7–9×9, 3–4 words), **hard** `d∈[11,18]` (10×10–12×12
+  cap, 4–6 words).
+  `d` is drawn uniformly inside the band: `d = lo + (seed % (hi − lo + 1))`, reusing the single
+  sanctioned `drawSeed` for both the d-draw and the level (same one-seed model as the old
+  `randomMin + seed % RANDOM_SPREAD`). The ranges are contiguous and cover d=1..18 — a clean,
+  monotonic easy→hard progression. **Reverse:** edit the `RANDOM_BANDS` table in the UI region (one
+  spot); ranges are presentation-tuning, not an engine/determinism change. Rejected alternative:
+  keep the numeric stepper (task explicitly removes it) or map each band to a single fixed `d` (loses
+  the "fresh surprise every time" variety that Random mode is built on — spec/05 `ui.randomDesc`).
+- **Persistence migration.** `progress.randomMin` (numeric) is retired; `loadProgress` now reads
+  `randomBand` and falls back to `'easy'` for any foreign/old/corrupt value (an old save's leftover
+  `randomMin` is simply ignored — no explicit migration step needed, the fail-soft loader covers it).
+- **Tests:** `tests/lib/fake-dom.mjs` `matches()` gained `[attr="value"]` selector support (T-048
+  targets band tiles via `[data-band="easy"]`). `tests/ui-modes.test.mjs` — the stepper test is
+  rewritten to the band selector (three tiles, gentlest-first, da-DK Let/Mellem/Svær labels; a
+  Medium tap draws d∈[5,10] and persists the band; reboot/retry replay, NEXT redraws in-band) plus a
+  new per-band range sweep; the hostile-progress test asserts a bogus `randomBand` → 'easy'; the
+  persisted-shape key set swaps `randomMin`→`randomBand`. `tests/e2e-mobile.mjs` T-047 section now
+  forces the biggest boards via `playRandom('hard')` (was `randomMin=36`). `tests/e2e-features.mjs`
+  [17] drives the built hub UI: the stepper is gone, three labelled tiles, and each band's presses
+  deal fresh seeds landing in its d-range. New `ui.difficulty`/`ui.easy`/`ui.medium`/`ui.hard`
+  strings added across INLINE_DICTS ⇄ all three dict-*.md (dict-sync); `ui.minLevel` removed.

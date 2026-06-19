@@ -30,7 +30,10 @@
 | ui.campaign | KAMPAGNE |
 | ui.preset | VÆLG BANE |
 | ui.random | TILFÆLDIG |
-| ui.minLevel | MIN. BANE |
+| ui.difficulty | SVÆRHEDSGRAD |
+| ui.easy | LET |
+| ui.medium | MELLEM |
+| ui.hard | SVÆR |
 | ui.back | TILBAGE |
 | ui.campaignDesc | Fortsæt dit eventyr |
 | ui.presetDesc | Vælg din egen bane |

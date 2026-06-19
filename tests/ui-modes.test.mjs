@@ -42,7 +42,7 @@ test('first boot: campaign d=1, spec/05 progress shape persisted, version stampe
   assert.strictEqual(window.BWQ.level().d, 1, 'boots into campaign d=1');
   const p = readProgress(storage);
   assert.deepStrictEqual(Object.keys(p).sort(),
-    ['campaignCurrent', 'campaignReached', 'mode', 'presetCurrent', 'randomMin', 'randomRef'].sort(),
+    ['campaignCurrent', 'campaignReached', 'mode', 'presetCurrent', 'randomBand', 'randomRef'].sort(),
     'persisted progress carries exactly the spec/05 fields');
   assert.strictEqual(p.mode, 'campaign');
   assert.strictEqual(p.campaignReached, 1);
@@ -119,20 +119,23 @@ test('preset: MENU opens the hub, the 1..36 grid gives free access, reboot resum
   assert.strictEqual(page2.window.BWQ.level().d, 5, 'reboot resumes the preset level');
 });
 
-test('random: d >= chosen minimum, randomRef replays the same board on reboot/retry, NEXT redraws', () => {
+test('random (T-048): a band tile starts a fresh in-band level; randomRef replays it on reboot/retry, NEXT redraws in-band', () => {
   const storage = fakeStorage();
   const { window, root, menuBtn } = bootPage(script, storage);
   menuBtn.fire('click');
   root.querySelector('[data-mode-random]').fire('click');
-  const inc = root.querySelector('[data-min-inc]');
-  inc.fire('click');
-  inc.fire('click');
-  assert.strictEqual(root.querySelector('[data-min-val]').textContent, '3', 'minimum stepper raises');
-  assert.strictEqual(readProgress(storage).randomMin, 3, 'minimum persists');
-  withRandom(0.5, () => root.querySelector('[data-random-play]').fire('click'));
-  const ref = readProgress(storage).randomRef;
+  // Three band tiles, gentlest-first, labelled from the dict (da-DK Let/Mellem/Svær).
+  const tiles = root.querySelector('[data-random-bands]').children;
+  assert.strictEqual(tiles.length, 3, 'three difficulty tiles');
+  assert.deepStrictEqual(tiles.map(b => b.getAttribute('data-band')), ['easy', 'medium', 'hard']);
+  assert.deepStrictEqual(tiles.map(b => b.textContent), ['LET', 'MELLEM', 'SVÆR'], 'da-DK band labels');
+  // Tapping the Medium tile starts a fresh in-band level immediately (one tap = play).
+  withRandom(0.5, () => tiles.find(b => b.getAttribute('data-band') === 'medium').fire('click'));
+  const p = readProgress(storage);
+  assert.strictEqual(p.randomBand, 'medium', 'the chosen band persists');
+  const ref = p.randomRef;
   assert.ok(ref, 'randomRef persisted');
-  assert.ok(ref.d >= 3, 'random d >= the chosen minimum (spec/05)');
+  assert.ok(ref.d >= 5 && ref.d <= 10, 'medium band draws d in [5,10] (spec/04 board+word scaling)');
   const BWQ = window.BWQ;
   assert.strictEqual(BWQ.level().d, ref.d);
   assert.deepStrictEqual(BWQ.level(), BWQ.genLevel(ref.d, ref.seed, 'da-DK'),
@@ -144,11 +147,28 @@ test('random: d >= chosen minimum, randomRef replays the same board on reboot/re
   page2.retryBtn.fire('click');
   assert.deepStrictEqual(page2.window.BWQ.level(), BWQ.level(), 'retry replays the drawn level');
   assert.strictEqual(page2.window.BWQ.state().moves, 0, 'retry resets the run');
-  // ...and NEXT draws a fresh level.
+  // ...and NEXT draws a fresh level, still inside the remembered band.
   withRandom(0.25, () => page2.nextBtn.fire('click'));
   const ref2 = readProgress(storage).randomRef;
   assert.notStrictEqual(ref2.seed, ref.seed, 'NEXT draws a fresh seed');
-  assert.ok(ref2.d >= 3, 'the fresh draw still honors the minimum');
+  assert.ok(ref2.d >= 5 && ref2.d <= 10, 'the fresh draw stays in the medium band');
+});
+
+test('random (T-048): each band yields a level in its own d-range', () => {
+  const storage = fakeStorage();
+  const { window, root, menuBtn } = bootPage(script, storage);
+  const ranges = { easy: [1, 4], medium: [5, 10], hard: [11, 18] };
+  for (const band of ['easy', 'medium', 'hard']) {
+    menuBtn.fire('click');
+    root.querySelector('[data-mode-random]').fire('click');
+    // Sweep several seeds across the unit interval so the band's whole range is exercised.
+    for (const r of [0.01, 0.37, 0.73, 0.99]) {
+      withRandom(r, () => root.querySelector('[data-band="' + band + '"]').fire('click'));
+      const d = window.BWQ.level().d;
+      assert.ok(d >= ranges[band][0] && d <= ranges[band][1],
+        `${band}: d=${d} within [${ranges[band][0]},${ranges[band][1]}]`);
+    }
+  }
 });
 
 test('language menu: switch regenerates the level per locale and persists across reboots', () => {
@@ -186,7 +206,7 @@ test('hostile progress values are clamped: campaignCurrent never exceeds campaig
   const storage = fakeStorage({
     [PROGRESS_KEY]: JSON.stringify({
       mode: 'campaign', campaignReached: 3, campaignCurrent: 99,
-      presetCurrent: 999, randomMin: -5, randomRef: { d: 'NaN', seed: 'x', locale: 'xx' }
+      presetCurrent: 999, randomBand: 'bogus', randomRef: { d: 'NaN', seed: 'x', locale: 'xx' }
     })
   });
   const { window } = bootPage(script, storage);
@@ -194,17 +214,16 @@ test('hostile progress values are clamped: campaignCurrent never exceeds campaig
   assert.strictEqual(p.campaignCurrent, 3, 'current clamps to reached');
   assert.strictEqual(window.BWQ.level().d, 3, 'boots at the clamped position');
   assert.strictEqual(p.presetCurrent, 36, 'preset clamps into 1..36');
-  assert.strictEqual(p.randomMin, 1, 'randomMin clamps to >= 1');
+  assert.strictEqual(p.randomBand, 'easy', 'a foreign/old randomBand falls back to easy (T-048)');
   assert.strictEqual(p.randomRef, null, 'an invalid randomRef is dropped');
 });
 
-test('hub navigation + input guards: stepper clamps at 1, back returns, keys ignored while open', () => {
+test('hub navigation + input guards: back returns, keys ignored while open', () => {
   const storage = fakeStorage();
   const { window, root, menuBtn, hub } = bootPage(script, storage);
   menuBtn.fire('click');
   root.querySelector('[data-mode-random]').fire('click');
-  root.querySelector('[data-min-dec]').fire('click');
-  assert.strictEqual(root.querySelector('[data-min-val]').textContent, '1', 'minimum clamps at 1');
+  assert.strictEqual(root.querySelector('[data-hub-random]').hidden, false, 'random view shows the band selector');
   // back: random view -> main view -> hub closed
   const back = root.querySelector('[data-hub-back]');
   back.fire('click');
@@ -232,7 +251,7 @@ test('campaign is UNBOUNDED (spec/05 d = 1..∞): progress above the preset rang
   const storage = fakeStorage({
     'bunnys-word-quest-progress': JSON.stringify({
       mode: 'campaign', campaignReached: 9, campaignCurrent: 9,
-      presetCurrent: 1, randomMin: 1, randomRef: null
+      presetCurrent: 1, randomBand: 'easy', randomRef: null
     })
   });
   const { window } = bootPage(script, storage);

@@ -30,7 +30,10 @@
 | ui.campaign | KAMPAGNE |
 | ui.preset | LEVEL WÄHLEN |
 | ui.random | ZUFALL |
-| ui.minLevel | MIN. LEVEL |
+| ui.difficulty | SCHWIERIGKEIT |
+| ui.easy | LEICHT |
+| ui.medium | MITTEL |
+| ui.hard | SCHWER |
 | ui.back | ZURÜCK |
 | ui.campaignDesc | Setze dein Abenteuer fort |
 | ui.presetDesc | Wähle dein Level selbst |

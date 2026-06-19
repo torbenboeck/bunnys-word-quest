@@ -45,7 +45,16 @@ export class FakeEl {
     this.parentNode = null;
   }
   matches(sel) {
-    if (sel.startsWith('[data-')) return ('data-' + sel.slice(6, -1)) in this.attrs;
+    if (sel.startsWith('[')) {
+      // Support both presence ([data-foo]) and value ([data-foo="bar"]) attribute
+      // selectors (T-048 uses [data-band="easy"] to target a specific band tile).
+      const m = sel.match(/^\[([^=\]]+)(?:=(?:"([^"]*)"|([^\]]*)))?\]$/);
+      if (!m) return false;
+      const name = m[1];
+      if (m[2] === undefined && m[3] === undefined) return name in this.attrs;
+      const want = m[2] !== undefined ? m[2] : m[3];
+      return this.attrs[name] === want;
+    }
     if (sel.startsWith('.')) return this._classes.has(sel.slice(1));
     return this.tagName === sel.toUpperCase();
   }
@@ -145,10 +154,11 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   const hubRandom = hub.appendChild(el('div', { 'data-hub-random': '' }));
   hubRandom.hidden = true;
   hubRandom.appendChild(el('p', { 'data-random-label': '' }));
-  hubRandom.appendChild(el('button', { 'data-min-dec': '' }));
-  hubRandom.appendChild(el('span', { 'data-min-val': '' }));
-  hubRandom.appendChild(el('button', { 'data-min-inc': '' }));
-  hubRandom.appendChild(el('button', { 'data-random-play': '' }));
+  // T-048: Let/Mellem/Svær difficulty-band tiles (replaced the MIN. BANE stepper).
+  const bandRow = hubRandom.appendChild(el('div', { 'data-random-bands': '' }));
+  bandRow.appendChild(el('button', { 'data-band': 'easy' }));
+  bandRow.appendChild(el('button', { 'data-band': 'medium' }));
+  bandRow.appendChild(el('button', { 'data-band': 'hard' }));
   hub.appendChild(el('button', { 'data-hub-back': '' }));
   // T-015 hub footer: studio mark + version tag (the version is stamped by build.mjs
   // into the BUILT artifact only, so under the fake DOM it must render empty).

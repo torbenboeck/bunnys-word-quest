@@ -30,7 +30,10 @@
 | ui.campaign | CAMPAIGN |
 | ui.preset | CHOOSE LEVEL |
 | ui.random | RANDOM |
-| ui.minLevel | MIN. LEVEL |
+| ui.difficulty | DIFFICULTY |
+| ui.easy | EASY |
+| ui.medium | MEDIUM |
+| ui.hard | HARD |
 | ui.back | BACK |
 | ui.campaignDesc | Continue your adventure |
 | ui.presetDesc | Pick any level you like |

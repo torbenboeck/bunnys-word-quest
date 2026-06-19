@@ -10,13 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-048 **"Tilfældig" difficulty selector Let/Mellem/Svær (row-13 #9).** Replace the
-  numeric **MIN. BANE** stepper with a **Let / Mellem / Svær** selector (math-quest Endless
-  parity — not intuitive to pick a board number). Map each band to a difficulty range
-  (board size + word count) as math-quest's Endless does. Trilingual labels (dict-sync; reuse
-  existing Let/Mellem/Svær keys if present). **Acceptance:** random start offers three
-  difficulty tiles, each yields a fresh in-band level; e2e covers the three. Review per CLAUDE.md.
-
 - [ ] T-050 **Menu "Quiz" → "Hangman", with difficulty + randomised, harder (row-13 #12).**
   Rename the standalone menu tile **Quiz → Hangman** in all three locales (dict-sync; the
   in-level help is already hangman, so this aligns naming). Add a **Let / Mellem / Svær**
@@ -40,6 +33,37 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-048 **"Tilfældig" difficulty selector Let/Mellem/Svær (row-13 #9).** Replaced the numeric
+      MIN. BANE stepper with a Let/Mellem/Svær difficulty-band selector (math-quest Endless parity).
+      *(Done: the Random hub now shows three band tiles — **Let/Mellem/Svær** (en EASY/MEDIUM/HARD,
+      de LEICHT/MITTEL/SCHWER) — instead of the `MIN. BANE` `+`/`−` stepper. Each band is a
+      contiguous `d`-range scaling the two spec/04 axes (board size + word count): **easy** `d∈[1,4]`
+      (5×5–7×7, 1–2 words), **medium** `d∈[5,10]` (7×7–9×9, 3–4 words), **hard** `d∈[11,18]`
+      (10×10–12×12 cap, 4–6 words), covering d=1..18 monotonically. Tapping a tile **starts a fresh
+      in-band level immediately** (one tap = play, matching math-quest's `startEndless(diff)`); `d` is
+      drawn uniformly inside the band — `d = lo + (seed % (hi−lo+1))` reusing the single sanctioned
+      `drawSeed` (the ONLY nondeterminism; the level stays a pure function of `(d, seed, locale)` —
+      determinism untouched, no new wall-clock/random). The chosen band persists as
+      `progress.randomBand` ('easy'|'medium'|'hard', default 'easy'); `loadProgress` fail-softs any
+      old/foreign value (incl. the retired numeric `randomMin`) to 'easy'. New trilingual
+      `ui.difficulty`/`ui.easy`/`ui.medium`/`ui.hard` strings across INLINE_DICTS ⇄ all three
+      dict-*.md (dict-sync; `ui.minLevel` removed). spec/05 "Modes" + spec/04 gained normative
+      `[DECISION]` notes. Engine/oracle/generation untouched (band selection is UI-only). Tests:
+      `tests/lib/fake-dom.mjs` `matches()` extended to `[attr="value"]` selectors (band tiles are
+      `[data-band="..."]`); `ui-modes` stepper test rewritten to the band selector (three tiles,
+      gentlest-first, da-DK labels; a Medium tap draws d∈[5,10] + persists; reboot/retry replay, NEXT
+      redraws in-band) + a new per-band range sweep; hostile-progress asserts bogus band → 'easy';
+      persisted-shape key set swaps `randomMin`→`randomBand`; `e2e-features.mjs` [17] drives the built
+      hub (stepper gone, three labelled tiles, each band's presses deal fresh seeds inside its range);
+      `e2e-mobile.mjs` T-047 section forces the biggest boards via `playRandom('hard')`. Gates green:
+      lint OK (39 files), 19/19 unit files, build v0.11.0, engine sweep 360/0, all 3 e2e suites 0
+      problems, validate-assets 360/0 failures/3 dark advisories. Adversarial review PASS cycle 1 (no
+      blocking findings; folded its one substantive note — corrected the band board/word-count
+      parentheticals in spec/decisions/source comment to match `difficultyParams` exactly).
+      [DECISION]/[PROVISIONAL] entries in docs/decisions.md. Committed with explicit paths only.
+      Continuous-deploy: minor bump v0.10.0 → v0.11.0 (feature), cut via `deploy.mjs` this iteration
+      (UI change ships in index.html).)*
 
 - [x] T-045 **Dead-end help: flag it + arrow the way out (row-13 #3/#3A — user decision).**
       When an earned hint finds the bunny in a dead-end, the board now flags it + arrows the way out.

@@ -33,4 +33,5 @@ easy (one short word, no walls, zero tempting decoys) so a 5-year-old succeeds i
 ## Modes use `d` differently (see `05-modes-and-ui.md`)
 - **Campaign:** `d` rises as you clear levels (unlock + memory), deterministic per `d`.
 - **Preset:** pick a specific `d` from a 1..36 grid (same deterministic level).
-- **Random:** fresh level at a random `d ≥ chosen minimum`.
+- **Random:** fresh level drawn from a chosen **difficulty band** (Let/Mellem/Svær → `d`-ranges
+  `[1,4]`/`[5,10]`/`[11,18]`); `d` is picked uniformly inside the band (T-048, see `05-modes-and-ui.md`).

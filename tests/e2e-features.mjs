@@ -940,6 +940,55 @@ const solveQuiz = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
+/* ---- 17. T-048 Random difficulty bands (Let/Mellem/Svær) ---- */
+{
+  console.log('[17] T-048 Random difficulty selector: three bands, each a fresh in-band level');
+  const { ctx, p, errs } = await fresh();
+  await p.click('[data-menu]');
+  await p.click('[data-mode-random]');
+  // The numeric MIN. BANE stepper is gone; three labelled band tiles take its place.
+  const tiles = await p.evaluate(() => {
+    const bands = [...document.querySelectorAll('[data-random-bands] [data-band]')];
+    return {
+      noStepper: !document.querySelector('[data-min-inc]') && !document.querySelector('[data-random-play]'),
+      keys: bands.map(b => b.getAttribute('data-band')),
+      labels: bands.map(b => b.textContent.trim())
+    };
+  });
+  ok(tiles.noStepper, 'the old MIN. BANE stepper + Play button are gone');
+  ok(JSON.stringify(tiles.keys) === JSON.stringify(['easy', 'medium', 'hard']), 'three bands gentlest-first');
+  ok(JSON.stringify(tiles.labels) === JSON.stringify(['LET', 'MELLEM', 'SVÆR']),
+    `da-DK band labels Let/Mellem/Svær (got ${JSON.stringify(tiles.labels)})`);
+  // close the hub (random view → main → play screen) so the loop below navigates uniformly.
+  await p.click('[data-hub-back]');
+  await p.click('[data-hub-back]');
+
+  const ranges = { easy: [1, 4], medium: [5, 10], hard: [11, 18] };
+  for (const band of ['easy', 'medium', 'hard']) {
+    // each press deals a FRESH in-band level — sample a few presses and confirm every
+    // drawn d sits inside the band's range and the seed actually varies.
+    const seeds = new Set();
+    let allInBand = true, lastD = null;
+    for (let i = 0; i < 4; i++) {
+      await p.click('[data-menu]');
+      await p.click('[data-mode-random]');
+      await p.click(`[data-band="${band}"]`);
+      const drawn = await p.evaluate(() => ({
+        d: window.BWQ.level().d, ref: window.BWQ.progress().randomRef,
+        mode: window.BWQ.progress().mode, persistedBand: window.BWQ.progress().randomBand
+      }));
+      if (drawn.d < ranges[band][0] || drawn.d > ranges[band][1]) allInBand = false;
+      if (drawn.mode !== 'random' || drawn.persistedBand !== band) allInBand = false;
+      seeds.add(drawn.ref.seed);
+      lastD = drawn.d;
+    }
+    ok(allInBand, `${band}: every draw lands in d∈[${ranges[band][0]},${ranges[band][1]}] and persists the band`);
+    ok(seeds.size > 1, `${band}: presses deal fresh seeds (got ${seeds.size} distinct of 4; last d=${lastD})`);
+  }
+  ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
+  await ctx.close();
+}
+
 await b.close();
 console.log(`\nFEATURE PROBLEMS: ${problems}`);
 process.exit(problems > 0 ? 1 : 0);

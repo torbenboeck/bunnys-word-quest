@@ -406,9 +406,10 @@
   .card-desc{ font-size:12px; font-weight:600; letter-spacing:.3px; color:var(--muted); }
   .picker-grid{ display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-top:10px; }
   .picker-grid button{ min-height:44px; font-size:16px; }
-  .stepper{ display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0; }
-  .stepper button{ width:48px; height:48px; font-size:22px; }
-  .stepper span{ font-size:22px; font-weight:bold; min-width:48px; }
+  /* T-048: the Random-mode difficulty-band selector (Let/Mellem/Svær) — three equal-width
+     tiles, each a large tap target, replacing the old numeric MIN. BANE stepper. */
+  .band-row{ display:flex; gap:8px; justify-content:center; margin:10px 0; }
+  .band-row button{ flex:1; min-height:56px; font-size:15px; }
   .hub-wide{ margin-top:14px; min-height:48px; width:100%; }
   /* T-015: discreet studio mark + version in the hub footer (math-game iter-17 look) */
   .hub-footer{ margin-top:14px; display:flex; flex-direction:column; align-items:center; gap:4px; }
@@ -557,14 +558,16 @@
       <div data-hub-preset hidden>
         <div class="picker-grid" data-preset-grid></div>
       </div>
+      <!-- T-048 (spec/05 Random): a Let/Mellem/Svær difficulty selector replaces the old
+           numeric MIN. BANE stepper (math-quest Endless parity). Each tile starts a fresh
+           in-band level immediately (one tap = play); the active band is highlighted. -->
       <div data-hub-random hidden>
         <p class="hub-section-label" data-random-label></p>
-        <div class="stepper">
-          <button type="button" data-min-dec>−</button>
-          <span data-min-val></span>
-          <button type="button" data-min-inc>+</button>
+        <div class="band-row" data-random-bands>
+          <button type="button" data-band="easy"></button>
+          <button type="button" data-band="medium"></button>
+          <button type="button" data-band="hard"></button>
         </div>
-        <button type="button" class="hub-wide" data-random-play></button>
       </div>
       <button type="button" class="hub-wide" data-hub-back></button>
       <!-- T-015: discreet studio mark (brand name is a proper noun — no i18n needed) -->
@@ -667,7 +670,8 @@ const INLINE_DICTS = {
       'ui.of': 'AF', 'ui.tryAgain': 'PRØV IGEN', 'ui.nextLevel': 'NÆSTE',
       'ui.language': 'SPROG', 'ui.wellDone': 'Flot klaret', 'ui.help': 'Hjælp',
       'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'VÆLG BANE',
-      'ui.random': 'TILFÆLDIG', 'ui.minLevel': 'MIN. BANE', 'ui.back': 'TILBAGE',
+      'ui.random': 'TILFÆLDIG', 'ui.difficulty': 'SVÆRHEDSGRAD', 'ui.back': 'TILBAGE',
+      'ui.easy': 'LET', 'ui.medium': 'MELLEM', 'ui.hard': 'SVÆR',
       'ui.campaignDesc': 'Fortsæt dit eventyr', 'ui.presetDesc': 'Vælg din egen bane',
       'ui.randomDesc': 'En overraskelse hver gang', 'ui.quizDesc': 'Gæt ordet på billedet',
       'ui.restart': 'Begynd forfra',
@@ -702,7 +706,8 @@ const INLINE_DICTS = {
       'ui.of': 'OF', 'ui.tryAgain': 'TRY AGAIN', 'ui.nextLevel': 'NEXT',
       'ui.language': 'LANGUAGE', 'ui.wellDone': 'Well done', 'ui.help': 'Help',
       'ui.quiz': 'Quiz', 'ui.campaign': 'CAMPAIGN', 'ui.preset': 'CHOOSE LEVEL',
-      'ui.random': 'RANDOM', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'BACK',
+      'ui.random': 'RANDOM', 'ui.difficulty': 'DIFFICULTY', 'ui.back': 'BACK',
+      'ui.easy': 'EASY', 'ui.medium': 'MEDIUM', 'ui.hard': 'HARD',
       'ui.campaignDesc': 'Continue your adventure', 'ui.presetDesc': 'Pick any level you like',
       'ui.randomDesc': 'A surprise every time', 'ui.quizDesc': 'Guess the picture word',
       'ui.restart': 'Start over',
@@ -737,7 +742,8 @@ const INLINE_DICTS = {
       'ui.of': 'VON', 'ui.tryAgain': 'NOCHMAL', 'ui.nextLevel': 'WEITER',
       'ui.language': 'SPRACHE', 'ui.wellDone': 'Gut gemacht', 'ui.help': 'Hilfe',
       'ui.quiz': 'Quiz', 'ui.campaign': 'KAMPAGNE', 'ui.preset': 'LEVEL WÄHLEN',
-      'ui.random': 'ZUFALL', 'ui.minLevel': 'MIN. LEVEL', 'ui.back': 'ZURÜCK',
+      'ui.random': 'ZUFALL', 'ui.difficulty': 'SCHWIERIGKEIT', 'ui.back': 'ZURÜCK',
+      'ui.easy': 'LEICHT', 'ui.medium': 'MITTEL', 'ui.hard': 'SCHWER',
       'ui.campaignDesc': 'Setze dein Abenteuer fort', 'ui.presetDesc': 'Wähle dein Level selbst',
       'ui.randomDesc': 'Jedes Mal eine Überraschung', 'ui.quizDesc': 'Errate das Bilderwort',
       'ui.restart': 'Neu starten',
@@ -1843,7 +1849,18 @@ const LANG_KEY = STORE + 'lang';
 const VERSION_KEY = STORE + 'version';
 const HELP_NONCE_KEY = STORE + 'help-nonce'; // T-025: persisted help-press counter
 const PRESET_MAX = 36;   // the Preset picker is a 1..36 grid (spec/05)
-const RANDOM_SPREAD = 5; // Random d lands in [min, min+4] ([PROVISIONAL], docs/decisions.md)
+// T-048 (spec/05 Random): three difficulty bands replace the old MIN. BANE stepper
+// (math-quest Endless parity). Each band is a contiguous d-range scaling the two spec/04
+// axes (board size + word count); a Random draw picks d uniformly inside the band from the
+// sanctioned seed. easy=5x5-7x7 / 1-2 words; medium=7x7-9x9 / 3-4 words; hard=10x10-12x12
+// (the cap) / 4-6 words. [PROVISIONAL] ranges, docs/decisions.md.
+const RANDOM_BANDS = {
+  easy:   { lo: 1,  hi: 4 },
+  medium: { lo: 5,  hi: 10 },
+  hard:   { lo: 11, hi: 18 }
+};
+const RANDOM_BAND_KEYS = ['easy', 'medium', 'hard']; // gentlest-first display order
+const RANDOM_BAND_LABELS = { easy: 'ui.easy', medium: 'ui.medium', hard: 'ui.hard' };
 
 // migrateLocalStorage (spec/05): a versioned chain that rewrites old keys when the
 // schema evolves — each step reads the stored state, rewrites what changed and
@@ -1861,11 +1878,13 @@ function migrateLocalStorage() {
 }
 
 // The spec/05 progress shape: { mode, campaignReached, campaignCurrent, presetCurrent,
-// randomMin, randomRef:{d,seed,locale} }. randomRef remembers Random mode's last drawn
-// level so reload (and retry) replays the SAME board; NEXT draws a fresh one.
+// randomBand, randomRef:{d,seed,locale} }. randomBand (T-048) is the last-chosen Random
+// difficulty tier ('easy'|'medium'|'hard'), superseding the old numeric randomMin.
+// randomRef remembers Random mode's last drawn level so reload (and retry) replays the
+// SAME board; NEXT draws a fresh one.
 function defaultProgress() {
   return { mode: 'campaign', campaignReached: 1, campaignCurrent: 1,
-           presetCurrent: 1, randomMin: 1, randomRef: null };
+           presetCurrent: 1, randomBand: 'easy', randomRef: null };
 }
 const progress = defaultProgress();
 
@@ -1884,7 +1903,8 @@ function loadProgress() {
   progress.campaignReached = clampInt(p.campaignReached, 1, Infinity, 1);
   progress.campaignCurrent = clampInt(p.campaignCurrent, 1, progress.campaignReached, 1);
   progress.presetCurrent = clampInt(p.presetCurrent, 1, PRESET_MAX, 1);
-  progress.randomMin = clampInt(p.randomMin, 1, PRESET_MAX, 1);
+  // T-048: a foreign/old/corrupt band (incl. an old numeric randomMin) falls back to 'easy'.
+  progress.randomBand = RANDOM_BANDS[p.randomBand] ? p.randomBand : 'easy';
   const ref = p.randomRef;
   progress.randomRef = (ref && typeof ref === 'object' &&
     typeof ref.d === 'number' && isFinite(ref.d) && ref.d >= 1 &&
@@ -2729,11 +2749,17 @@ function playPreset(d) {
   startLevel(progress.presetCurrent, detSeed(progress.presetCurrent));
 }
 
-function playRandom() {
+// T-048 (spec/05 Random): start a fresh in-band level. `band` defaults to the persisted
+// choice; d is drawn uniformly inside the band from the sanctioned seed (the ONLY
+// nondeterminism — drawSeed; the level itself stays a pure function of (d, seed, locale)).
+function playRandom(band) {
   game.devJump = false;
+  band = RANDOM_BANDS[band] ? band : (RANDOM_BANDS[progress.randomBand] ? progress.randomBand : 'easy');
+  const range = RANDOM_BANDS[band];
   const seed = drawSeed();
-  const d = progress.randomMin + (seed % RANDOM_SPREAD); // d >= the chosen minimum (spec/05)
+  const d = range.lo + (seed % (range.hi - range.lo + 1)); // d within the chosen band (spec/05)
   progress.mode = 'random';
+  progress.randomBand = band;
   progress.randomRef = { d, seed, locale: LANG };
   saveProgress();
   startLevel(d, seed);
@@ -2829,9 +2855,15 @@ function renderHub() {
   modeCard('[data-mode-quiz]', '🖼️', t('ui.quiz'), t('ui.quizDesc'));
   // version tag (build.mjs stamps window.BWQ_VERSION into the built artifact only)
   $('[data-version]').textContent = window.BWQ_VERSION ? 'v' + window.BWQ_VERSION : '';
-  $('[data-random-label]').textContent = t('ui.minLevel');
-  $('[data-min-val]').textContent = String(progress.randomMin);
-  $('[data-random-play]').textContent = t('ui.play');
+  // T-048: difficulty-band selector (Let/Mellem/Svær). Label + per-band tile text are
+  // re-applied here on every render/language switch; the active band is highlighted.
+  $('[data-random-label]').textContent = t('ui.difficulty');
+  for (const key of RANDOM_BAND_KEYS) {
+    const b = $('[data-band="' + key + '"]');
+    if (!b) continue;
+    b.textContent = t(RANDOM_BAND_LABELS[key]);
+    b.className = (progress.mode === 'random' && progress.randomBand === key) ? 'sel' : '';
+  }
   $('[data-hub-back]').textContent = t('ui.back');
   const row = $('[data-lang-row]');
   row.textContent = ''; // textContent assignment clears the children
@@ -3066,17 +3098,12 @@ function bindInput() {
     else if (quiz.after) closeQuiz();               // interstitial: continue the campaign
     else startQuiz(game.d, drawSeed(), null);       // standalone: another quiz
   });
-  $('[data-min-dec]').addEventListener('click', () => {
-    progress.randomMin = Math.max(1, progress.randomMin - 1);
-    saveProgress();
-    renderHub();
-  });
-  $('[data-min-inc]').addEventListener('click', () => {
-    progress.randomMin = Math.min(PRESET_MAX, progress.randomMin + 1);
-    saveProgress();
-    renderHub();
-  });
-  $('[data-random-play]').addEventListener('click', () => { closeHub(); playRandom(); });
+  // T-048: each band tile starts a fresh in-band level immediately (math-quest Endless
+  // parity — one tap = play; the chosen band persists as progress.randomBand).
+  for (const key of RANDOM_BAND_KEYS) {
+    const b = $('[data-band="' + key + '"]');
+    if (b) b.addEventListener('click', () => { closeHub(); playRandom(key); });
+  }
 
   // T-026 hidden level jump: triple-tap the hub version tag (3 taps within ~600ms) to
   // open the dev panel. Mirrors the math game's gesture; not advertised anywhere.

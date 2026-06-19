@@ -434,8 +434,9 @@ for (const vp of [
     try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
   });
   await p.goto(URL);
-  // crank the random minimum to the top so the draw lands on the biggest boards (d up to 40)
-  await p.evaluate(() => { const pr = window.BWQ.progress(); pr.randomMin = 36; window.BWQ.playRandom(); });
+  // pick the hardest Random band (T-048) so the draw lands on the biggest boards (d up to
+  // 18 → the 12×12 cap), the surface where the T-047 picture-row overflow showed.
+  await p.evaluate(() => window.BWQ.playRandom('hard'));
   const r = await p.evaluate(() => {
     const pic = document.querySelector('[data-picto]').getBoundingClientRect();
     const vpEl = document.querySelector('.board-viewport');
