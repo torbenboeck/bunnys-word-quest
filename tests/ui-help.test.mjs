@@ -22,8 +22,46 @@ import { bootPage, fakeStorage } from './lib/fake-dom.mjs';
 const html = fs.readFileSync(SRC_PATH, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const { CATALOG, genHelp, HELP_ROUNDS, HELP_FIXED, difficultyParams,
-        eligibleConcepts, QUIZ_DISTRACTORS } = extractEngine();
+        eligibleConcepts, QUIZ_DISTRACTORS,
+        genLevel, WordGrid, initialState, applyStep, solvableFrom, escapeRoute, detSeed, DIRS8 } = extractEngine();
 const LOCALES = ['da-DK', 'en-US', 'de-DE'];
+
+// T-045: find a CAMPAIGN level (seed = detSeed(d), da-DK = the fake-DOM default LANG) with a
+// forward-reachable, ESCAPABLE dead-end, returning { d, moves } — the forward move deltas that
+// drive the bunny into it. Deterministic DFS over applyStep (the same forward rule move() uses).
+function findEscapableDeadEndCampaign() {
+  const keyOf = (s) => s.r + ',' + s.c + '|' + s.wordIndex + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
+  for (let d = 2; d <= 24; d++) {
+    const level = genLevel(d, detSeed(d), 'da-DK');
+    const grid = new WordGrid(level);
+    const start = initialState(grid);
+    const seen = new Set();
+    const stack = [[start]];
+    let budget = 40000;
+    while (stack.length && budget-- > 0) {
+      const hist = stack.pop();
+      const st = hist[hist.length - 1];
+      if (st.won) continue;
+      const k = keyOf(st);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (hist.length >= 2 && !solvableFrom(grid, st)) {
+        const esc = escapeRoute(grid, hist);
+        if (esc && esc.cells.length) {
+          const moves = hist.slice(1).map((s, i) => [s.r - hist[i].r, s.c - hist[i].c]);
+          return { d, moves };
+        }
+        continue; // a rare trap — keep searching
+      }
+      for (const dir of DIRS8) {
+        const res = applyStep(grid, st, dir[0], dir[1]);
+        if (!res || res.state.won) continue;
+        stack.push(hist.concat([res.state]));
+      }
+    }
+  }
+  return null;
+}
 
 // Deterministic stand-in for the one sanctioned Math.random (drawSeed) — same
 // convention as tests/ui-quiz.test.mjs.
@@ -341,6 +379,65 @@ test('T-044: each earned-hint cell carries a directional arrow matching the orac
   assert.strictEqual(visited.length, cells.length,
     'following the arrows visits every hint cell exactly once (one ordered route)');
   assert.strictEqual(new Set(visited).size, cells.length, 'no marker repeats in the chain');
+});
+
+test('T-045: an earned hint in a dead-end shows the dead-end message + escape arrows (incl. the first correct cell)', () => {
+  const found = findEscapableDeadEndCampaign();
+  assert.ok(found, 'a campaign level with a forward-reachable, escapable dead-end exists');
+  const { window, root, board, helpBtn } = bootPage(script, fakeStorage());
+  const BWQ = window.BWQ;
+
+  BWQ.loadLevel(found.d);
+  for (const [dr, dc] of found.moves) BWQ.move(dr, dc);
+
+  // Independently compute the EXPECTED escape from the engine + the live runtime history.
+  const grid = new WordGrid(genLevel(found.d, detSeed(found.d), 'da-DK'));
+  const expected = escapeRoute(grid, BWQ.history());
+  assert.ok(expected && expected.cells.length >= 2,
+    'the engine sees a dead-end with a backtrack + forward-cell escape');
+
+  // Before solving the gate: calm board, no dead-end banner (T-043 — never auto-shown).
+  assert.strictEqual(board.querySelectorAll('.marker').length, 0, 'calm before the gate');
+  assert.strictEqual(root.querySelector('[data-deadend]').hidden, true, 'no dead-end banner yet');
+
+  helpBtn.fire('click');
+  solveQuizRound(root, window);
+  assert.strictEqual(BWQ.hintEarned(), true, 'the gate is solved → the hint is earned');
+
+  // (a) the trilingual dead-end banner is shown (da-DK default here).
+  const banner = root.querySelector('[data-deadend]');
+  assert.strictEqual(banner.hidden, false, 'the dead-end banner is shown');
+  assert.ok(/Blindgyde/.test(banner.textContent), `da-DK dead-end message (got "${banner.textContent}")`);
+
+  // (b) the escape arrows render: exactly the engine's escape cells, each with a directional arrow.
+  const markerKeys = board.querySelectorAll('.marker').map((el) => el.dataset.r + ',' + el.dataset.c);
+  const expectedKeys = expected.cells.map((c) => c.r + ',' + c.c);
+  assert.deepStrictEqual(markerKeys.slice().sort(), expectedKeys.slice().sort(),
+    'the highlighted cells are exactly the escape route (backtrack + first correct cell)');
+  for (const el of board.querySelectorAll('.marker')) {
+    assert.ok(el.querySelector('.hint-arrow'), 'each escape cell carries a directional arrow');
+  }
+  // the FIRST cell of the correct way forward is included.
+  const fwd = expected.cells[expected.backCount];
+  assert.ok(fwd && markerKeys.includes(fwd.r + ',' + fwd.c),
+    'the first correct cell forward is highlighted');
+
+  // (c) RUNTIME AGREEMENT: close the round ("show hint" returns to the board, escape intact),
+  // then walk the escape through the live move() — every step is accepted and the bunny ends
+  // on a solvable forward route (the dead-end is genuinely escaped), with the banner cleared.
+  root.querySelector('[data-quiz-next]').fire('click'); // "Vis tip" → back to the board
+  assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'back on the board');
+  for (const c of expected.cells) {
+    const s = BWQ.state();
+    BWQ.move(c.r - s.r, c.c - s.c);
+    assert.deepStrictEqual({ r: BWQ.state().r, c: BWQ.state().c }, { r: c.r, c: c.c },
+      'the live move() lands on each escape cell (the way out is walkable)');
+  }
+  assert.strictEqual(root.querySelector('[data-deadend]').hidden, true,
+    'the banner clears once the escape is walked');
+  const end = BWQ.state();
+  assert.ok(end.won || solvableFrom(grid, end),
+    'after the escape the bunny is back on a solvable forward route');
 });
 
 test('T-043: tutorials (d<=3) are calm too — the hint is gated everywhere, never auto-shown', () => {

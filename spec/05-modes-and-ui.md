@@ -177,6 +177,15 @@ letters at *every* level start.
   (or, when the word ends within the reveal, keeps the bunny's travel direction into that cell).
 - Before a hint is earned — at level start, at word start, and mid-word — the board shows **zero**
   `.marker`/hint cells, in all modes and at all difficulties.
+- `[DECISION]` (T-045) **Dead-end help.** Generation leaves dead-ends in place (a wrong decoy
+  branch may dead-end — `spec/01` backtracking). When an **earned** hint finds the bunny in a
+  dead-end (no forward-solvable route completes the current word from the live cell, i.e.
+  `hintCells` is empty), the board shows BOTH: (a) a trilingual **dead-end message** (`ui.deadEnd`,
+  "blindgyde"/"dead end"/"Sackgasse"); and (b) **escape arrows** for the way out — backtracking to
+  the **branch point** (the deepest cell on the live history from which a forward completion still
+  exists) and then the **first cell of the correct way forward** (that cell is included). The escape
+  is computed by `escapeRoute` from the live runtime history, so each step matches the runtime
+  move/backtrack rules exactly; like any earned hint it is one reveal, consumed by the next move.
 
 ## Level jump via version triple-tap (like the math game)
 `[DECISION]` (play-test 2026-06-12) **Triple-tapping the version label** opens a hidden level-jump

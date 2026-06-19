@@ -50,6 +50,7 @@
 | ui.showHint | Vis tip |
 | ui.levelIntro | Find ordet på billedet — gå hen på bogstaverne i rækkefølge. |
 | ui.levelIntroTouch | Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk). |
+| ui.deadEnd | Blindgyde! Gå tilbage og find den rigtige vej. |
 | ui.tutorialOk | Forstået! |
 | ui.tutWelcomeTitle | Velkommen! |
 | ui.tutWelcome | Billedet viser et ord — stav det ved at gå hen på bogstaverne i rækkefølge. Kaninen starter på det tomme felt. |

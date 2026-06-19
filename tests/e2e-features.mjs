@@ -6,8 +6,45 @@
 import { ensureModernNode } from './lib/e2e-node.mjs';
 ensureModernNode(); // re-execs on a Node >= 18 when the PATH node is older
 const { chromium } = await import('playwright-core');
-const { URL, pendingSpriteBasenames, isExpectedPendingSpriteError } = await import('./helpers.mjs');
+const { URL, pendingSpriteBasenames, isExpectedPendingSpriteError, extractEngine } = await import('./helpers.mjs');
 const PENDING_SPRITES = pendingSpriteBasenames(); // T-030: art not generated yet → expected 404s
+
+// T-045: engine (node-side) to pre-compute a campaign level with a forward-reachable,
+// escapable dead-end + the deltas to drive the bunny into it. The page replays the same
+// moves and we assert the dead-end banner + escape arrows render in the BUILT artifact.
+const { genLevel, WordGrid, initialState, applyStep, solvableFrom, escapeRoute, detSeed, DIRS8 } = extractEngine();
+function findEscapableDeadEndCampaign() {
+  const keyOf = (s) => s.r + ',' + s.c + '|' + s.wordIndex + '|' + s.matched + '|' + s.visited.slice().sort().join(';');
+  for (let d = 2; d <= 24; d++) {
+    const grid = new WordGrid(genLevel(d, detSeed(d), 'da-DK')); // e2e boots da-DK
+    const start = initialState(grid);
+    const seen = new Set();
+    const stack = [[start]];
+    let budget = 40000;
+    while (stack.length && budget-- > 0) {
+      const hist = stack.pop();
+      const st = hist[hist.length - 1];
+      if (st.won) continue;
+      const k = keyOf(st);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (hist.length >= 2 && !solvableFrom(grid, st)) {
+        const esc = escapeRoute(grid, hist);
+        if (esc && esc.cells.length) {
+          return { d, moves: hist.slice(1).map((s, i) => [s.r - hist[i].r, s.c - hist[i].c]),
+            cells: esc.cells, backCount: esc.backCount };
+        }
+        continue;
+      }
+      for (const dir of DIRS8) {
+        const res = applyStep(grid, st, dir[0], dir[1]);
+        if (!res || res.state.won) continue;
+        stack.push(hist.concat([res.state]));
+      }
+    }
+  }
+  return null;
+}
 
 let problems = 0;
 const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; console.log('  ✗ FAIL: ' + m); } };
@@ -830,6 +867,74 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(afterRestart.tut, 'restart shows no first-encounter tutorial card');
   ok(afterRestart.banner, 'restart shows no level-start banner (no intro cascade)');
   ok(afterRestart.swipe, 'restart shows no swipe tip');
+
+  ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
+  await ctx.close();
+}
+
+/* ---- 16. T-045 dead-end help: message + escape arrows when an earned hint finds a dead-end ---- */
+{
+  console.log('[16] T-045 dead-end help: solving the gate in a dead-end shows the message + escape arrows');
+  const found = findEscapableDeadEndCampaign();
+  ok(!!found, 'a campaign level with a forward-reachable escapable dead-end exists');
+  const { ctx, p, errs } = await fresh(null);
+  // drive into the dead-end, then earn the hint via the lightbulb gate
+  const before = await p.evaluate(({ d, moves }) => {
+    window.BWQ.loadLevel(d);
+    for (const [dr, dc] of moves) window.BWQ.move(dr, dc);
+    return {
+      markers: document.querySelectorAll('.cell.marker').length,
+      banner: !document.querySelector('[data-deadend]').hidden
+    };
+  }, found);
+  ok(before.markers === 0 && !before.banner, 'calm board, no dead-end banner before the gate');
+
+  await p.click('[data-help]');
+  // solve the help round (re-query tiles per tap)
+  await p.evaluate(() => {
+    const q = window.BWQ.quiz();
+    const letters = [...q.data.word];
+    for (const pos of q.data.masked) {
+      const needed = letters[pos];
+      const btn = [...document.querySelectorAll('[data-quiz-letters] button')]
+        .find((el) => !el.disabled && el.textContent === needed);
+      if (btn) btn.click();
+    }
+  });
+  const res = await p.evaluate((expected) => {
+    const key = (r, c) => r + ',' + c;
+    const markers = [...document.querySelectorAll('.cell.marker')];
+    const markerKeys = markers.map((el) => key(Number(el.dataset.r), Number(el.dataset.c))).sort();
+    const expectedKeys = expected.cells.map((c) => key(c.r, c.c)).sort();
+    const banner = document.querySelector('[data-deadend]');
+    const fwd = expected.cells[expected.backCount];
+    return {
+      earned: window.BWQ.hintEarned(),
+      bannerShown: !banner.hidden,
+      bannerText: banner.textContent,
+      markerKeys, expectedKeys,
+      allHaveArrows: markers.every((el) => !!el.querySelector('.hint-arrow')),
+      fwdIncluded: markerKeys.includes(key(fwd.r, fwd.c))
+    };
+  }, found);
+  ok(res.earned, 'the gate is solved → the hint is earned');
+  ok(res.bannerShown, 'the dead-end banner is shown');
+  ok(/Blindgyde/.test(res.bannerText), `the da-DK dead-end message renders (got "${res.bannerText}")`);
+  ok(JSON.stringify(res.markerKeys) === JSON.stringify(res.expectedKeys),
+    'the highlighted cells are exactly the escape route (backtrack + first correct cell)');
+  ok(res.allHaveArrows, 'every escape cell carries a directional arrow');
+  ok(res.fwdIncluded, 'the first cell of the correct way forward is highlighted');
+
+  // walking the escape recovers a solvable route and clears the banner
+  const after = await p.evaluate((expected) => {
+    document.querySelector('[data-quiz-next]').click(); // "Vis tip" → back to the board
+    for (const c of expected.cells) {
+      const s = window.BWQ.state();
+      window.BWQ.move(c.r - s.r, c.c - s.c);
+    }
+    return { banner: !document.querySelector('[data-deadend]').hidden, won: window.BWQ.state().won };
+  }, found);
+  ok(!after.banner, 'the banner clears once the escape is walked');
 
   ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
   await ctx.close();

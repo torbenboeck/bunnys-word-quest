@@ -10,17 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-045 **Dead-end help: flag it + arrow the way out (row-13 #3/#3A — user decision).**
-  Builds on T-044's arrows. Leave generation as-is (dead-ends are allowed). When the player
-  **requests help** (completes the 5 hangman rounds) **while standing in a dead-end** (no
-  forward-solvable route to finish the current word from the current cell), show BOTH: (a) an
-  on-screen message that the bunny is in a dead-end ("blindgyde"), trilingual (dict-sync), AND
-  (b) arrows for the moves to get OUT — back to the branch point and then the **first cell of
-  the correct way forward** (include that first correct cell). Compute the escape via the oracle
-  from the live state. **Acceptance (e2e):** drive the bunny into a dead-end, run the help flow,
-  assert the dead-end message + escape arrows (incl. the first correct cell) render. Review per
-  CLAUDE.md.
-
 - [ ] T-048 **"Tilfældig" difficulty selector Let/Mellem/Svær (row-13 #9).** Replace the
   numeric **MIN. BANE** stepper with a **Let / Mellem / Svær** selector (math-quest Endless
   parity — not intuitive to pick a board number). Map each band to a difficulty range
@@ -51,6 +40,38 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-045 **Dead-end help: flag it + arrow the way out (row-13 #3/#3A — user decision).**
+      When an earned hint finds the bunny in a dead-end, the board now flags it + arrows the way out.
+      *(Done: **runtime probe FIRST** (CLAUDE.md) drove the design. A within-word dead-end (the player
+      walked a wrong decoy branch with no forward completion — `hintCells` empty) is detected in
+      `setMarker`, which then renders an **escape route** (reusing T-044's marker+arrow drawing) plus a
+      trilingual **dead-end banner** `[data-deadend]` (`ui.deadEnd` "Blindgyde"/"Dead end"/"Sackgasse",
+      added across INLINE_DICTS ⇄ all three dict-*.md, dict-sync). **Key correctness finding:** the
+      escape MUST be computed over the ACTUAL runtime move graph, not naive history backtracking —
+      because "a forward match always wins over the undo" (spec/01), tapping the came-from cell
+      re-spells forward when it also carries the next letter, making a hand-rolled backtrack
+      un-walkable (verified: a pure-backtrack escape failed the `applyMove` replay on en-US d=16 seed=4
+      + others). New DOM-free engine fn `escapeRoute(grid, history)` BFS's the `applyMove` graph for the
+      shortest sequence to a forward-solvable cell (the branch point — usually a single legal undo),
+      then appends the first correct forward cell (`hintCells` from there): "back to the branch point,
+      then the first cell of the correct way forward" (task contract; the forward cell is included).
+      Determinism untouched (pure, no random/clock; `ESCAPE_MAX_DEPTH=40` bound; runs only in a
+      dead-end). **Traps left as-is:** a runtime sweep found ~1.4% of reachable dead-ends (8/564) are
+      genuinely inescapable (every undo shadowed by a forward match) — a pre-existing generation
+      artifact the task explicitly says to leave alone; for a trap `escapeRoute` returns `{cells:[]}`,
+      the banner still shows, and Restart (T-038) is the recourse ([PROVISIONAL] in docs/decisions.md —
+      a follow-up could reject such levels in generation, T-046-style). Tests: new
+      `tests/escape.test.mjs` (engine — null when not a dead-end; a dead-end yields a runtime-walkable
+      backtrack+forward escape replayed through `applyMove`; sweep asserts every escapable dead-end
+      recovers, rare traps tolerated); `tests/ui-help.test.mjs` (T-045 — drive into a dead-end, solve
+      the gate, assert banner + escape arrows == the engine's escape cells, walk it via live `move()`
+      and confirm recovery); `e2e-features.mjs` [16] mirrors it against the built artifact. spec/05
+      "In-level hint" gained a normative `[DECISION]`. Gates green: lint OK (39 files), 19/19 unit
+      files, engine sweep 360/0, all 3 e2e suites 0 problems, validate-assets 360/0 failures/3 dark
+      advisories, build v0.10.0. Adversarial review PASS cycle 1 (no blocking findings). Committed with
+      explicit paths only. Continuous-deploy: minor bump v0.9.0 → v0.10.0 (feature), cut via
+      `deploy.mjs` this iteration.)*
 
 - [x] T-044 **Directional arrows on hinted cells (row-13 #2).** When a tip is shown (after the
       help flow), each highlighted cell now also carries an 8-dir arrow pointing along the route.

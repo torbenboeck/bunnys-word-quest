@@ -1169,3 +1169,45 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   by following the arrows and assert it forms ONE route (single head, head adjacent to the bunny,
   visits every marker exactly once). `e2e-features.mjs` [14] adds the same checks against the built
   HTML. Genuine guards — the arrow elements do not exist in the pre-T-044 build.
+
+## T-045 — Dead-end help: flag it + arrow the way out (2026-06-19)
+- **[DECISION] When an EARNED hint (the lightbulb gate) finds the bunny in a dead-end (the
+  forward `hintCells` is empty — a wrong decoy branch with no forward completion of the current
+  word), the board shows BOTH a trilingual dead-end banner (`ui.deadEnd`) and escape arrows for
+  the way out.** Generation is left as-is (the task's explicit instruction — dead-ends are allowed
+  per spec/01 backtracking). New engine fn `escapeRoute(grid, history)` + new UI banner
+  `[data-deadend]`; `setMarker` renders the escape (markers + T-044 arrows) instead of the (empty)
+  forward hint when in a dead-end. Reuses `addHintArrow` so the escape arrows look identical to the
+  forward hint.
+- **[DECISION] The escape is computed over the ACTUAL runtime move graph (BFS over `applyMove`),
+  NOT naive history backtracking.** Probe finding (CLAUDE.md "runtime probes beat reviewer
+  diagnosis"): because "a forward match always wins over the undo" (spec/01 [DECISION] backtracking),
+  tapping the came-from cell does NOT always undo — when that cell also carries the next needed
+  letter it re-spells forward. A hand-rolled history backtrack therefore produces an UN-walkable
+  escape (verified: a pure-backtrack escape failed the runtime replay on en-US d=16 seed=4 and
+  others). `escapeRoute` instead BFS's the real `applyMove` graph for the shortest move sequence
+  reaching a forward-solvable cell (the branch point — in practice a single legal undo), then
+  appends the first correct forward cell (`hintCells` from the branch point). This guarantees the
+  arrows trace a sequence the runtime accepts step-for-step (pinned by replaying the escape through
+  `applyMove` in tests/escape.test.mjs and via live `move()` in ui-help/e2e). Deterministic (no
+  random/clock); runs only in a dead-end (rare), so the BFS cost is irrelevant.
+- **[PROVISIONAL] True traps (a dead-end with NO walkable escape) are left to Restart.** A runtime
+  probe found ~1.4% of reachable dead-ends (8/564 over a d=4..18 × 3-locale × 20-seed sweep, e.g.
+  da-DK d=12/13/14 seed=17) are genuinely inescapable: every undo is shadowed by a forward match,
+  so the bunny is stuck mid-word — a pre-existing generation artifact. The task says "leave
+  generation as-is", so T-045 does NOT reject such levels (that would be a T-046-class generation
+  change). For a trap `escapeRoute` returns `{cells: []}`; `setMarker` still shows the dead-end
+  banner (so the child knows) but no arrows, and the existing **Restart** button (T-038) is the
+  recourse. **Reverse/revisit:** if traps prove a real play problem, add an
+  escapeRoute-based reject-and-reroll to `generateCore` (analogous to T-046's `chainEntriesSolvable`)
+  to forbid inescapable within-word dead-ends; filed as a follow-up consideration.
+- **[PROVISIONAL] Banner placement/colour:** top-centred accent pill (`.deadend-msg`), mirroring
+  `.level-intro` but in the accent colour with bold dark text so it reads as "attention". Spec
+  under-determines exact styling; reversible by re-styling `.deadend-msg`.
+- **Tests:** `tests/escape.test.mjs` (engine — null when not a dead-end; a dead-end yields a
+  runtime-walkable backtrack + first-correct-cell escape, replayed through `applyMove`; sweep
+  asserts every escapable dead-end recovers, traps tolerated as rare). `tests/ui-help.test.mjs`
+  (T-045 — drive into a dead-end, solve the gate, assert the banner + escape arrows == the engine's
+  escape cells, then walk it via live `move()` and confirm recovery). `e2e-features.mjs` [16] mirrors
+  it against the built artifact. New `ui.deadEnd` string added across INLINE_DICTS ⇄ all three
+  dict-*.md (dict-sync). spec/05 "In-level hint" gained a normative `[DECISION]`.

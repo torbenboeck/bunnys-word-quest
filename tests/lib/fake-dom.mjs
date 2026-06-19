@@ -182,6 +182,7 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   // stay on a bare board; pass { intro: true } to bootPage to exercise the real path.
   const viewport2 = board.parentNode; // the .board-viewport added above
   viewport2.appendChild(el('div', { 'data-level-intro': '' })).hidden = true;
+  viewport2.appendChild(el('div', { 'data-deadend': '' })).hidden = true; // T-045 dead-end banner
   const tutorial = root.appendChild(el('div', { 'data-tutorial': '' }));
   tutorial.hidden = true;
   tutorial.appendChild(el('h2', { 'data-tutorial-title': '' }));
