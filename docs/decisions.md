@@ -4,6 +4,17 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-056 escalation (2026-06-22, sand→lion — human chose Option 1)** The original task asked to
+  replace the poor `sand` picture-word with SANDSLOT/SANDCASTLE/SANDBURG (8–10 letters), which
+  collides with the game's hard 7-letter cap (`maxWordLen` tops at 7; `catalog.test.mjs` pins tier
+  ranges + the 52/76/52 counts + `difficulty ∈ {1,4,9}`). The loop escalated because the three
+  options diverged in product direction (raise the ceiling = engine + two normative specs + fixture
+  churn). Human picked **Option 1**: keep every invariant, swap `sand` for a new EASY (d1, ≤4) concept
+  **`lion`** — LØVE / LION / LÖWE (4 letters in all three locales). Removing one d1 concept and adding
+  one keeps the tier counts intact; the sprite is added `"pending": true` so `validate-assets` stays
+  green until the Codex art track drops `lion.png`. Rejected Option 2 (raise the word-length ceiling)
+  and Option 3 (keep SAND, re-prompt the art). T-056 rewritten in tasks.md (commit fc3e9f7); resolved
+  escalation entry removed so the loop continues.
 - **T-055 (2026-06-22, backtrack-allowed reminder on any earned hint)** Added a calm trilingual
   reminder (`ui.backtrackOk`) that surfaces whenever an earned hint is on screen — both the normal
   forward reveal and the T-045 dead-end escape — telling the child stepping back onto an
