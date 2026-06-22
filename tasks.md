@@ -10,22 +10,22 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-056 **Replace concept "sand" → "lion" (Round-5 #5; escalation RESOLVED 2026-06-22).**
+- [ ] T-056 **Replace concept "sand" → new "hen" (Round-5 #5; escalation RESOLVED 2026-06-22).**
   The `sand` concept (`assets/concepts/sand.png`, word SAND, difficulty 1) is a poor
-  picture-word (a pile of sand reads ambiguously). The originally-requested
-  "sandslot/sandcastle" CANNOT be used — 8–10 letters vs the game's hard 7-letter cap (and the
-  easy/d1 tier caps at 4); see docs/escalations.md (resolved). **User decision (2026-06-22):
-  replace with LION.** **Do:** retire `sand` and add a `lion` concept at **difficulty 1**, words
-  **da-DK "LØVE" / en-US "LION" / de-DE "LÖWE"** (4 letters each — fits the d1 ≤4 cap). Update
-  `catalog.json` + the inline `CATALOG` (catalog-sync) + the gen-image manifest
-  (`assets/_src/assets.json`). **Counts unchanged:** removing one d1 concept and adding one
-  keeps `catalog.test.mjs`'s 52/76/52 tier counts and `difficulty ∈ {1,4,9}` — do NOT weaken
-  that test. **New art required and the loop does NOT generate art:** add the `lion` sprite
-  entry marked `"pending": true` so `validate-assets` passes until the **Codex art track** drops
-  `assets/concepts/lion.png`; retire `sand.png` via the art track. **Acceptance:** catalog-sync
-  + catalog.test.mjs + validate-assets green (lion pending); the three locales spell
-  LØVE/LION/LÖWE; engine sweep + generation still green. Review per CLAUDE.md. **Human/Codex
-  follow-up:** generate `lion.png`.
+  picture-word (a pile of sand reads ambiguously). Two earlier picks failed and are in git
+  history: sandcastle words exceed the 7-letter cap, and `lion` already exists at difficulty 4.
+  **User decision (2026-06-22, Option B): replace `sand` with a NEW `hen` concept.** **Do:**
+  retire `sand` and add a `hen` concept at **difficulty 1**, words **da-DK "HØNE" / en-US "HEN"
+  / de-DE "HUHN"** (4/3/4 letters — fits the d1 ≤4 cap; verified NOT already in the catalog).
+  `lion` stays untouched at d4. Update `catalog.json` + the inline `CATALOG` (catalog-sync) +
+  the gen-image manifest (`assets/_src/assets.json`). **Counts unchanged:** removing one d1
+  concept and adding one keeps `catalog.test.mjs`'s 52/76/52 tier counts and
+  `difficulty ∈ {1,4,9}` — do NOT weaken that test. **New art required and the loop does NOT
+  generate art:** add the `hen` sprite entry marked `"pending": true` so `validate-assets`
+  passes until the **Codex art track** drops `assets/concepts/hen.png`; retire `sand.png` via
+  the art track. **Acceptance:** catalog-sync + catalog.test.mjs + validate-assets green (hen
+  pending); the three locales spell HØNE/HEN/HUHN; engine sweep + generation still green. Review
+  per CLAUDE.md. **Human/Codex follow-up:** generate `hen.png`.
 
 _Round-5 play-test fixes (live test on bunnys-word-quest.tbjensen.dk) — six queued (T-052..T-057). All earlier authored work (T-001..T-051) is Done._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
