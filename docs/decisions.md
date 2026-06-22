@@ -1359,3 +1359,17 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   oracle / determinism / dict-structure untouched; the two new strings are dict-synced across all
   three locales.
 - spec/05 "Level-start intro & new-concept tutorials" gained a normative T-057 `[DECISION]`.
+
+## 2026-06-22 — T-054 multi-word tutorial reworded (`ui.tutMulti`) [PROVISIONAL]
+- The "Flere ord" card said the player should spell the words "uden at løfte kaninen" / "without
+  lifting Bunny" / "ohne den Hasen abzusetzen" — meaningless, since the bunny can never be lifted
+  in this game (one continuous chained route per level; spec/01). Replaced with wording that the
+  bunny **continues from where the previous word ended**, matching the actual mechanic.
+- Chosen strings (real translations, dict-synced INLINE_DICTS ⇄ all three `dict-*.md`):
+  da-DK "Denne bane har flere ord — kaninen fortsætter fra der, hvor det forrige ord sluttede.";
+  en-US "This level has more than one word — Bunny carries on from where the previous word ended.";
+  de-DE "Dieses Level hat mehr als ein Wort — der Hase macht dort weiter, wo das vorige Wort geendet hat."
+  da-DK is the task's suggested phrasing verbatim; en/de are faithful renderings of the same idea
+  ("carries on / macht weiter" reads more naturally than a literal "continues"). Title keys
+  (`ui.tutMultiTitle`) unchanged. Reverse = edit the per-locale value in src + dict files.
+- Low-stakes copy/translation call (no spec passage pins the body) — logged per CLAUDE.md.

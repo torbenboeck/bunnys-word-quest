@@ -62,6 +62,6 @@
 | ui.tutStarsTitle | Stjerner |
 | ui.tutStars | Jo færre skridt du bruger, jo flere stjerner får du! |
 | ui.tutMultiTitle | Flere ord |
-| ui.tutMulti | Denne bane har mere end ét ord — stav dem ét efter ét uden at løfte kaninen. |
+| ui.tutMulti | Denne bane har flere ord — kaninen fortsætter fra der, hvor det forrige ord sluttede. |
 | ui.tutWallTitle | Mure |
 | ui.tutWall | Mørke felter er mure — dem kan kaninen ikke gå på. Find en vej udenom. |

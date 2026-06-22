@@ -62,6 +62,6 @@
 | ui.tutStarsTitle | Stars |
 | ui.tutStars | The fewer steps you take, the more stars you earn! |
 | ui.tutMultiTitle | More words |
-| ui.tutMulti | This level has more than one word — spell them one after another without lifting Bunny. |
+| ui.tutMulti | This level has more than one word — Bunny carries on from where the previous word ended. |
 | ui.tutWallTitle | Walls |
 | ui.tutWall | Dark cells are walls — Bunny can't walk on them. Find a way around. |

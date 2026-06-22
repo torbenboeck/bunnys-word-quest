@@ -62,6 +62,6 @@
 | ui.tutStarsTitle | Sterne |
 | ui.tutStars | Je weniger Schritte du machst, desto mehr Sterne bekommst du! |
 | ui.tutMultiTitle | Mehr Wörter |
-| ui.tutMulti | Dieses Level hat mehr als ein Wort — buchstabiere sie nacheinander, ohne den Hasen abzusetzen. |
+| ui.tutMulti | Dieses Level hat mehr als ein Wort — der Hase macht dort weiter, wo das vorige Wort geendet hat. |
 | ui.tutWallTitle | Mauern |
 | ui.tutWall | Dunkle Felder sind Mauern — darauf kann der Hase nicht gehen. Finde einen Weg drumherum. |
