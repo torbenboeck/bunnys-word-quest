@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.13.0 (163.9 kB) — css 14574b, js 138370b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.15.0 (163.8 kB) — css 14574b, js 138008b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
@@ -185,3 +185,24 @@ _(appended by /verify on each run)_
   `deploy/latest/index.html` (v0.13.0); mark row 13 ✅ and re-run /verify to write DONE.
   **Human follow-ups remain:** push `main`, set GitHub default branch + delete `origin/master`,
   connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
+
+## Run — 2026-06-22 (T-053 landed, v0.15.0)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-053 landed — the hangman/quiz distractor count now scales with difficulty in EVERY
+  quiz context (standalone Hangman, campaign interstitial, lightbulb help, random-mode rounds —
+  all share `quizRound`). The fixed `QUIZ_DISTRACTORS = 3` became
+  `quizDistractors(d) = clamp(2 + ⌊d/2⌋, 2, 8)`, so higher d offers more decoy tiles
+  ("sværere og sværere"), bounded by the cap and by the eligible pool's distinct decoy letters;
+  a masked (required) letter is never dropped. Determinism untouched (pure fn of d). Gates green:
+  lint OK (39 files), `node --test` 19/19 test files (0 fail), build v0.15.0, engine sweep 360/0,
+  all 3 e2e suites 0 problems, validate-assets 360 entries / 0 failures / 3 dark-sprite advisories
+  (0 pending). Adversarial review PASS cycle 1 (no blocking/actionable findings). Cut the
+  continuous-deploy release v0.15.0 via `deploy.mjs` (`deploy/latest/` re-cut clean). Row 13
+  (manual pixel-art look + difficulty feel) stays the **human play-test gate** — left ⏸ (never
+  auto-flips). **No DONE signal written.** Play-test `deploy/latest/index.html` (v0.15.0); mark
+  row 13 ✅ and re-run /verify to write DONE. **Human follow-ups remain:** push `main`, set GitHub
+  default branch + delete `origin/master`, connect Cloudflare Pages (production branch `main`,
+  output `deploy/latest`).

@@ -10,17 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-053 **Quiz/hangman difficulty must scale — more letters as it gets harder (Round-5
-  #6).** `QUIZ_DISTRACTORS` is a fixed **3** (src ~line 1606), so every hangman round offers the
-  same tiny letter set — easy throughout. **Do:** make the number of letter choices grow with
-  difficulty (more distractors at higher d, "sværere og sværere"), applied to ALL quiz
-  contexts — the standalone **Hangman** bands (T-050), the campaign interstitial, AND the
-  lightbulb help round — **and the random-mode quizzes** ("også på de tilfældige baner").
-  Replace the constant with a function of d/band, e.g. `distractors ≈ clamp(2 + floor(d/2), 2,
-  MAX)` bounded by the locale alphabet; never omit a required (masked) letter. **Acceptance
-  (unit):** distractor count rises monotonically with d and is bounded; the choices set always
-  contains every masked letter; high-d rounds offer more tiles than low-d. Review per CLAUDE.md.
-
 - [ ] T-054 **Reword the multi-word ("Flere ord") tutorial (Round-5 #3).** It currently says
   "…stav dem ét efter ét **uden at løfte kaninen**." That instruction is meaningless — the
   player literally cannot lift the bunny. **Do:** replace it with wording that the bunny
@@ -66,6 +55,39 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-053 **Quiz/hangman difficulty must scale — more letters as it gets harder (Round-5 #6).**
+      The on-screen letter set now grows with difficulty in EVERY quiz context, so higher d feels
+      harder ("sværere og sværere") instead of the old fixed tiny set.
+      *(Done: replaced the constant `QUIZ_DISTRACTORS = 3` with **`quizDistractors(d) = clamp(2 +
+      ⌊d/2⌋, 2, QUIZ_DISTRACTOR_MAX=8)`** in the DOM-free engine region and switched `quizRound`'s
+      pick to `Math.min(quizDistractors(d), distractorPool.length)`. Because all four quiz contexts
+      — the standalone **Hangman** bands (T-050), the campaign **interstitial**, the lightbulb
+      **help** round, AND the **random-mode** quizzes — route through the single `quizRound`
+      (`genQuiz`/`genHelp` both call it with the context's own `d`), the decoy-tile count rises
+      monotonically with `d` everywhere at once. Bounded two ways: by `QUIZ_DISTRACTOR_MAX=8` (the
+      request cap — keeps the tile row child-scannable and within every locale alphabet; da-DK has
+      29 letters, hard-band ceiling d=18 → request 11 capped to 8) and, at runtime, by the distinct
+      decoy letters the eligible pool supplies. A **required (masked) letter is never omitted** —
+      distractors are still drawn only from letters equal to NO masked letter, then concatenated
+      with the masked tiles (`tiles = masked + distractors`). MIN=2 keeps a small temptation at d=1
+      (was 3; still ≥1 visible letter). **Determinism untouched** — `quizDistractors` is a pure
+      function of `d`; the rng/pool/word selection are unchanged; engine sweep 360/0 and the e2e
+      suites unaffected. New trilingual strings: none (locale-neutral letter tiles). spec/05
+      "Hangman picture quiz" gained a dated `[DECISION]` (supersedes the fixed `QUIZ_DISTRACTORS =
+      3`). Tests: `tests/helpers.mjs` export list swaps `QUIZ_DISTRACTORS` → `quizDistractors,
+      QUIZ_DISTRACTOR_MAX`; `ui-quiz.test.mjs` now reconstructs the engine's exact decoy pool
+      (`eligibleConcepts` minus the needed set) and pins `rest.length === min(quizDistractors(d),
+      decoy.size)` across d×seeds×locales, plus a new T-053 test for monotonicity, `[2,8]` bounds,
+      masked-letters-kept, and realised growth (a d=18 round offers more tiles + more decoys than
+      d=1, all three locales); `ui-help.test.mjs` updated to `<= quizDistractors(d)` and `<=
+      QUIZ_DISTRACTOR_MAX`. Gates green: lint OK (39 files), `node --test` 19/19 test files (0
+      fail), build, engine sweep 360/0, all 3 e2e suites 0 problems, validate-assets 360/0
+      failures/3 dark advisories. Adversarial review PASS cycle 1 (no blocking/actionable findings;
+      two non-blocking observations folded — tasks.md moved to Done at this commit; the
+      `Math.max(MIN,…)` guard noted as harmless defensive code, kept). [DECISION] entry in
+      docs/decisions.md. Committed with explicit paths only. Continuous-deploy: minor bump v0.14.0 →
+      v0.15.0 (feature), cut via `deploy.mjs` this iteration (engine change ships in index.html).)*
 
 - [x] T-052 **Boot lands on the MENU, not a resumed level (Round-5 #1).** A cold boot now ends on
       the mode-hub; the remembered position is one tap away on the Campaign "Fortsæt" tile.

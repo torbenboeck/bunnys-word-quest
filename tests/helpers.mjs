@@ -33,7 +33,7 @@ export function extractEngine() {
     ' mulberry32, detSeed, difficultyParams, CATALOG, ALPHABETS, carveRoute, fillBoard,' +
     ' generateCore, genLevel,' +
     ' chainEntriesSolvable,' +
-    ' eligibleConcepts, genQuiz, quizRound, QUIZ_DISTRACTORS,' +
+    ' eligibleConcepts, genQuiz, quizRound, quizDistractors, QUIZ_DISTRACTOR_MAX,' +
     ' genHelp, HELP_ROUNDS, HELP_FIXED };')();
 }
 

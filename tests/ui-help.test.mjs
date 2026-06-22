@@ -22,7 +22,7 @@ import { bootPage, fakeStorage } from './lib/fake-dom.mjs';
 const html = fs.readFileSync(SRC_PATH, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const { CATALOG, genHelp, HELP_ROUNDS, HELP_FIXED, difficultyParams,
-        eligibleConcepts, QUIZ_DISTRACTORS,
+        eligibleConcepts, quizDistractors, QUIZ_DISTRACTOR_MAX,
         genLevel, WordGrid, initialState, applyStep, solvableFrom, escapeRoute, detSeed, DIRS8 } = extractEngine();
 const LOCALES = ['da-DK', 'en-US', 'de-DE'];
 
@@ -131,7 +131,11 @@ test('genHelp: 5 well-formed, deterministic hangman rounds across d × locales',
         const needed = new Set(round.masked.map(pos => letters[pos]));
         assert.strictEqual(tiles.length,
           round.choices.length - round.masked.length, 'leftovers are the distractors');
-        assert.ok(tiles.length <= QUIZ_DISTRACTORS, 'at most QUIZ_DISTRACTORS distractors');
+        // T-053: distractors scale with d, bounded by quizDistractors(d) and the cap, and
+        // by the distinct decoy letters the eligible pool supplies (so help rounds get the
+        // same "sværere og sværere" growth as the standalone/random quizzes).
+        assert.ok(tiles.length <= quizDistractors(d), 'at most quizDistractors(d) distractors');
+        assert.ok(tiles.length <= QUIZ_DISTRACTOR_MAX, 'distractors stay within the cap');
         for (const ch of tiles) {
           assert.ok(!needed.has(ch), `distractor "${ch}" never equals a needed letter`);
         }

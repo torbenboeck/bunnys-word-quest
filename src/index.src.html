@@ -1613,7 +1613,20 @@ function genLevel(d, seed, locale) {
 
 /* ----- hangman picture quiz generation (T-009, spec/05 [DECISION-G]) ----- */
 
-const QUIZ_DISTRACTORS = 3; // "the missing letters plus a few distractors"
+// T-053: the on-screen letter set grows with difficulty — a higher d offers MORE decoy
+// tiles ("sværere og sværere") in EVERY quiz context, since the standalone Hangman, the
+// campaign interstitial, the lightbulb help round AND the random-mode rounds all route
+// through quizRound. The requested count rises monotonically with d, is capped at
+// QUIZ_DISTRACTOR_MAX (so the tile row stays child-scannable and within the locale
+// alphabet), and is further bounded at runtime by the distinct decoy letters the eligible
+// pool can actually supply. A required (masked) letter is NEVER omitted: distractors are
+// drawn only from letters equal to NO masked letter and then ADDED to the masked tiles.
+const QUIZ_DISTRACTOR_MIN = 2; // keep a small temptation even at the gentlest d
+const QUIZ_DISTRACTOR_MAX = 8; // cap so the choice row stays scannable / fits the alphabet
+function quizDistractors(d) {
+  const n = QUIZ_DISTRACTOR_MIN + Math.floor((d > 0 ? d : 1) / 2);
+  return Math.min(QUIZ_DISTRACTOR_MAX, Math.max(QUIZ_DISTRACTOR_MIN, n));
+}
 
 // One hangman round for a FIXED concept — the masking + tap-tile rules live exactly
 // once, shared by genQuiz (random concept) and genHelp (the T-016 help series).
@@ -1621,7 +1634,7 @@ const QUIZ_DISTRACTORS = 3; // "the missing letters plus a few distractors"
 //   masked   ascending distinct letter indices to hide; the count scales with d and
 //            always leaves >= 1 letter visible ("SOME letters masked").
 //   choices  the on-screen letter set, shuffled: every masked letter (as a multiset —
-//            a double letter yields two tiles) plus QUIZ_DISTRACTORS letters drawn
+//            a double letter yields two tiles) plus quizDistractors(d) letters drawn
 //            from OTHER eligible words (the board-decoy temptation source) that equal
 //            NO masked letter — so every tile is either needed or never accepted.
 function quizRound(pool, concept, d, rng, locale) {
@@ -1638,7 +1651,7 @@ function quizRound(pool, concept, d, rng, locale) {
     }
   }
   const distractors = pickDistinct(rng, distractorPool,
-    Math.min(QUIZ_DISTRACTORS, distractorPool.length));
+    Math.min(quizDistractors(d), distractorPool.length));
   const tiles = masked.map(i => letters[i]).concat(distractors);
   return { concept: concept.id, word, masked, choices: pickDistinct(rng, tiles, tiles.length) };
 }

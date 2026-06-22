@@ -14,7 +14,8 @@ import { bootPage, fakeStorage } from './lib/fake-dom.mjs';
 
 const html = fs.readFileSync(SRC_PATH, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const { CATALOG, genQuiz, difficultyParams, QUIZ_DISTRACTORS } = extractEngine();
+const { CATALOG, genQuiz, difficultyParams, eligibleConcepts,
+        quizDistractors, QUIZ_DISTRACTOR_MAX } = extractEngine();
 const LOCALES = ['da-DK', 'en-US', 'de-DE'];
 
 // Deterministic stand-in for the one sanctioned Math.random (drawSeed) — same
@@ -85,8 +86,17 @@ test('genQuiz: deterministic, well-formed and on-catalog across d × seeds × lo
           assert.ok(at >= 0, `choices carry a tile for needed letter "${ch}"`);
           rest.splice(at, 1);
         }
-        assert.strictEqual(rest.length, QUIZ_DISTRACTORS, 'exactly the spec\'d "few" distractors');
         const neededSet = new Set(needed);
+        // T-053: the decoy count = min(quizDistractors(d), distinct decoy letters the
+        // eligible pool supplies). Reconstruct the engine's pool to pin the exact count.
+        params.d = d;
+        const decoy = new Set();
+        for (const c of eligibleConcepts(params, locale)) {
+          for (const ch of c.words[locale]) if (!neededSet.has(ch)) decoy.add(ch);
+        }
+        assert.strictEqual(rest.length, Math.min(quizDistractors(d), decoy.size),
+          'distractor count = min(quizDistractors(d), available decoy letters)');
+        assert.ok(rest.length <= QUIZ_DISTRACTOR_MAX, 'distractors stay within the cap');
         for (const ch of rest) {
           assert.ok(!neededSet.has(ch), `distractor "${ch}" equals no needed letter`);
         }
@@ -103,6 +113,34 @@ test('genQuiz: masked-letter count scales with difficulty (spec/05)', () => {
   assert.ok(maskAt(10) > maskAt(1), 'mask count grows with d');
   const q = genQuiz(10, 7, 'da-DK');
   assert.ok(q.masked.length >= 2, 'a d=10 quiz masks more than one letter');
+});
+
+test('T-053: distractor count scales with difficulty — monotonic, bounded, masked letters kept', () => {
+  // The request function rises monotonically with d and is clamped to [MIN, MAX].
+  let prev = -1;
+  for (let d = 1; d <= 30; d++) {
+    const n = quizDistractors(d);
+    assert.ok(n >= prev, `quizDistractors is non-decreasing in d (d=${d})`);
+    assert.ok(n >= 2 && n <= QUIZ_DISTRACTOR_MAX, `bounded to [2, ${QUIZ_DISTRACTOR_MAX}] (d=${d})`);
+    prev = n;
+  }
+  assert.strictEqual(quizDistractors(1), 2, 'the gentlest round keeps the small two-decoy set');
+  assert.ok(quizDistractors(18) > quizDistractors(1),
+    'a hard-band round requests more decoys than the gentlest');
+  // The realised rounds reflect it: a high-d round offers MORE letter tiles than a low-d
+  // one (choices = needed + min(quizDistractors(d), available decoys); the pool is ample
+  // at high d) — across all three locales and the campaign + help generators.
+  for (const locale of LOCALES) {
+    const easy = genQuiz(1, 5, locale);
+    const hard = genQuiz(18, 5, locale);
+    assert.ok(hard.choices.length > easy.choices.length,
+      `${locale}: a d=18 round offers more letter choices than d=1`);
+    const easyDecoys = easy.choices.length - easy.masked.length;
+    const hardDecoys = hard.choices.length - hard.masked.length;
+    assert.ok(hardDecoys > easyDecoys,
+      `${locale}: the decoy set itself grows from d=1 to d=18 (${easyDecoys} -> ${hardDecoys})`);
+    assert.ok(hardDecoys <= QUIZ_DISTRACTOR_MAX, `${locale}: decoys stay within the cap`);
+  }
 });
 
 /* ===== quiz UI (fake DOM) ===== */

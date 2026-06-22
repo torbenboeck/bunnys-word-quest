@@ -141,8 +141,16 @@ round in the same band. The campaign **interstitial** is unaffected (still deter
 **standalone hub tile** (named **"Hangman"** since T-050 — see the dated `[DECISION]` below; it
 read "Quiz" before) in the mode hub **and** appears as a short **interstitial** after
 every few Campaign levels (e.g. every 3rd). Letters are entered by **tapping from an on-screen
-letter set** (the missing letters plus a few distractors), never from the board. Number of
+letter set** (the missing letters plus some distractors), never from the board. Number of
 masked letters scales with difficulty. Forgiving: wrong taps shake gently, no fail.
+`[DECISION]` (play-test 2026-06-22, T-053) **The distractor (decoy) count also scales with
+difficulty** — not a fixed few. In EVERY quiz context (standalone Hangman, campaign interstitial,
+lightbulb help round, random-mode rounds — all share `quizRound`), the on-screen letter set
+offers MORE decoy tiles as `d` rises (`quizDistractors(d) = clamp(2 + ⌊d/2⌋, 2,
+QUIZ_DISTRACTOR_MAX)`), so higher difficulties feel harder ("sværere og sværere"). The count is
+bounded by `QUIZ_DISTRACTOR_MAX` and, at runtime, by the distinct decoy letters the eligible pool
+supplies; a required (masked) letter is never omitted. Supersedes the earlier fixed
+`QUIZ_DISTRACTORS = 3`.
 `[DECISION]` (play-test 2026-06-19, T-051) **Back navigation follows where the round was reached
 from:** Back out of the **standalone** quiz (the hub tile) returns to the **mode hub** — not a
 play level — since the standalone quiz was opened from the menu. (The campaign **interstitial**'s

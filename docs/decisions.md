@@ -4,6 +4,23 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-053 (2026-06-22, hangman/quiz distractor count scales with difficulty)** Replaced the
+  fixed `const QUIZ_DISTRACTORS = 3` with `quizDistractors(d) = clamp(2 + ⌊d/2⌋, 2,
+  QUIZ_DISTRACTOR_MAX=8)` and switched `quizRound`'s distractor pick to
+  `Math.min(quizDistractors(d), distractorPool.length)`. Because all four quiz contexts
+  (standalone Hangman, campaign interstitial, lightbulb help, random-mode rounds) route through
+  `quizRound`, the on-screen letter set now grows monotonically with `d` everywhere — higher d
+  offers more decoy tiles ("sværere og sværere"), bounded by the cap and by the distinct decoy
+  letters the eligible pool supplies; a masked (required) letter is never dropped (distractors are
+  drawn only from letters equal to no masked letter, then concatenated with the masked tiles).
+  Determinism untouched (pure function of d; the rng/pool are unchanged). **MIN=2 / MAX=8** are
+  trivia I chose: MIN keeps a small temptation at d=1 (matching the prior gentle feel — d=1 now
+  gives 2 decoys, was 3, still ≥1 visible letter); MAX=8 keeps the tile row child-scannable and
+  inside every locale alphabet (da-DK has 29 letters; at the hard-band ceiling d=18 the request is
+  capped to 8). spec/05 "Hangman picture quiz" gained the dated `[DECISION]` (supersedes the fixed
+  `QUIZ_DISTRACTORS = 3`). **Reverse:** restore the constant + the `QUIZ_DISTRACTORS` min, revert
+  the three test imports/assertions, and drop the spec note.
+
 - **T-052 (2026-06-22, boot lands on the MENU not a resumed level)** **Reverses the prior
   "boot goes straight into play / resumes the persisted mode at its remembered position" rule
   (Round-5 play-test #1, user call).** `boot()` now calls `openHub()` instead of
