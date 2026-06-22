@@ -10,7 +10,77 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-_Round-4 play-test fixes (v0.8.0, verification.md row-13 feedback), in priority order; T-046 (critical solvability), T-043 (no auto-tips), and T-047 (Random-mode picture-row overflow) have landed._ The Round-3 play-test fixes
+- [ ] T-057 **Instructional how-to-play popups: sequence them at the START of the level, one
+  after another (Round-5 #2 — CLARIFIED).** The user means the **instruction popups**
+  (Velkommen, Mure, Flere ord, Stjerner) — NOT the gameplay tip. Today they fire individually
+  and can land mid-level or stacked; they should appear **at the start of a level, one after
+  another**, the way **math-quest** does it. **Mirror math-quest's pattern**
+  (`../bunnys-math-quest/src/index.src.html` ~lines 3511-3583): `showTutorial` /
+  `tutorialAdvance` / `tutorialStep` / `TUTORIAL_PANELS` / `tutorialBodyText` — ONE sequenced
+  tutorial shown at level start, one panel at a time advanced by a **Next** button (last →
+  Done), a **Skip** on the first panel only, **blocking play** while open. **Do:** at level
+  start, collect the not-yet-seen instructional popups applicable to THIS level (gated by the
+  T-042 `bunnys-word-quest-seen-*` flags — Velkommen only campaign level 1; Mure only on the
+  first wall level; Flere ord only on the first multi-word level; Stjerner once) and present
+  them as ONE sequential queue (one closes → the next opens), each marking its seen-flag, never
+  mid-level and never stacked. Preserve T-042's once-ever gating and T-052's
+  no-popups-on-restart. **Acceptance (e2e):** a level that introduces multiple new mechanics
+  shows the popups in sequence at the start (Next advances, Skip on the first), each at most
+  once ever, never mid-play; all three locales intact. Review per CLAUDE.md.
+
+- [ ] T-052 **Boot lands on the MENU, not a resumed level (Round-5 #1).** The cold-boot
+  sequence (`boot()`, ~src line 3271) runs splash → rules explainer → then drops STRAIGHT into
+  a level (`playCampaign`/`playRandom`/`playPreset`); the hub sits behind the MENU button. User
+  wants: after the splash + rules, land on the **menu (hub)**. **Do:** after the rules close (or
+  immediately when opted out), call `openHub()` instead of auto-resuming; the rules explainer
+  now opens over the hub; keep resume reachable via the menu's **Fortsæt/Continue** tile (it
+  already reads `bunnys-word-quest-last`). This **overrides spec/05's `[DECISION]` "boot goes
+  straight into play"** — update spec/05 + log the reversal in docs/decisions.md. **Acceptance
+  (e2e):** cold boot (`BWQ_SKIP_SPLASH`) ends on the hub, not a play board; Fortsæt resumes the
+  persisted position. Review per CLAUDE.md.
+
+- [ ] T-053 **Quiz/hangman difficulty must scale — more letters as it gets harder (Round-5
+  #6).** `QUIZ_DISTRACTORS` is a fixed **3** (src ~line 1606), so every hangman round offers the
+  same tiny letter set — easy throughout. **Do:** make the number of letter choices grow with
+  difficulty (more distractors at higher d, "sværere og sværere"), applied to ALL quiz
+  contexts — the standalone **Hangman** bands (T-050), the campaign interstitial, AND the
+  lightbulb help round — **and the random-mode quizzes** ("også på de tilfældige baner").
+  Replace the constant with a function of d/band, e.g. `distractors ≈ clamp(2 + floor(d/2), 2,
+  MAX)` bounded by the locale alphabet; never omit a required (masked) letter. **Acceptance
+  (unit):** distractor count rises monotonically with d and is bounded; the choices set always
+  contains every masked letter; high-d rounds offer more tiles than low-d. Review per CLAUDE.md.
+
+- [ ] T-054 **Reword the multi-word ("Flere ord") tutorial (Round-5 #3).** It currently says
+  "…stav dem ét efter ét **uden at løfte kaninen**." That instruction is meaningless — the
+  player literally cannot lift the bunny. **Do:** replace it with wording that the bunny
+  **continues from where the previous word ended**, e.g. da-DK "Denne bane har flere ord —
+  kaninen fortsætter fra der, hvor det forrige ord sluttede." Trilingual (en-US/de-DE),
+  dict-synced (the three `dict-*.md` + INLINE_DICTS, **real** translations). **Acceptance:** the
+  multi-word tutorial shows the new wording in all three locales; dict-sync green. Review per
+  CLAUDE.md.
+
+- [ ] T-055 **Hints should tell the player backtracking is allowed (Round-5 #4).** The
+  hint/help context should make clear the bunny **may step back onto earlier cells**
+  (backtrack). **Do:** add a short trilingual line to the hint/dead-end messaging (alongside the
+  "Blindgyde" banner from T-045 and/or the earned-hint reveal) stating backtracking is allowed.
+  Trilingual dict-sync, real translations. **Acceptance:** when a hint or dead-end help shows,
+  the backtrack-allowed message appears in all three locales. Review per CLAUDE.md. *(Mitigates
+  but does not remove the deferred ~1.4% inescapable-trap case from T-045.)*
+
+- [ ] T-056 **Replace concept "sand" → "sandslot" / sandcastle (Round-5 #5).** The `sand`
+  concept (`assets/concepts/sand.png`, word SAND in all locales, difficulty 1) is a poor
+  picture-word (a pile of sand is hard to recognise). **Do:** replace it with **sandslot**:
+  words da-DK "SANDSLOT", en-US "SANDCASTLE", de-DE "SANDBURG"; re-rate difficulty (longer
+  words → ~d3). Update `catalog.json` + the inline `CATALOG` (catalog-sync) + the gen-image
+  manifest (`assets/_src/assets.json`); retire the `sand` entry. **New art is required and the
+  loop does NOT generate art:** add the `sandslot` sprite entry marked `"pending": true` so
+  `validate-assets` passes until the **Codex art track** drops `assets/concepts/sandslot.png`.
+  Confirm the easy/d1 concept pool stays sufficient for level-1 generation after retiring SAND.
+  **Acceptance:** catalog-sync + validate-assets green (sandslot pending); the three locales
+  spell SANDSLOT/SANDCASTLE/SANDBURG; generation still produces gentle level-1 boards. Review
+  per CLAUDE.md. **Human/Codex follow-up:** generate `sandslot.png`.
+
+_Round-5 play-test fixes (live test on bunnys-word-quest.tbjensen.dk) — six queued (T-052..T-057). All earlier authored work (T-001..T-051) is Done._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
 difficulty) — it never auto-flips. T-033 is a **standing routine**, not a one-shot: each future
@@ -858,249 +928,4 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
       wins-in-minMoves, won→[]/maxCells, never-crosses-word-boundary; UI fake-dom tutorial vs
       later tiering + clears-once-begun. 264/264 unit + build + 360-sweep + 3 e2e + validate
       green. Adversarial review validated the code (correct, well-tested, no regression);
-      committed with explicit code/test/doc paths only — art is committed separately by the art
-      track per T-033. Deploy deferred while the art track is mid-sprite-regeneration.)*
-
-- [x] T-019 **Help-hangman: vary the rounds per press + reveal the solution.** Two play-test
-      findings on the lightbulb help flow: (a) the rounds are identical on every press within
-      a level — T-016 wired `genHelp` to `detSeed(d)^HELP_SALT`, a pure function of `d`. Each
-      press must yield a FRESH set of rounds: give `genHelp` an explicit `nonce` parameter
-      (engine stays pure/testable — determinism is per `(d, nonce, locale)`); the UI passes an
-      incrementing per-session counter (or a session-random base). Campaign/preset LEVEL
-      generation determinism (CLAUDE.md invariant) is untouched — this is help-quiz selection,
-      not level generation. Reconcile the `spec/05` help-flow wording in the same change.
-      (b) when a hangman round completes, the full solved word is never shown — reveal the
-      complete word (all tiles uncovered, e.g. brief success beat) together with its picture
-      before NEXT advances; same at series end. New user-facing strings go through
-      `INLINE_DICTS` ⇄ all three `dict-*.md` (dict-sync). Update/extend the ui-help and quiz
-      tests accordingly.
-      *(Done: `genHelp(d, locale, nonce)` — nonce folded into each round's rng as
-      `Math.imul(n, 0x85EBCA6B)`, so nonce 0 (also the omitted-arg default) reproduces
-      the T-016 streams byte-identically and frozen expectations stay valid; word
-      selection deliberately nonce-INDEPENDENT ([PROVISIONAL] in docs/decisions.md —
-      [DECISION-H] gentleness rule stands, masks/tiles vary per press). UI: in-memory
-      per-session `helpNonce` counter, bumped only past the open-overlay guard
-      (blocked presses never burn one). Reveal beat: on solve every slot (given +
-      filled) gets the lit `.reveal` style with a pop, plus a big "Ordet er HAT" line
-      (`[data-quiz-word]`, new trilingual `ui.wordIs`), reduced-motion-safe, applies
-      to standalone/interstitial/help rounds and the final round alike. spec/05
-      [DECISION-H] revised. Tests: genHelp nonce purity/freshness/same-words sweep,
-      UI fresh-series + reveal + nonce-0-backcompat pins (ui-help, ui-quiz, fake-dom
-      word line), e2e [2]/[4] reveal + second-press-freshness in the built page.
-      253/253 unit + build + 3 e2e + 360-sweep green; review PASS cycle 1. Deployed
-      as v0.3.0.)*
-
-- [x] T-021 **Splash: longer display + fix the board-flash-before-splash bug.** Two human
-      play-test findings (2026-06-12): (a) BUG — on startup the game board is briefly visible
-      BEFORE the splash screen appears (wrong initial layering/ordering: the splash must be
-      part of the initial render — visible from the first paint, e.g. present in the static
-      HTML/CSS rather than shown by late JS — with the board hidden underneath until the
-      splash dismisses; eliminate the flash of game UI entirely, including with cold
-      localStorage). (b) The splash should stay up noticeably longer than today — pick a calm,
-      child-friendly duration (~2.5–3s, log the choice in `docs/decisions.md`), and keep any
-      existing tap-to-skip behavior if present. Note the T-020 sequencing: splash → rules
-      overlay (unless opted out) → game. Update/extend e2e boot tests to pin the ordering
-      (no board paint before splash dismissal).
-      *(Done: root cause of (a) was NOT late-JS mounting — the splash already sat first
-      in <body>, visible by default — but the splashFade keyframes fading IN from
-      opacity:0 (~230ms of board showing through). Fix: keyframes start AND hold at
-      opacity 1, fade-out only in the last ~16%; markup comment now pins the
-      stay-first/visible-by-default contract. (b) hold 1.3s → 2.8s (reduced-motion
-      static hold 600 → 1200ms), tap/key skip kept, timer matches the animation length
-      — rationale + rejected main-visibility-gating alternative in docs/decisions.md.
-      New e2e-features [8a] (cold storage, real timers): splash opaque (opacity 1) and
-      full-viewport at domcontentloaded, z-above the rules overlay, auto-dismiss
-      measured ≥2.4s (reviewer-endorsed floor pinning the spec range), rules overlay
-      visible once the splash clears — the T-020 splash → rules → game order. All
-      suites + build green; review PASS cycle 1, two residual notes (reduced-motion
-      hold untested — parity with before; stuck-splash-on-parse-error pre-existing and
-      argued in the decision log). Deployed as v0.2.1.)*
-- [x] T-020 **Rules explainer shows on EVERY startup (after splash) with an opt-out checkbox.**
-      Human decision (2026-06-12), revises the T-016 first-run gating: the rules overlay must
-      open automatically after the splash screen on every app start — not just the first run —
-      UNLESS the player has ticked a "don't show again" checkbox inside the overlay. (a) Add
-      the checkbox to the rules overlay (trilingual label via `INLINE_DICTS` ⇄ all three
-      `dict-*.md`); unticked by default; its state persists. (b) Replace the
-      `bunnys-word-quest-tutorial-seen` written-on-dismissal gate with an explicit opt-out key
-      (e.g. `bunnys-word-quest-rules-optout`); extend `migrateLocalStorage()` to retire the
-      old key — existing players see the overlay again until they tick the box (intended:
-      the behavior changed). (c) The book icon still re-opens the overlay manually regardless
-      of opt-out. (d) Reconcile `spec/05` wording in the same change; update ui-rules tests
-      (auto-show on boot, suppression when opted out, manual reopen, migration).
-      *(Done: `.rules-optout` checkbox row above SPIL (44px tap floor, accent tick);
-      label = new `ui.rulesOptOut` in INLINE_DICTS ⇄ all three dict-*.md. Tick persists
-      on the CHANGE event as `bunnys-word-quest-rules-optout` (no save-on-dismiss seam;
-      untick REMOVES the key; ticking doesn't auto-close — choices logged in
-      docs/decisions.md); closeRules writes nothing; boot gates `openRules()` on
-      `!rulesOptedOut()` so the visible order stays splash → rules → game.
-      migrateLocalStorage() unconditionally retires tutorial-seen (idempotent, no
-      version gating). spec/05 key list + Rules-explainer section revised in place with
-      the supersession trail. ui-rules gating tests rewritten (every-boot re-show via a
-      second bootPage over the same storage, persistence, suppression, mirror tick,
-      migration); fake-dom checkbox + rules-optout default seed; e2e ×3 seed the new
-      key; e2e-features [9] covers real reload re-show / tick / suppress / reopen /
-      untick and new [9b] the migration. 251/251 unit + build + 3 e2e + 360-sweep +
-      validate green; review PASS cycle 1, two non-blocking notes. Deployed as v0.2.0
-      per the continuous-deploy policy.)*
-- [x] T-022 **First deploy — cut the current build as a versioned `deploy/` folder (user
-      call, 2026-06-12).** Follow `.claude/commands/deploy.md`: this is the FIRST cut, so
-      ship the current `package.json` version verbatim (no bump) — or, if a task landed in
-      the same session without a deploy, bump patch first per the CLAUDE.md continuous-deploy
-      policy. Preflight clean working tree; build green (prebuild runs the suite — never
-      bypass); copy the runnable set — `index.html` PLUS the external runtime assets it
-      references (`art/concepts/`, `assets/`; per the T-012 decision assets are relative
-      paths, not inlined — verify the copied folder actually renders sprites when opened) —
-      into `deploy/<version>/`; write `version.txt`; re-point `deploy/latest/` as a PLAIN
-      COPY (never a junction/symlink); verify per deploy.md step 6; commit explicit paths
-      only: `chore(release): v<version> — first playable cut`. From here on the CLAUDE.md
-      continuous-deploy policy applies: EVERY landed task ends with a patch/minor deploy, so
-      the human always has a fresh `deploy/latest/` to play-test.
-      *(Done: v0.1.1 — patch-bumped (T-018 landed this session without a deploy, the
-      task's own "or" branch); npm version patch → rebuild green (prebuild suite,
-      v0.1.1 stamped in the artifact); deploy/0.1.1/ = index.html + art/concepts/
-      (80 sprites) + assets/ + version.txt; deploy/latest/ = plain copy (cp -r, zero
-      120000-mode entries in the index). Verified per deploy.md step 6 (entry exists,
-      version.txt × 2 match, entries byte-equal) PLUS a headless render check on
-      deploy/latest/index.html: concept sprite naturalWidth > 0, bunny sheet frame
-      buffer live, no page errors. Committed with explicit paths as
-      chore(release): v0.1.1 — first playable cut. Review PASS cycle 1.)*
-- [x] T-018 **Dark sprites are invisible on the dark board theme.** `hat.png` has average
-      opaque luminance 56/255 — on the near-black cell background it reads as a black blob
-      (human play-test screenshot). Code-side fix, no art regen: render a soft light backdrop
-      (pale rounded square or circle, subtle, theme-consistent) behind the concept picto
-      everywhere it appears (HUD target strip, hangman quiz, rules explainer), so dark art
-      always has contrast. Add a `validate-assets.mjs` WARNING (not failure) for sprites with
-      avg opaque luminance <60 so future dark art is flagged. If the backdrop still isn't
-      enough for `hat.png` specifically, log it in `docs/backlog.md` as a manual-art-regen
-      candidate for the human — do NOT regenerate it in-loop.
-      *(Done: `.picto img` gains a pale warm radial backdrop (`#f4efdf → #d8d2bd`, 9px
-      radius) painted on the img box so the sprite's transparent pixels show it — one
-      selector covers HUD target, hangman quiz and rules explainer (all render via
-      renderPicto); the emoji/pixel-map fallback path keeps the dark cell. New
-      `avgOpaqueLuminance` (Rec.709 over alpha≥40) in scripts/lib/png.mjs;
-      validate-assets WARNs <60 — hat.png (53.2, the only flagged sprite) — and still
-      exits 0 (warn-not-fail pinned by tests/png-lib.test.mjs alongside the metric's
-      unit tests). e2e-features asserts the backdrop's computed backgroundImage on all
-      three surfaces. Visual check (screenshots): hat clearly visible on the backdrop —
-      NO manual-art-regen backlog entry needed. 249/249 unit + build + 3 e2e suites +
-      validate green; review PASS cycle 2 (cycle 1: cwd-independent spawn in the new
-      test via helpers.REPO).)*
-- [x] T-017 **Concept pictures are far too small — trim sprite margins so the art fills the
-      cell.** Measured: every sprite's opaque bbox spans only 19–36% of its 1024×1024 canvas
-      (median 26%), so the rendered picto is a speck inside the HUD/quiz cell. Fix in the
-      asset pipeline, NOT by regenerating art (art is done, human track): (a) add
-      `scripts/trim-sprites.mjs` — deterministic + idempotent: alpha-threshold ~40 → bbox →
-      crop, re-pad to a square canvas with a uniform margin of ~4% of the edge, preserve
-      aspect (pad, never stretch), overwrite `art/concepts/<id>.png`; (b) run it over all 80
-      sprites and commit the trimmed files; (c) extend `scripts/validate-assets.mjs` to FAIL
-      when a sprite's bbox spans <85% of the canvas edge (regression guard); (d) verify the
-      HUD/quiz/rules-overlay CSS lets the `<img>` fill its cell (`object-fit: contain`,
-      width/height 100%). Visual sanity: bunny spritesheet is untouched (it's a frame sheet —
-      exclude it from trimming).
-      *(Done: new zero-dep `scripts/lib/png.mjs` (RGBA8 PNG decode/encode + alpha-bbox,
-      Node zlib only) shared by `trim-sprites.mjs` and `validate-assets.mjs`.
-      trim-sprites crops to the alpha≥40 bbox and nearest-neighbour-UPSCALES (aspect
-      preserved, short side padded) so the art spans 92% of the ORIGINAL 1024×1024
-      canvas — keeps the manifest "size" contract, [PROVISIONAL] in docs/decisions.md;
-      idempotent via an 86–95% skip band whose floor sits above the gate, re-runs are
-      byte-stable no-ops (--check mode included). All 80 sprites trimmed
-      19–36% → 92.0% and committed; bunny sheet excluded by dir scope + /spritesheet/i
-      guard. validate-assets now FAILs any art/concepts PNG with bbox span <85%
-      (decode-once cache, path-scoped so frame sheets are never measured). `.picto img`
-      92% → 100% (the margin now lives in the asset; quiz + rules rows share the rule).
-      Visual check: hat/giraffe render full-cell, aspect intact. 245/245 unit + build +
-      3 e2e suites + validate green; review PASS cycle 1, three hardening notes
-      (png.mjs round-trip test, 0/2+tRNS opacity throw, clamp scale ≥1) deferred to
-      docs/backlog.md.)*
-- [x] T-016 **Top-bar icons, Rules explainer, and Help-as-hangman** (per revised `spec/05`):
-      (a) replace the text MENU/Hjælp buttons with **icon buttons** like the math game — Help is a
-      **lightbulb** icon, plus a **Rules** icon; all with per-locale aria-labels; (b) add a
-      **Rules explainer overlay** (illustrated, trilingual, first-run gated by
-      `bunnys-word-quest-tutorial-seen`, re-openable) mirroring the math game's rules legend;
-      (c) **rework the Help flow** so it launches a short series of **hangman rounds** (reuse the
-      T-009 quiz), NOT the mini-level walkthrough shipped in T-010. Returns to the interrupted
-      level unchanged; no campaign-progress change.
-      *(Done: top bar = three .icon-btn buttons (home/lightbulb/book svgs copied from the
-      math game's hudIcon set) with per-locale aria-label/title applied in localize() —
-      attributes only, never textContent (unit-pinned: would wipe the svg). Rules
-      explainer overlay: five legend-style rows (hat sprite -> picture-word idea, the
-      locale's 3-letter hat word as mini tiles, bunny-on-start-cell, wall, ⭐⭐⭐) each
-      beside a child-short sentence; 7 new ui.* keys in INLINE_DICTS ⇄ all three
-      dict-*.md; first-run gated by bunnys-word-quest-tutorial-seen written on
-      DISMISSAL, re-openable from the book icon, keyboard-guarded while open. Help
-      rework: genHelp now returns 5 deterministic hangman rounds (detSeed(d)^HELP_SALT
-      scheme kept; 5 shortest eligible words, HELP_FIXED at d=1) via quizRound — the
-      mask/distractor core factored out of genQuiz with its rng stream unchanged; the
-      quiz overlay gains series state (title = "Hjælp · i AF 5"), NEXT advances, BACK or
-      finishing uncovers the interrupted level literally untouched (no regeneration),
-      campaign progress unreachable. T-010 walkthrough (mini-level genHelp, .guide CSS,
-      help badges/branches) removed — superseded by the revised spec/05, recoverable in
-      git. ui-help tests rewritten, new ui-rules suite, fake-dom grew the rules overlay
-      + first-run seam, e2e suites pre-seed tutorial-seen like the splash skip, new
-      e2e-features [9] first-boot section, [data-rules] in the 44px tap-target check.
-      All suites + build + 360-level sweep green; review PASS cycle 1, three
-      non-blocking observations noted in the review file.)*
-- [x] T-015 **Polish parity with Bunny's Math Quest.** Bring the look/shell up to the math game's
-      standard: (a) a proper mode-hub MENU screen styled like the math game (not the current bare
-      hub); (b) use the Bluestar studio **logo** (`assets/bluestar-logo-on-dark*.png`) on a cold-load
-      splash + a discreet menu footer, as the math game does; (c) general UI/CSS polish of the play
-      screen (board tiles, HUD, picture frame, bunny) so it reads as a finished, cohesive game.
-      Reuse the math game's CSS patterns where sensible. Pure presentation — no engine/rules change.
-      *(Done: cold-load Bluestar splash (in-memory once-per-load flag, tap/key/1.3s-timer
-      dismiss, prefers-reduced-motion variant, `BWQ_SKIP_SPLASH` e2e seam reserved in
-      build.mjs — splash mechanics [PROVISIONAL] in docs/decisions.md); hub mode tiles
-      became math-game-style cards (aria-hidden icon + title + localized one-line
-      description — 4 new `ui.*Desc` keys in INLINE_DICTS ⇄ all three dict-*.md); hub
-      footer = studio mark + build-stamped version tag (dev shows nothing); win-overlay
-      brand line; CSS polish pass (page vignette, card/tile gradients, hover/press
-      feedback, explicit transitions). Engine region untouched. fake-dom grew the new
-      elements + real-DOM child-concat textContent; new T-015 shell unit test, e2e [8]
-      splash/cards/logo/version section, splash skipped in all suites. Review cycle 1
-      FAIL on the stale HANDOFF.md sweeping into the change set → gitignored +
-      banner-marked historical; PASS cycle 2, three test-strength nits deferred to
-      docs/backlog.md.)*
-- [x] T-014 **Full letter grid (core mechanic fix).** The board must be FILLED with letters on
-      every cell except the bunny's single empty start cell (+ any walls); the solution is one
-      gap-free adjacent walk with words back-to-back (no floor/travel cells), per the revised
-      `spec/01-mechanics.md`. Supersedes the sparse-board parts of T-003/T-005/T-007.
-      *(Done: applyStep drops floor-travel (a step is legal ONLY onto the next needed
-      letter; travel/reset retired); new pure `applyMove` adds [DECISION-C]
-      backtracking — step onto the cell you came from to undo the last spelling step
-      (one move, un-completes words across boundaries, forward match wins) — required
-      because dead-end decoy branches would otherwise hard-fail and monotonic forward
-      progress (minMoves = Σ word lengths, now an invariant) would make the T-013
-      stars vacuous; oracle stays forward-only with the cancellation proof pinned in
-      tests. carveRoute carves start-adjacent back-to-back runs; fillBoard letters
-      EVERY off-route cell (own-word letters at decoyDensity, else locale alphabet)
-      under the binding no-duplicate-next-letter-beside-the-route rule ("no trivial
-      shortcut"); reachableCleanup retired, L7 = full-grid invariant. UI: move() via
-      applyMove + history, lit cells repaint from state.visited. Hand oracle cases
-      re-authored (new unsolvable pin: start not adjacent to w1[0]), gen-* refrozen,
-      spec examples now forced full grids; spec/01/03/04 + README + schema reconciled;
-      [PROVISIONAL] backtracking + fill rule and the "screenshot note" logged in
-      docs/decisions.md. All suites + build + 360-level sweep + 3 e2e suites green;
-      review PASS cycle 1, its five doc-wording notes folded in.)*
-- [x] T-013 Star rating: replace the 2-star scheme (shipped in T-007) with the **3-star** scheme
-      per `spec/01-mechanics.md` [DECISION-C].
-      *(Done: `PAR_TIERS` in the UI region is the single tunable spot — tight (⭐⭐⭐)
-      keeps T-007's slack `max(2, ceil(0.2·minMoves))`, generous (⭐⭐) =
-      `max(5, ceil(0.6·minMoves))`, strictly ordered for every minMoves; `parFor(min,
-      tier)` + `starsFor(moves, min)` drive `showOverlay` via `'⭐'.repeat(...)`; both
-      exported on `window.BWQ`. No persisted best-star existed to migrate — the
-      normative spec/05 progress shape has no star field ([PROVISIONAL] in
-      docs/decisions.md: omission is deliberate, adding one would be a spec change).
-      Tests: optimal-route pins flipped ⭐⭐→⭐⭐⭐ (ui-playthrough, e2e-play,
-      e2e-mobile); new tier-boundary unit test (ordering + inclusive boundaries +
-      never-a-fail at sampled minMoves) and a wandering-route fake-DOM test proving a
-      past-generous-par win still WINS with exactly ⭐. Reviewer-endorsed one-line doc
-      touch-ups: spec/01 "tuned in T-012" → T-013, oracle README "neat route star" →
-      3-star tiers. All suites + build + 360-level sweep green; review PASS cycle 1.)*
-- [x] T-012 Art: freeze bunny style; one sprite per catalog concept (1:1), validate +
-      wire into the UI in place of the emoji/pixel-map placeholders; spritesheet bunny.
-      *(Done: the 80 out-of-loop Codex sprites + shared assets were already present and
-      `validate-assets.mjs` reports 160 entries / 0 failures — per the task note, NOT
-      regenerated; this task was validation + wiring + tests. `renderPicto` now renders
-      the catalog sprite `<img src="art/concepts/<id>.png">` (paths straight from
-      `CATALOG.image`, churn-guarded per HUD refresh, word only as container
-      aria-label), with the T-007 emoji/pixel maps demoted to a sticky onerror fallback
-      (`ART_FAILED`) so the picture never becomes the word even without `a
+      committed with explicit code/test/doc paths only — art is committed separately by the 
