@@ -10,15 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-054 **Reword the multi-word ("Flere ord") tutorial (Round-5 #3).** It currently says
-  "…stav dem ét efter ét **uden at løfte kaninen**." That instruction is meaningless — the
-  player literally cannot lift the bunny. **Do:** replace it with wording that the bunny
-  **continues from where the previous word ended**, e.g. da-DK "Denne bane har flere ord —
-  kaninen fortsætter fra der, hvor det forrige ord sluttede." Trilingual (en-US/de-DE),
-  dict-synced (the three `dict-*.md` + INLINE_DICTS, **real** translations). **Acceptance:** the
-  multi-word tutorial shows the new wording in all three locales; dict-sync green. Review per
-  CLAUDE.md.
-
 - [ ] T-055 **Hints should tell the player backtracking is allowed (Round-5 #4).** The
   hint/help context should make clear the bunny **may step back onto earlier cells**
   (backtrack). **Do:** add a short trilingual line to the hint/dead-end messaging (alongside the
@@ -55,6 +46,27 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-054 **Reword the multi-word ("Flere ord") tutorial (Round-5 #3).** The card no longer
+      tells the player to spell "uden at løfte kaninen" / "without lifting Bunny" / "ohne den
+      Hasen abzusetzen" — a meaningless instruction, since the bunny is never lifted (one
+      continuous chained route per level, spec/01). It now says the bunny **continues from where
+      the previous word ended**.
+      *(Done: replaced the `ui.tutMulti` body in lockstep across INLINE_DICTS ⇄ all three
+      `dict-*.md` (dict-sync) with real translations — da-DK "Denne bane har flere ord — kaninen
+      fortsætter fra der, hvor det forrige ord sluttede." (the task's suggested phrasing verbatim),
+      en-US "This level has more than one word — Bunny carries on from where the previous word
+      ended.", de-DE "Dieses Level hat mehr als ein Wort — der Hase macht dort weiter, wo das
+      vorige Wort geendet hat." Title key `ui.tutMultiTitle` unchanged. Pure user-facing string —
+      engine/oracle/determinism/dict-structure untouched; no test pins the body, and the dict-sync
+      unit test enforces the only relevant invariant (structural parity). Gates green: lint OK (39
+      files), `node --test` 19/19 test files (0 fail), build v0.15.1, engine sweep 360/0, all 3 e2e
+      suites 0 problems, validate-assets 360/0 failures/3 dark advisories. Adversarial review PASS
+      cycle 1 (no blocking/actionable findings; confirmed en-US wording inline in the rebuilt
+      index.html + version consistency across package/lock/BWQ_VERSION). [PROVISIONAL] entry in
+      docs/decisions.md. Committed with explicit paths only. Continuous-deploy: patch bump v0.15.0
+      → v0.15.1 (content fix), cut via `deploy.mjs` this iteration (string change ships in
+      index.html).)*
 
 - [x] T-053 **Quiz/hangman difficulty must scale — more letters as it gets harder (Round-5 #6).**
       The on-screen letter set now grows with difficulty in EVERY quiz context, so higher d feels
