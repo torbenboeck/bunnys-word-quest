@@ -597,24 +597,41 @@ const solveQuiz = (p) => p.evaluate(() => {
 }
 
 {
-  console.log('[11] T-024 first-encounter tutorial card (welcome on the first level)');
-  // intro live + rules opted out (default) so the welcome card isn't behind the explainer
+  console.log('[11] T-024/T-057 sequenced first-encounter tutorial (welcome -> stars at boot)');
+  // intro live + rules opted out (default) so the sequence isn't behind the explainer
   const { ctx, p, errs } = await fresh(null, { intro: true });
+  // boot lands on campaign level 1 (a plain board): the queue is welcome -> stars, shown
+  // as ONE sequence at the start (T-057), Skip on the first panel.
   const m = await p.evaluate(() => ({
     open: !document.querySelector('[data-tutorial]').hidden,
     title: document.querySelector('[data-tutorial-title]').textContent,
     ok: document.querySelector('[data-tutorial-ok]').textContent,
+    skipHidden: document.querySelector('[data-tutorial-skip]').hidden,
     art: document.querySelectorAll('[data-tutorial-art] *').length,
+    count: window.BWQ.tutorialCount(),
     seen: localStorage.getItem('bunnys-word-quest-seen-welcome')
   }));
-  ok(m.open, 'welcome card opens on the first level');
-  ok(m.title.length > 0 && m.ok.length > 0, 'card carries a localized title + OK button');
+  ok(m.open, 'the tutorial sequence opens on the first level');
+  ok(m.count >= 2, 'multiple applicable cards are queued at once (welcome + stars)');
+  ok(m.title.length > 0 && m.ok.length > 0, 'first panel carries a localized title + Next button');
+  ok(!m.skipHidden, 'Skip is offered on the first panel');
   ok(m.art > 0, 'card shows an illustration');
-  ok(m.seen === '1', 'seen-welcome persisted (never nags again)');
+  ok(m.seen === '1', 'welcome marked seen as it shows (never nags again)');
+  // Next advances within the queue (does not close); the second panel marks its own flag.
   await p.click('[data-tutorial-ok]');
-  ok(await p.evaluate(() => document.querySelector('[data-tutorial]').hidden), 'OK closes the card');
+  const mid = await p.evaluate(() => ({
+    open: !document.querySelector('[data-tutorial]').hidden,
+    skipHidden: document.querySelector('[data-tutorial-skip]').hidden,
+    starsSeen: localStorage.getItem('bunnys-word-quest-seen-stars')
+  }));
+  ok(mid.open, 'Next advances within the queue (does not close)');
+  ok(mid.skipHidden, 'Skip is gone after the first panel');
+  ok(mid.starsSeen === '1', 'the second panel marks its own seen flag as it shows');
+  // Done (last panel) closes the sequence.
+  await p.click('[data-tutorial-ok]');
+  ok(await p.evaluate(() => document.querySelector('[data-tutorial]').hidden), 'Done closes the sequence');
   const won = await winLevel(p);
-  ok(won.won, 'the board plays to a win after dismissing the card');
+  ok(won.won, 'the board plays to a win after the sequence');
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }

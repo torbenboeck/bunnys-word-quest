@@ -1292,3 +1292,34 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   "Hangman", opens a three-band selector, deals a round, and a hard-band tap persists + deals.
   `e2e-mobile.mjs` [9] taps a band tile (and checks it is a ≥44px target) before the round.
 - spec/05 "Hangman picture quiz" + the progress-shape line gained normative `[DECISION]` notes.
+
+## T-057 — Sequence the level-start instructional popups (Round-5 #2)
+
+- **[DECISION] One sequenced queue at level start, mirroring math-quest.** The four instructional
+  cards (welcome / wall / multiword / stars) previously fired **at most one per level start**, so a
+  level introducing several mechanics taught them across multiple visits — and the play-test saw
+  them land mid-level or stacked. T-057 collects, in priority order **welcome > wall > multiword >
+  stars**, the not-yet-seen cards applicable to THIS level and presents them as ONE sequence at the
+  start (one closes → the next opens), like math-quest's `showTutorial`/`tutorialAdvance`/
+  `TUTORIAL_PANELS` pattern. Rejected: keep one-per-level (the user explicitly wants the math-quest
+  start-of-level sequence). Reverse: have `maybeShowLevelTutorial` show only `queue[0]`.
+- **Navigation.** A **Next** button (`ui.tutorialNext`) advances; the **last** panel reads Done
+  (reuses `ui.tutorialOk`). A **Skip** button (`ui.tutorialSkip`) on the **first panel only**, and
+  only when >1 card is queued, dismisses the whole sequence — matching math-quest's "skip on the
+  first bubble only". A lone card shows Done immediately with no Skip (nothing to skip past).
+- **[DECISION] Seen-marking + Skip semantics.** Each card marks its own
+  `bunnys-word-quest-seen-<concept>` flag as it is **rendered** (so a still-open first panel marks
+  only itself — no cross-contamination). `closeTutorial` marks **every still-queued** concept seen,
+  so Skip (and any external close, e.g. picking a mode mid-sequence) can never leave an unshown card
+  to re-nag a later level. This keeps the acceptance "each at most once ever" robust. Rejected:
+  mark-on-build (would wrongly mark the un-shown stars before it renders) and skip-without-marking
+  (a skipped wall intro would reappear on the next wall level). Reverse: drop the loop in
+  `closeTutorial` and mark only on render.
+- **Invariants preserved.** Welcome stays gated to **campaign level 1** (T-042); a restart/dev-jump
+  passes `showIntro=false` so the sequence never re-fires on a replay (T-042 / "T-052
+  no-popups-on-restart"); the queue never stacks on another open modal (the cold-boot rules
+  explainer defers it to the next level start); play is blocked while open (the existing keyboard
+  guard already covers `[data-tutorial]`, and the overlay covers the board). Pure UI — engine /
+  oracle / determinism / dict-structure untouched; the two new strings are dict-synced across all
+  three locales.
+- spec/05 "Level-start intro & new-concept tutorials" gained a normative T-057 `[DECISION]`.

@@ -626,18 +626,20 @@
       </div>
     </div>
   </div>
-  <!-- First-encounter tutorial (T-024, spec/05 "new-concept tutorials"): a one-time,
-       dismissible card the first time a new concept/mechanic appears (welcome / 3-star /
-       multi-word / wall), gated per concept by bunnys-word-quest-seen-<concept>. At most
-       one card is shown per level start, so the basics are spread gently across the first
-       levels (like the math game). Reference-only — closing returns to the untouched
-       board. Tests skip via window.BWQ_SKIP_INTRO. -->
+  <!-- First-encounter tutorial (T-024, spec/05 "new-concept tutorials"): dismissible cards
+       the first time a new concept/mechanic appears (welcome / 3-star / multi-word / wall),
+       gated per concept by bunnys-word-quest-seen-<concept>. T-057: the not-yet-seen cards
+       applicable to THIS level are shown as ONE sequenced queue AT LEVEL START (one closes →
+       the next opens), mirroring the math game — a Next button advances (last → Done), Skip
+       on the first panel only dismisses the whole queue. Blocking play while open. Closing
+       returns to the untouched board. Tests skip via window.BWQ_SKIP_INTRO. -->
   <div class="overlay" data-tutorial hidden>
     <div class="panel tutorial-panel">
       <h2 class="hub-title" data-tutorial-title></h2>
       <div class="tutorial-art" data-tutorial-art aria-hidden="true"></div>
       <p class="overlay-text" data-tutorial-text></p>
       <div class="overlay-actions">
+        <button type="button" data-tutorial-skip hidden></button>
         <button type="button" data-tutorial-ok></button>
       </div>
     </div>
@@ -701,6 +703,8 @@ const INLINE_DICTS = {
       'ui.levelIntroTouch': 'Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk).',
       'ui.deadEnd': 'Blindgyde! Gå tilbage og find den rigtige vej.',
       'ui.tutorialOk': 'Forstået!',
+      'ui.tutorialNext': 'Næste',
+      'ui.tutorialSkip': 'Spring over',
       'ui.tutWelcomeTitle': 'Velkommen!',
       'ui.tutWelcome': 'Billedet viser et ord — stav det ved at gå hen på bogstaverne i rækkefølge. Kaninen starter på det tomme felt.',
       'ui.tutStarsTitle': 'Stjerner',
@@ -737,6 +741,8 @@ const INLINE_DICTS = {
       'ui.levelIntroTouch': "Find the picture's word — swipe Bunny over the letters (or tap).",
       'ui.deadEnd': 'Dead end! Go back and find the right way.',
       'ui.tutorialOk': 'Got it!',
+      'ui.tutorialNext': 'Next',
+      'ui.tutorialSkip': 'Skip',
       'ui.tutWelcomeTitle': 'Welcome!',
       'ui.tutWelcome': 'The picture shows a word — spell it by walking over the letters in order. Bunny starts on the empty cell.',
       'ui.tutStarsTitle': 'Stars',
@@ -773,6 +779,8 @@ const INLINE_DICTS = {
       'ui.levelIntroTouch': 'Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe).',
       'ui.deadEnd': 'Sackgasse! Geh zurück und finde den richtigen Weg.',
       'ui.tutorialOk': 'Verstanden!',
+      'ui.tutorialNext': 'Weiter',
+      'ui.tutorialSkip': 'Überspringen',
       'ui.tutWelcomeTitle': 'Willkommen!',
       'ui.tutWelcome': 'Das Bild zeigt ein Wort — buchstabiere es, indem du der Reihe nach über die Buchstaben gehst. Der Hase startet auf dem leeren Feld.',
       'ui.tutStarsTitle': 'Sterne',
@@ -2399,7 +2407,8 @@ function buildTutorialArt(concept, level) {
   }
 }
 
-// concept -> the dict keys for its title and body (OK button is shared: ui.tutorialOk).
+// concept -> the dict keys for its title and body. The footer button text is shared across
+// concepts: ui.tutorialNext (advance) / ui.tutorialOk (Done, last panel) / ui.tutorialSkip.
 const TUTORIAL_TEXT = {
   welcome:   { title: 'ui.tutWelcomeTitle', body: 'ui.tutWelcome' },
   stars:     { title: 'ui.tutStarsTitle',   body: 'ui.tutStars' },
@@ -2407,51 +2416,93 @@ const TUTORIAL_TEXT = {
   wall:      { title: 'ui.tutWallTitle',    body: 'ui.tutWall' }
 };
 
-// Show one first-encounter card and mark it seen (so it never repeats). Returns false if
-// the modal can't/shouldn't show (no element, or the test seam is set), so the caller can
-// fall back to the recurring banner.
-function showTutorial(concept, level) {
-  const ov = $('[data-tutorial]');
-  if (!ov || window.BWQ_SKIP_INTRO) return false;
+/* ----- T-057 sequenced first-encounter tutorial (spec/05 "Level-start intro & new-concept
+   tutorials"; mirrors the math game's start-of-level tutorial). Instead of one card per
+   level start, ALL the not-yet-seen cards applicable to THIS level are queued and shown one
+   after another AT LEVEL START — a Next button advances (the last panel reads Done), a Skip
+   on the FIRST panel dismisses the whole queue, and play is blocked while open. tutorialQueue
+   is the ordered concept list, tutorialIndex the panel on screen, tutorialLevel the level the
+   art illustrates (welcome/multiword reuse its live words). ----- */
+let tutorialQueue = [];
+let tutorialIndex = 0;
+let tutorialLevel = null;
+
+// Render the current panel: title + art + body; the Next button (last panel reads Done =
+// ui.tutorialOk); the Skip button (first panel only, and only when another panel follows).
+// Mark THIS concept seen as it appears, so it never nags again (one card == one seen-flag).
+function renderTutorialPanel() {
+  const concept = tutorialQueue[tutorialIndex];
   const text = TUTORIAL_TEXT[concept];
   $('[data-tutorial-title]').textContent = t(text.title);
-  buildTutorialArt(concept, level);
+  buildTutorialArt(concept, tutorialLevel);
   $('[data-tutorial-text]').textContent = t(text.body);
-  $('[data-tutorial-ok]').textContent = t('ui.tutorialOk');
   markSeen(concept);
-  ov.hidden = false;
-  return true;
+  const last = tutorialIndex >= tutorialQueue.length - 1;
+  $('[data-tutorial-ok]').textContent = t(last ? 'ui.tutorialOk' : 'ui.tutorialNext');
+  const skip = $('[data-tutorial-skip]');
+  if (skip) {
+    const showSkip = tutorialIndex === 0 && tutorialQueue.length > 1;
+    skip.hidden = !showSkip;
+    if (showSkip) skip.textContent = t('ui.tutorialSkip');
+  }
 }
 
+// Next: advance to the following queued panel; past the last panel, close the sequence.
+function tutorialAdvance() {
+  if (tutorialIndex >= tutorialQueue.length - 1) { closeTutorial(); return; }
+  tutorialIndex++;
+  renderTutorialPanel();
+}
+
+// Skip (first panel only): dismiss the whole queue (closeTutorial marks the rest seen).
+function tutorialSkip() { closeTutorial(); }
+
+// Close the sequence and mark every queued concept seen, so neither a Skip nor an external
+// close (e.g. picking a mode mid-sequence) leaves an unshown card to re-nag next level —
+// keeping each card "at most once ever".
 function closeTutorial() {
   const ov = $('[data-tutorial]');
   if (ov) ov.hidden = true;
+  for (const c of tutorialQueue) markSeen(c);
+  tutorialQueue = [];
+  tutorialIndex = 0;
+  tutorialLevel = null;
 }
 
-// Pick the highest-priority first-encounter card whose trigger this level meets and whose
-// seen-flag is unset, show it, and return true. welcome/stars apply to every level (the
-// basics); multiword/wall only when the level actually contains that mechanic. Showing at
-// most one per level (and only when its mechanic is present) spreads teaching naturally as
-// difficulty introduces walls and extra words.
-function maybeShowLevelTutorial(level) {
-  if (window.BWQ_SKIP_INTRO || !$('[data-tutorial]')) return false;
-  // Never stack on another open modal (mirror openRules' guard). On a cold first boot the
-  // rules explainer opens over the level (T-020), so the tutorial defers to the next level
-  // start — the fuller explainer takes precedence and there's no double-teaching.
-  if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
-      !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return false;
+// Collect, in priority order, the not-yet-seen first-encounter cards applicable to THIS
+// level. welcome is gated to CAMPAIGN LEVEL 1 only (T-042 — the first-board greeting; without
+// the gate it could surface on a later level after deferring under the cold-boot rules
+// explainer); wall/multiword fire only when the level actually has that mechanic; stars
+// applies to every level (the basics), once.
+function buildTutorialQueue(level) {
+  const q = [];
   const hasWall = level.cells.some(row => row.includes('#'));
   const multi = level.words.length > 1;
-  // T-042: the Welcome card greets the player on their very first board — it is gated to
-  // CAMPAIGN LEVEL 1 only. Without this gate it merely waited for an unseen flag, so if it
-  // deferred under the cold-boot rules explainer on level 1 it would surface later (the
-  // play-test saw "Velkommen" on bane 11) or on a restart. Tying it to (campaign, d===1)
-  // means it can only ever appear where it belongs, and never again afterwards.
-  if (progress.mode === 'campaign' && game.d === 1 && !hasSeen('welcome')) return showTutorial('welcome', level);
-  if (hasWall && !hasSeen('wall')) return showTutorial('wall', level);
-  if (multi && !hasSeen('multiword')) return showTutorial('multiword', level);
-  if (!hasSeen('stars')) return showTutorial('stars', level);
-  return false;
+  if (progress.mode === 'campaign' && game.d === 1 && !hasSeen('welcome')) q.push('welcome');
+  if (hasWall && !hasSeen('wall')) q.push('wall');
+  if (multi && !hasSeen('multiword')) q.push('multiword');
+  if (!hasSeen('stars')) q.push('stars');
+  return q;
+}
+
+// At level start, open the applicable not-yet-seen cards as ONE sequenced queue (one closes
+// → the next opens). Returns true when a queue opened (so presentLevel suppresses the
+// recurring banner — no double-teaching). Never stacks on another open modal: on a cold first
+// boot the rules explainer opens over the level (T-020), so the queue defers to the next
+// level start, and a restart/dev-jump passes showIntro=false so it never re-fires (T-042).
+function maybeShowLevelTutorial(level) {
+  if (window.BWQ_SKIP_INTRO || !$('[data-tutorial]')) return false;
+  // Never stack on another open modal (mirror openRules' guard).
+  if (!$('[data-overlay]').hidden || !$('[data-hub]').hidden ||
+      !$('[data-quiz]').hidden || !$('[data-rules-overlay]').hidden) return false;
+  const q = buildTutorialQueue(level);
+  if (!q.length) return false;
+  tutorialQueue = q;
+  tutorialIndex = 0;
+  tutorialLevel = level;
+  renderTutorialPanel();
+  $('[data-tutorial]').hidden = false;
+  return true;
 }
 
 function startLevel(d, seed, showIntro = true) {
@@ -3110,9 +3161,11 @@ function bindInput() {
   $('[data-restart]').addEventListener('click', restartLevel); // T-038: replay this level
   $('[data-rules]').addEventListener('click', openRules);
   $('[data-rules-close]').addEventListener('click', closeRules);
-  // T-024 first-encounter tutorial: the only action is "got it" -> close (reference-only,
-  // the board underneath is untouched). The element is absent under the fake-dom harness.
-  { const ok = $('[data-tutorial-ok]'); if (ok) ok.addEventListener('click', closeTutorial); }
+  // T-024/T-057 sequenced first-encounter tutorial: the primary button advances the queue
+  // (last panel closes); Skip (first panel only) dismisses the whole sequence. Both leave
+  // the board underneath untouched. The elements are absent under the fake-dom harness.
+  { const ok = $('[data-tutorial-ok]'); if (ok) ok.addEventListener('click', tutorialAdvance); }
+  { const sk = $('[data-tutorial-skip]'); if (sk) sk.addEventListener('click', tutorialSkip); }
   // T-020/T-028: the choice persists the moment it changes (no save-on-dismiss seam —
   // a crash or reload right after toggling still honours the child's choice). The
   // checkbox is "show at startup", so ticked means NOT opted out (inverse of the key).
@@ -3326,7 +3379,9 @@ window.BWQ = {
   openRules, closeRules,
   openDevPanel, closeDevPanel, devJump, // T-026 hidden level jump (triple-tap the version tag)
   devJumped: () => game.devJump,        // observe whether the live level is an inspection
-  closeTutorial, // T-024 first-encounter tutorial card (open is automatic on level start)
+  closeTutorial, tutorialAdvance, tutorialSkip, // T-024/T-057 sequenced tutorial (open is automatic on level start)
+  tutorialCount: () => tutorialQueue.length,    // T-057: observe the queued-card count
+  tutorialAt: () => tutorialIndex,              // T-057: observe the panel on screen
   splashVisible: () => !!(splash.el && !splash.el.hidden),
   dismissSplash,
   parFor, starsFor,

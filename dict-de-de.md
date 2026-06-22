@@ -55,6 +55,8 @@
 | ui.levelIntroTouch | Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe). |
 | ui.deadEnd | Sackgasse! Geh zurück und finde den richtigen Weg. |
 | ui.tutorialOk | Verstanden! |
+| ui.tutorialNext | Weiter |
+| ui.tutorialSkip | Überspringen |
 | ui.tutWelcomeTitle | Willkommen! |
 | ui.tutWelcome | Das Bild zeigt ein Wort — buchstabiere es, indem du der Reihe nach über die Buchstaben gehst. Der Hase startet auf dem leeren Feld. |
 | ui.tutStarsTitle | Sterne |

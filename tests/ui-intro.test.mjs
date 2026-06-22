@@ -1,12 +1,13 @@
-// T-024: level-start intro banner + first-encounter tutorial cards (spec/05 "Level-start
-// intro & new-concept tutorials"). Pins:
+// T-024/T-057: level-start intro banner + SEQUENCED first-encounter tutorial cards (spec/05
+// "Level-start intro & new-concept tutorials"). Pins:
 //   1. window.BWQ_SKIP_INTRO suppresses BOTH the banner and the cards (so every existing
 //      flow test stays on a bare board — bootPage sets it unless { intro: true });
-//   2. the welcome card shows once on the first level, is trilingual, marks
-//      bunnys-word-quest-seen-welcome, and closing it leaves the board playable;
-//   3. one card per level start, in priority order welcome > wall > multiword > stars,
-//      each gated by its own seen-<concept> flag (a card only fires when its mechanic is
-//      actually present this level);
+//   2. the welcome card opens the sequence on the first level, is trilingual, marks
+//      bunnys-word-quest-seen-welcome, advances with Next, and closing leaves the board playable;
+//   3. T-057: ALL the not-yet-seen cards applicable to a level are shown as ONE sequence at
+//      level start, in priority order welcome > wall > multiword > stars — Next advances (last
+//      panel reads Done), Skip on the first panel only dismisses the whole queue, each card
+//      gated by its own seen-<concept> flag and marked seen as it shows;
 //   4. the recurring banner shows when no card fires, with the touch wording on a coarse
 //      pointer;
 //   5. the board keyboard is guarded while a card is open.
@@ -40,26 +41,41 @@ test('BWQ_SKIP_INTRO (the default test/e2e seam) suppresses both the banner and 
   assert.strictEqual(root.querySelector('[data-level-intro]').hidden, true, 'no banner either');
 });
 
-test('welcome card: shows once on the first level, localized, marks seen, board stays playable', () => {
+test('welcome opens the sequence on the first level, localized, Next advances, board stays playable', () => {
   const storage = fakeStorage();
   const { root, tutorial, window } = bootPage(script, storage, { intro: true });
   const da = ui('da-DK');
-  assert.strictEqual(tutorial.hidden, false, 'welcome card opens on the first level');
-  assert.strictEqual(root.querySelector('[data-tutorial-title]').textContent, da['ui.tutWelcomeTitle']);
+  const title = () => root.querySelector('[data-tutorial-title]').textContent;
+  const okBtn = root.querySelector('[data-tutorial-ok]');
+  const skipBtn = root.querySelector('[data-tutorial-skip]');
+  // boot lands on campaign level 1 (a plain board): the queue is welcome -> stars.
+  assert.strictEqual(tutorial.hidden, false, 'the tutorial sequence opens on the first level');
+  assert.strictEqual(title(), da['ui.tutWelcomeTitle']);
   assert.strictEqual(root.querySelector('[data-tutorial-text]').textContent, da['ui.tutWelcome']);
-  assert.strictEqual(root.querySelector('[data-tutorial-ok]').textContent, da['ui.tutorialOk']);
+  // first panel of several: the button reads Next (not Done) and Skip is offered
+  assert.strictEqual(okBtn.textContent, da['ui.tutorialNext'], 'first of several panels reads Next');
+  assert.strictEqual(skipBtn.hidden, false, 'Skip is offered on the first panel');
+  assert.strictEqual(skipBtn.textContent, da['ui.tutorialSkip']);
   // illustration reuses the live active picture + the bunny-on-floor mini
   const art = root.querySelector('[data-tutorial-art]');
   assert.ok(art.querySelector('.picto'), 'welcome art shows the active picture');
   assert.ok(art.querySelector('canvas'), 'welcome art shows the bunny on the start cell');
-  assert.strictEqual(seen(storage, 'welcome'), '1', 'marked seen on show (never nags again)');
-  // closing returns to the untouched, playable board
-  root.querySelector('[data-tutorial-ok]').fire('click');
-  assert.strictEqual(tutorial.hidden, true, 'OK closes the card');
+  assert.strictEqual(seen(storage, 'welcome'), '1', 'welcome marked seen as it shows');
+  assert.strictEqual(seen(storage, 'stars'), null, 'a later panel is not marked until it shows');
+  // Next advances to the stars panel: it now reads Done and Skip is gone.
+  okBtn.fire('click');
+  assert.strictEqual(tutorial.hidden, false, 'Next advances within the queue (does not close)');
+  assert.strictEqual(title(), da['ui.tutStarsTitle'], 'second panel is stars');
+  assert.strictEqual(okBtn.textContent, da['ui.tutorialOk'], 'last panel reads Done');
+  assert.strictEqual(skipBtn.hidden, true, 'Skip only on the first panel');
+  assert.strictEqual(seen(storage, 'stars'), '1', 'stars marked seen as it shows');
+  // Done closes the sequence -> untouched, playable board
+  okBtn.fire('click');
+  assert.strictEqual(tutorial.hidden, true, 'Done closes the sequence');
   const before = window.BWQ.state().moves;
   const r = window.BWQ.solved().route;
   window.BWQ.move(r[1].r - r[0].r, r[1].c - r[0].c);
-  assert.strictEqual(window.BWQ.state().moves, before + 1, 'the board is playable after closing');
+  assert.strictEqual(window.BWQ.state().moves, before + 1, 'the board is playable after the sequence');
 });
 
 test('welcome card is trilingual (boots in the persisted locale)', () => {
@@ -72,38 +88,74 @@ test('welcome card is trilingual (boots in the persisted locale)', () => {
     ui('de-DE')['ui.tutWelcome'], 'German welcome body');
 });
 
-test('one card per level start, in priority order welcome > wall > multiword > stars', () => {
-  // welcome already seen -> a plain (wall-free, single-word) level shows the STARS card.
-  const storage = fakeStorage({ 'bunnys-word-quest-seen-welcome': '1' });
+test('T-057: multiple new mechanics show as ONE sequence at level start, priority wall > multiword > stars', () => {
+  const storage = fakeStorage();
   const { root, window } = bootPage(script, storage, { intro: true });
   const BWQ = window.BWQ;
   const da = ui('da-DK');
-  const plainD = findLevelD(BWQ, (l) => !hasWall(l) && l.words.length === 1);
-  BWQ.playPreset(plainD);
-  assert.strictEqual(root.querySelector('[data-tutorial-title]').textContent, da['ui.tutStarsTitle'],
-    'with welcome seen and no new mechanic, the stars card fires');
-  assert.strictEqual(seen(storage, 'stars'), '1');
-  BWQ.closeTutorial();
+  BWQ.closeTutorial(); // dismiss the boot welcome+stars sequence
+  // reset the seen flags so a single level can introduce wall + multiword + stars together
+  for (const c of ['welcome', 'wall', 'multiword', 'stars']) storage.removeItem('bunnys-word-quest-seen-' + c);
+  const comboD = findLevelD(BWQ, (l) => hasWall(l) && l.words.length > 1);
+  assert.ok(comboD !== null, 'the schedule produces a wall + multi-word level');
+  BWQ.playPreset(comboD); // preset mode -> welcome excluded; queue = wall, multiword, stars
+  const title = () => root.querySelector('[data-tutorial-title]').textContent;
+  const okBtn = root.querySelector('[data-tutorial-ok]');
+  const skipBtn = root.querySelector('[data-tutorial-skip]');
+  assert.strictEqual(BWQ.tutorialCount(), 3, 'all three applicable unseen cards are queued at once');
 
-  // a level WITH a wall fires the wall card ahead of stars/multiword.
-  const wallD = findLevelD(BWQ, hasWall);
-  assert.ok(wallD !== null, 'the schedule produces a level with walls');
-  storage.removeItem('bunnys-word-quest-seen-stars'); // prove wall outranks the still-unseen stars
-  BWQ.playPreset(wallD);
-  assert.strictEqual(root.querySelector('[data-tutorial-title]').textContent, da['ui.tutWallTitle'],
-    'wall outranks stars when a wall is present');
+  // panel 1: wall (highest priority of the three) — Next + Skip, only its own flag marked.
+  assert.strictEqual(title(), da['ui.tutWallTitle'], 'wall is first');
+  assert.strictEqual(okBtn.textContent, da['ui.tutorialNext']);
+  assert.strictEqual(skipBtn.hidden, false, 'Skip on the first panel');
   assert.strictEqual(seen(storage, 'wall'), '1');
-  BWQ.closeTutorial();
+  assert.strictEqual(seen(storage, 'multiword'), null, 'later panels not marked until shown');
+  assert.strictEqual(seen(storage, 'stars'), null);
 
-  // with wall seen too, a multi-word level fires the multiword card.
-  const multiD = findLevelD(BWQ, (l) => l.words.length > 1);
-  assert.ok(multiD !== null, 'the schedule produces a multi-word level');
-  BWQ.playPreset(multiD);
-  assert.strictEqual(root.querySelector('[data-tutorial-title]').textContent, da['ui.tutMultiTitle'],
-    'multiword fires once wall is seen');
-  assert.strictEqual(seen(storage, 'multiword'), '1');
-  // the multiword art shows two pictures (the first two chained words)
+  // panel 2: multiword — still Next, Skip gone, art shows the first two chained words.
+  okBtn.fire('click');
+  assert.strictEqual(title(), da['ui.tutMultiTitle'], 'multiword second');
+  assert.strictEqual(okBtn.textContent, da['ui.tutorialNext']);
+  assert.strictEqual(skipBtn.hidden, true, 'Skip only on the first panel');
   assert.strictEqual(root.querySelector('[data-tutorial-art]').querySelectorAll('.picto').length, 2);
+  assert.strictEqual(seen(storage, 'multiword'), '1');
+
+  // panel 3: stars — last panel reads Done; closing ends the sequence.
+  okBtn.fire('click');
+  assert.strictEqual(title(), da['ui.tutStarsTitle'], 'stars last');
+  assert.strictEqual(okBtn.textContent, da['ui.tutorialOk'], 'last panel reads Done');
+  assert.strictEqual(seen(storage, 'stars'), '1');
+  okBtn.fire('click');
+  assert.strictEqual(root.querySelector('[data-tutorial]').hidden, true, 'Done closes the sequence');
+});
+
+test('T-057: Skip on the first panel dismisses the whole sequence and marks every queued card seen', () => {
+  const storage = fakeStorage();
+  const { root } = bootPage(script, storage, { intro: true });
+  const tut = root.querySelector('[data-tutorial]');
+  const skipBtn = root.querySelector('[data-tutorial-skip]');
+  // boot queue = welcome -> stars; Skip is on the first panel
+  assert.strictEqual(tut.hidden, false);
+  assert.strictEqual(skipBtn.hidden, false, 'Skip offered on the first panel of a multi-card queue');
+  skipBtn.fire('click');
+  assert.strictEqual(tut.hidden, true, 'Skip closes the whole sequence');
+  // every queued card — shown or not — is marked seen so it never nags again
+  assert.strictEqual(seen(storage, 'welcome'), '1');
+  assert.strictEqual(seen(storage, 'stars'), '1', 'the un-shown stars card is marked seen on Skip');
+});
+
+test('T-057: a lone applicable card reads Done immediately with no Skip', () => {
+  // welcome seen, plain campaign-1 board -> queue = [stars] only (one panel).
+  const storage = fakeStorage({ 'bunnys-word-quest-seen-welcome': '1' });
+  const { root } = bootPage(script, storage, { intro: true });
+  const da = ui('da-DK');
+  const okBtn = root.querySelector('[data-tutorial-ok]');
+  const skipBtn = root.querySelector('[data-tutorial-skip]');
+  assert.strictEqual(root.querySelector('[data-tutorial-title]').textContent, da['ui.tutStarsTitle']);
+  assert.strictEqual(okBtn.textContent, da['ui.tutorialOk'], 'a lone card reads Done, not Next');
+  assert.strictEqual(skipBtn.hidden, true, 'no Skip when there is nothing to skip past');
+  okBtn.fire('click');
+  assert.strictEqual(root.querySelector('[data-tutorial]').hidden, true, 'Done closes the lone card');
 });
 
 test('recurring banner shows when no card fires; touch wording on a coarse pointer', () => {
@@ -127,7 +179,7 @@ test('recurring banner shows when no card fires; touch wording on a coarse point
 });
 
 test('the board keyboard is guarded while a tutorial card is open', () => {
-  const { root, window } = bootPage(script, fakeStorage(), { intro: true });
+  const { window } = bootPage(script, fakeStorage(), { intro: true });
   const BWQ = window.BWQ;
   const before = BWQ.state().moves;
   const r = BWQ.solved().route;
@@ -136,9 +188,9 @@ test('the board keyboard is guarded while a tutorial card is open', () => {
     (r[1].r - r[0].r) + ',' + (r[1].c - r[0].c)];
   window._l.keydown({ key: dirKey, preventDefault: () => {} });
   assert.strictEqual(BWQ.state().moves, before, 'no move while the card is open');
-  root.querySelector('[data-tutorial-ok]').fire('click');
+  BWQ.closeTutorial(); // dismiss the whole sequence
   window._l.keydown({ key: dirKey, preventDefault: () => {} });
-  assert.strictEqual(BWQ.state().moves, before + 1, 'keys work again once the card is closed');
+  assert.strictEqual(BWQ.state().moves, before + 1, 'keys work again once the sequence is closed');
 });
 
 test('each card marks ONLY its own seen flag (no cross-contamination)', () => {

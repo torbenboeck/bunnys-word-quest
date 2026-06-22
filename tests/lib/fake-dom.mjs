@@ -206,6 +206,7 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   tutorial.appendChild(el('h2', { 'data-tutorial-title': '' }));
   tutorial.appendChild(el('div', { 'data-tutorial-art': '' }));
   tutorial.appendChild(el('p', { 'data-tutorial-text': '' }));
+  tutorial.appendChild(el('button', { 'data-tutorial-skip': '' })).hidden = true; // T-057 Skip (first panel only)
   tutorial.appendChild(el('button', { 'data-tutorial-ok': '' }));
   // T-026 hidden dev level-jump panel (triple-tap the version tag). Mirrored so the jump
   // flow + the inspect-only (no progress) contract can be unit-tested node-side.

@@ -171,13 +171,25 @@ remains available **standalone in the hub's Quiz tile** (unchanged).
   first **picture/word** itself, the **start cell**, the **3-star** idea. Each is shown **once**,
   gated by a `bunnys-word-quest-seen-<concept>` flag (so it never nags), trilingual, child-friendly.
   This is exactly how the math game introduces each operator/mechanic as it first appears.
-  Implemented (T-024) as one-line modal cards shown **at most one per level start**, in priority
-  order **welcome > wall > multiword > stars** (a card fires only when its mechanic is present this
-  level): the **welcome** card folds the first picture/word + the start cell into the level-1
-  basics, and **wall / multiword / stars** surface on their own as difficulty introduces them. The
-  banner is suppressed on a level where a card is shown (no double-teaching), and a card never
-  stacks on the rules explainer — on a cold first boot the explainer wins and the welcome card
-  defers to the next level start.
+  Implemented (T-024) as one-line modal cards, in priority order **welcome > wall > multiword >
+  stars** (a card fires only when its mechanic is present this level): the **welcome** card folds
+  the first picture/word + the start cell into the level-1 basics, and **wall / multiword / stars**
+  surface as difficulty introduces them. The banner is suppressed on a level where a card is shown
+  (no double-teaching), and a card never stacks on the rules explainer — on a cold first boot the
+  explainer wins and the cards defer to the next level start.
+- `[DECISION]` (play-test 2026-06-22, T-057 — **supersedes** "at most one card per level start")
+  When a level introduces **several** new mechanics at once, the applicable not-yet-seen cards are
+  shown as **ONE sequenced queue at the start of the level** (one closes → the next opens), mirroring
+  the math game's start-of-level tutorial rather than spreading them one-per-level. A **Next** button
+  advances through the queue (the **last** panel reads Done = `ui.tutorialOk`); a **Skip** button on
+  the **first** panel only (`ui.tutorialSkip`, trilingual; shown only when more than one card is
+  queued) dismisses the whole sequence. Each card marks its own `bunnys-word-quest-seen-<concept>`
+  flag as it appears, and closing the sequence (Skip or otherwise) marks every still-queued card seen,
+  so each card is shown **at most once ever**. The sequence **blocks play** while open, opens **only
+  at level start** (never mid-level, never stacked), preserves the T-042 once-ever gating (welcome
+  stays campaign-level-1 only) and the T-042 no-popups-on-restart rule (a replay/dev-jump passes
+  `showIntro=false`). New strings `ui.tutorialNext` / `ui.tutorialSkip` (dict-synced across all three
+  locales).
 - `[DECISION]` (play-test 2026-06-15) Add a **first-move "swipe to move" tutorial** on touch: the
   very first time the player can move, show a one-time dismissible hint (with a small swipe
   illustration/animation) — "Swipe Bunny across the letters" — gated by

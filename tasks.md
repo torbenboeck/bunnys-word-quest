@@ -10,24 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-057 **Instructional how-to-play popups: sequence them at the START of the level, one
-  after another (Round-5 #2 — CLARIFIED).** The user means the **instruction popups**
-  (Velkommen, Mure, Flere ord, Stjerner) — NOT the gameplay tip. Today they fire individually
-  and can land mid-level or stacked; they should appear **at the start of a level, one after
-  another**, the way **math-quest** does it. **Mirror math-quest's pattern**
-  (`../bunnys-math-quest/src/index.src.html` ~lines 3511-3583): `showTutorial` /
-  `tutorialAdvance` / `tutorialStep` / `TUTORIAL_PANELS` / `tutorialBodyText` — ONE sequenced
-  tutorial shown at level start, one panel at a time advanced by a **Next** button (last →
-  Done), a **Skip** on the first panel only, **blocking play** while open. **Do:** at level
-  start, collect the not-yet-seen instructional popups applicable to THIS level (gated by the
-  T-042 `bunnys-word-quest-seen-*` flags — Velkommen only campaign level 1; Mure only on the
-  first wall level; Flere ord only on the first multi-word level; Stjerner once) and present
-  them as ONE sequential queue (one closes → the next opens), each marking its seen-flag, never
-  mid-level and never stacked. Preserve T-042's once-ever gating and T-052's
-  no-popups-on-restart. **Acceptance (e2e):** a level that introduces multiple new mechanics
-  shows the popups in sequence at the start (Next advances, Skip on the first), each at most
-  once ever, never mid-play; all three locales intact. Review per CLAUDE.md.
-
 - [ ] T-052 **Boot lands on the MENU, not a resumed level (Round-5 #1).** The cold-boot
   sequence (`boot()`, ~src line 3271) runs splash → rules explainer → then drops STRAIGHT into
   a level (`playCampaign`/`playRandom`/`playPreset`); the hub sits behind the MENU button. User
@@ -95,6 +77,40 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-057 **Instructional how-to-play popups: sequence them at the START of the level, one
+      after another (Round-5 #2).** The four first-encounter cards now show as ONE sequenced queue
+      at level start (Next advances, Skip on the first, last → Done), mirroring math-quest.
+      *(Done: replaced "at most one card per level start" with a **sequenced queue**.
+      `buildTutorialQueue(level)` collects, in priority order **welcome > wall > multiword >
+      stars**, the not-yet-seen cards applicable to THIS level (welcome still gated to campaign
+      level 1 — T-042; wall/multiword only when present; stars once). `maybeShowLevelTutorial`
+      opens the queue and `renderTutorialPanel` paints one panel at a time; **`tutorialAdvance`**
+      (the primary button, label `ui.tutorialNext` until the **last** panel, then Done =
+      `ui.tutorialOk`) steps through, and a **`tutorialSkip`** button (`ui.tutorialSkip`) on the
+      **first panel only** — shown only when >1 card is queued — dismisses the whole sequence.
+      Each card marks its own `bunnys-word-quest-seen-<concept>` flag as it **renders** (so an open
+      first panel marks only itself — no cross-contamination), and **`closeTutorial` marks every
+      still-queued card seen** so Skip / an external close can never leave an unshown card to
+      re-nag ("at most once ever"). Blocks play while open (existing `[data-tutorial]` keyboard
+      guard + overlay); opens **only at level start** (presentLevel's `showIntro` path), never
+      mid-level, never stacked (defers under the cold-boot rules explainer), never on a
+      restart/dev-jump (`showIntro=false`, T-042). New trilingual `ui.tutorialNext` /
+      `ui.tutorialSkip` across INLINE_DICTS ⇄ all three `dict-*.md` (dict-sync). Pure UI —
+      engine/oracle/determinism/dict-structure untouched. New BWQ test seams
+      `tutorialAdvance`/`tutorialSkip`/`tutorialCount`/`tutorialAt`; `tests/lib/fake-dom.mjs` grew
+      the `[data-tutorial-skip]` button. Tests: ui-intro rewritten/extended — welcome opens the
+      sequence (Next→stars→Done, marks each as shown), a wall+multiword+stars level shows all three
+      in priority order as one queue, Skip-on-first dismisses + marks all seen, a lone card reads
+      Done with no Skip, keyboard guarded while open; e2e-features [11] walks the boot
+      welcome→stars sequence in the built artifact (count≥2, Skip on first, each marks seen, Done
+      closes, board plays to a win). spec/05 "Level-start intro & new-concept tutorials" gained a
+      normative T-057 `[DECISION]` (supersedes "at most one card per level start"). Gates green:
+      lint OK (39 files), 19/19 unit files, engine sweep 360/0, all 3 e2e suites 0 problems,
+      validate-assets 360/0 failures/3 dark advisories, build. Adversarial review PASS cycle 1 (no
+      blocking or actionable findings). [DECISION] entries in docs/decisions.md. Committed with
+      explicit paths only. Continuous-deploy: minor bump v0.12.0 → v0.13.0 (feature), cut via
+      `deploy.mjs` this iteration (UI change ships in index.html).)*
 
 - [x] T-050 **Menu "Quiz" → "Hangman", with difficulty + randomised, harder (row-13 #12).**
       The standalone hub tile is renamed Quiz → Hangman and now opens a Let/Mellem/Svær band
