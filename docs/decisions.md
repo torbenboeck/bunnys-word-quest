@@ -15,6 +15,30 @@ Provisional calls the loop makes under spec silence/contradiction are tagged `[P
   green until the Codex art track drops `lion.png`. Rejected Option 2 (raise the word-length ceiling)
   and Option 3 (keep SAND, re-prompt the art). T-056 rewritten in tasks.md (commit fc3e9f7); resolved
   escalation entry removed so the loop continues.
+- **T-056 (2026-06-22, FINAL — sand→hen, Option B)** Superseding the earlier sand→lion call above:
+  `lion` was found to already exist at difficulty 4 (sand→lion is unsatisfiable — ids must be unique),
+  so the human chose **Option B**: retire `sand` and add a brand-new EASY (d1) concept **`hen`** —
+  da-DK **HØNE** (4) / en-US **HEN** (3) / de-DE **HUHN** (4), all within the d1 tier length range
+  (3–4 letters; like the retired SAND=4 and many existing d1 concepts, the 4-letter forms become
+  selectable from d≥2 since `maxWordLen(d=1)=3` — regression-free, established behaviour) and verified
+  absent from the catalog. `lion` stays untouched at d4. Edited the `sand` entry in lockstep across
+  `catalog.json` (source of truth) and the inline `CATALOG` in `src/index.src.html` (catalog-sync
+  `deepStrictEqual` holds), swapped its `PICTO` emoji fallback `sand: '🏖️'` → `hen: '🐔'`
+  (PICTO ∪ PIXEL_PICTO === catalog ids stays exact), and updated the gen-image manifest
+  `assets/_src/assets.json`. Removing one d1 concept and adding one keeps the binding tier counts
+  (52/76/52) and `difficulty ∈ {1,4,9}` — `catalog.test.mjs` unchanged. **Retired sand.png** (`git rm`):
+  validate-assets fails an orphan PNG under `assets/concepts/` that no concept references, so the file
+  had to go for the gate to stay green. **[PROVISIONAL] art landed early:** the task wired the manifest
+  entry `"pending": true` expecting `hen.png` from the Codex art track later, but the track had already
+  dropped a valid `assets/concepts/hen.png` (passes the bbox-coverage + non-dark luminance gates,
+  trim-sprites reports it already good). Since the real sprite is present, I committed it with the task
+  and **dropped the `pending` flag** to match the convention of every other present sprite (pending is
+  reserved for not-yet-generated art); a stale `pending:true` on a present file is only metadata noise
+  and would mislead a future `--strict` release audit. Reverse by deleting `hen.png` + re-adding
+  `"pending": true` (the manifest would then warn-not-fail until art returns). Pure content/catalog +
+  art swap — engine/oracle/determinism/generation untouched (no fixture references `sand`; engine sweep
+  360/0 unchanged); no dict-sync obligation (catalog words are language-specific data, not INLINE_DICTS
+  UI strings). The resolved escalation entry in `docs/escalations.md` already records Option B.
 - **T-055 (2026-06-22, backtrack-allowed reminder on any earned hint)** Added a calm trilingual
   reminder (`ui.backtrackOk`) that surfaces whenever an earned hint is on screen — both the normal
   forward reveal and the T-045 dead-end escape — telling the child stepping back onto an

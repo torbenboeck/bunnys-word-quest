@@ -10,23 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-056 **Replace concept "sand" → new "hen" (Round-5 #5; escalation RESOLVED 2026-06-22).**
-  The `sand` concept (`assets/concepts/sand.png`, word SAND, difficulty 1) is a poor
-  picture-word (a pile of sand reads ambiguously). Two earlier picks failed and are in git
-  history: sandcastle words exceed the 7-letter cap, and `lion` already exists at difficulty 4.
-  **User decision (2026-06-22, Option B): replace `sand` with a NEW `hen` concept.** **Do:**
-  retire `sand` and add a `hen` concept at **difficulty 1**, words **da-DK "HØNE" / en-US "HEN"
-  / de-DE "HUHN"** (4/3/4 letters — fits the d1 ≤4 cap; verified NOT already in the catalog).
-  `lion` stays untouched at d4. Update `catalog.json` + the inline `CATALOG` (catalog-sync) +
-  the gen-image manifest (`assets/_src/assets.json`). **Counts unchanged:** removing one d1
-  concept and adding one keeps `catalog.test.mjs`'s 52/76/52 tier counts and
-  `difficulty ∈ {1,4,9}` — do NOT weaken that test. **New art required and the loop does NOT
-  generate art:** add the `hen` sprite entry marked `"pending": true` so `validate-assets`
-  passes until the **Codex art track** drops `assets/concepts/hen.png`; retire `sand.png` via
-  the art track. **Acceptance:** catalog-sync + catalog.test.mjs + validate-assets green (hen
-  pending); the three locales spell HØNE/HEN/HUHN; engine sweep + generation still green. Review
-  per CLAUDE.md. **Human/Codex follow-up:** generate `hen.png`.
-
 _Round-5 play-test fixes (live test on bunnys-word-quest.tbjensen.dk) — six queued (T-052..T-057). All earlier authored work (T-001..T-051) is Done._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
@@ -42,6 +25,35 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-056 **Replace concept "sand" → new "hen" (Round-5 #5; escalation RESOLVED 2026-06-22, Option B).**
+      The poor `sand` picture-word (d1, SAND/SAND/SAND) is retired and replaced in-place by a new
+      `hen` concept (d1, HØNE/HEN/HUHN).
+      *(Done: edited the `sand` entry in lockstep across `catalog.json` (source of truth) and the
+      inline `CATALOG` in `src/index.src.html` to `{ id:'hen', image:assets/concepts/hen.png,
+      difficulty:1, tags:['animal'], words: da-DK HØNE / en-US HEN / de-DE HUHN }` — `catalog.test.mjs`'s
+      `deepStrictEqual` catalog-sync holds. Swapped the `PICTO` emoji fallback `sand: '🏖️'` → `hen: '🐔'`
+      so `PICTO ∪ PIXEL_PICTO === catalog ids` stays exact (the build also gave `beach`, which had
+      shared 🏖️ via the same obfuscated string ref, its own independent ref — verified in index.html).
+      Updated the gen-image manifest `assets/_src/assets.json` (sand→hen entry). **Removing one d1 and
+      adding one keeps the binding tier counts (52/76/52) + `difficulty ∈ {1,4,9}`** — `catalog.test.mjs`
+      untouched; `hen` verified absent elsewhere, `lion` untouched at d4. HØNE(4)/HEN(3)/HUHN(4) all fit
+      the d1 tier range 3–4 (the 4-letter forms become selectable from d≥2 since `maxWordLen(d=1)=3` —
+      identical to retired SAND, regression-free). **Retired `sand.png`** via `git rm` (validate-assets
+      fails an orphan PNG no concept references). **Art landed early:** the Codex art track had already
+      dropped a valid `assets/concepts/hen.png` (passes the bbox-coverage + non-dark luminance gates;
+      trim-sprites reports it already good), so it's committed with the task and the manifest carries NO
+      `pending` flag — matching every other present sprite ([PROVISIONAL] in docs/decisions.md; reverse
+      = delete hen.png + re-add `"pending":true`). Pure content/catalog + art swap —
+      engine/oracle/determinism/generation untouched (no fixture references `sand`); no dict-sync
+      obligation (catalog words are locale-specific data, not INLINE_DICTS UI strings). Gates green:
+      lint OK (39 files), `node --test` 19/19 test files (0 fail), build v0.16.0, engine sweep 360/0,
+      all 3 e2e suites 0 problems, validate-assets 360 entries / 0 failures / 3 dark-sprite advisories
+      (0 pending — hen present). Adversarial review PASS cycle 1 (no blocking findings; folded its one
+      non-blocking doc-wording note — the "d1 ≤4 cap" phrasing clarified to the tier range). [PROVISIONAL]
+      entry in docs/decisions.md; resolved escalation recorded in docs/escalations.md. Committed with
+      explicit paths only. Continuous-deploy: patch bump v0.16.0 → v0.16.1 (content fix), cut via
+      `deploy.mjs` this iteration.)*
 
 - [x] T-055 **Hints should tell the player backtracking is allowed (Round-5 #4).** Any earned
       hint now also surfaces a calm trilingual reminder that the bunny may step back onto cells it

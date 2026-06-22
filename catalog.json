@@ -158,16 +158,16 @@
       ]
     },
     {
-      "id": "sand",
-      "image": "assets/concepts/sand.png",
+      "id": "hen",
+      "image": "assets/concepts/hen.png",
       "words": {
-        "da-DK": "SAND",
-        "en-US": "SAND",
-        "de-DE": "SAND"
+        "da-DK": "HØNE",
+        "en-US": "HEN",
+        "de-DE": "HUHN"
       },
       "difficulty": 1,
       "tags": [
-        "nature"
+        "animal"
       ]
     },
     {
