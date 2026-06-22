@@ -23,6 +23,15 @@ the locale-neutral project id `bunnys-word-quest` (used for repo, build artifact
 overlay drawn on top of the board** — exactly like Bunny's Math Quest. Pressing MENU leaves the
 play screen and shows the hub; choosing a mode enters the play screen. (Only the **Rules**
 explainer is an overlay — that's intended.)
+`[DECISION]` (play-test 2026-06-22, T-052 — **supersedes** the earlier "boot goes straight into
+play / resumes the persisted mode at its remembered position") A **cold boot lands on the MENU/hub**,
+not a resumed level. After the splash, the hub is the landing screen (the rules explainer, when not
+opted out, opens **over** the hub; closing it reveals the hub, never a board). The remembered
+position stays one tap away on the hub's **Campaign tile** ("Fortsæt" — it resumes
+`progress.campaignCurrent`); Preset and Random are re-entered from their own hub tiles (free-access
+picker / fresh in-band draw), and the standalone Hangman from its band selector. The boot no longer
+auto-presents any level, so a returning player always starts on the menu rather than being dropped
+mid-game.
 - **Campaign** — `d = 1..∞` (UNBOUNDED — the upper bound is the infinity glyph U+221E,
   not a digit; there is no last campaign level); clear `d` → unlock `d+1`; remembers
   position. Deterministic per `d`.

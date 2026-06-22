@@ -52,9 +52,10 @@ test('first boot: campaign d=1, spec/05 progress shape persisted, version stampe
 test('T-027: the hub is its OWN full screen — MENU leaves the play screen, a mode returns to it', () => {
   const storage = fakeStorage();
   const { root, menuBtn, hub, playScreen } = bootPage(script, storage);
-  // boot resumes play directly: the play screen is visible, the hub hidden (spec/05).
-  assert.strictEqual(playScreen.hidden, false, 'boot shows the play screen');
-  assert.strictEqual(hub.hidden, true, 'the hub is hidden until MENU');
+  // T-052: a cold boot lands on the hub; bootPage's default enterPlay resumes into campaign
+  // play (the "Fortsæt" tile), so here the play screen is visible and the hub hidden.
+  assert.strictEqual(playScreen.hidden, false, 'after resuming into play the play screen is visible');
+  assert.strictEqual(hub.hidden, true, 'the hub is hidden once a mode is entered');
   // the hub markup is a dedicated screen, NOT a translucent .overlay over the board
   // (asserted on the real source — the fake DOM keys hub flow off [data-hub], not the class).
   assert.match(html, /class="hub-screen" data-hub/, 'the hub element is a .hub-screen');
@@ -95,7 +96,7 @@ test('campaign: win unlocks d+1, NEXT advances + persists, reboot resumes the po
     'campaign level is the pure function of (d, locale)');
 });
 
-test('preset: MENU opens the hub, the 1..36 grid gives free access, reboot resumes', () => {
+test('preset: MENU opens the hub, the 1..36 grid gives free access, reboot lands on the hub (T-052)', () => {
   const storage = fakeStorage();
   const { window, root, menuBtn, hub } = bootPage(script, storage);
   menuBtn.fire('click');
@@ -115,13 +116,21 @@ test('preset: MENU opens the hub, the 1..36 grid gives free access, reboot resum
   const p = readProgress(storage);
   assert.strictEqual(p.mode, 'preset');
   assert.strictEqual(p.presetCurrent, 5);
-  const page2 = bootPage(script, storage);
-  assert.strictEqual(page2.window.BWQ.level().d, 5, 'reboot resumes the preset level');
+  // T-052: a fresh boot lands on the HUB, not the resumed preset level; the preset position
+  // is still remembered, and re-tapping it in the picker returns to it (free access).
+  const page2 = bootPage(script, storage, { enterPlay: false });
+  assert.strictEqual(page2.hub.hidden, false, 'reboot lands on the hub (T-052), not a play board');
+  assert.strictEqual(page2.playScreen.hidden, true, 'no play board behind the hub on a fresh boot');
+  assert.strictEqual(readProgress(storage).presetCurrent, 5, 'the preset position is remembered across the reboot');
+  page2.menuBtn.fire('click');
+  page2.root.querySelector('[data-mode-preset]').fire('click');
+  page2.root.querySelector('[data-preset-grid]').children[4].fire('click');
+  assert.strictEqual(page2.window.BWQ.level().d, 5, 'the picker re-enters preset d=5 after the reboot');
 });
 
-test('random (T-048): a band tile starts a fresh in-band level; randomRef replays it on reboot/retry, NEXT redraws in-band', () => {
+test('random (T-048): a band tile starts a fresh in-band level; retry replays it, NEXT redraws in-band, reboot lands on the hub (T-052)', () => {
   const storage = fakeStorage();
-  const { window, root, menuBtn } = bootPage(script, storage);
+  const { window, root, menuBtn, retryBtn, nextBtn } = bootPage(script, storage);
   menuBtn.fire('click');
   root.querySelector('[data-mode-random]').fire('click');
   // Three band tiles, gentlest-first, labelled from the dict (da-DK Let/Mellem/Svær).
@@ -140,18 +149,21 @@ test('random (T-048): a band tile starts a fresh in-band level; randomRef replay
   assert.strictEqual(BWQ.level().d, ref.d);
   assert.deepStrictEqual(BWQ.level(), BWQ.genLevel(ref.d, ref.seed, 'da-DK'),
     'the drawn level is genLevel(d, seed, locale) — seed drawn outside the engine');
-  // Reboot replays the SAME drawn board (randomRef is the resume point)...
-  const page2 = bootPage(script, storage);
-  assert.deepStrictEqual(page2.window.BWQ.level(), BWQ.level(), 'reboot replays the drawn level');
-  // ...retry stays on it...
-  page2.retryBtn.fire('click');
-  assert.deepStrictEqual(page2.window.BWQ.level(), BWQ.level(), 'retry replays the drawn level');
-  assert.strictEqual(page2.window.BWQ.state().moves, 0, 'retry resets the run');
+  // Retry stays on the SAME drawn board (randomRef is the in-level resume point)...
+  const drawn = BWQ.level();
+  retryBtn.fire('click');
+  assert.deepStrictEqual(BWQ.level(), drawn, 'retry replays the drawn level');
+  assert.strictEqual(BWQ.state().moves, 0, 'retry resets the run');
   // ...and NEXT draws a fresh level, still inside the remembered band.
-  withRandom(0.25, () => page2.nextBtn.fire('click'));
+  withRandom(0.25, () => nextBtn.fire('click'));
   const ref2 = readProgress(storage).randomRef;
   assert.notStrictEqual(ref2.seed, ref.seed, 'NEXT draws a fresh seed');
   assert.ok(ref2.d >= 5 && ref2.d <= 10, 'the fresh draw stays in the medium band');
+  // T-052: a fresh boot lands on the HUB (no auto-resume of the drawn level); the chosen
+  // band is remembered, and the Random hub tile deals a fresh in-band level on demand.
+  const page2 = bootPage(script, storage, { enterPlay: false });
+  assert.strictEqual(page2.hub.hidden, false, 'reboot lands on the hub (T-052), not the drawn board');
+  assert.strictEqual(readProgress(storage).randomBand, 'medium', 'the chosen band is remembered across the reboot');
 });
 
 test('random (T-048): each band yields a level in its own d-range', () => {
@@ -324,6 +336,46 @@ test('T-038: restarting a dev-jumped level stays an inspection (no progress unlo
   assert.strictEqual(BWQ.devJumped(), true, 'restart keeps the inspection flag (no real entry)');
   assert.strictEqual(readProgress(storage).campaignReached, 1,
     'an inspected level never unlocks campaign progress, even after restart');
+});
+
+// T-052 (spec/05, supersedes "boot goes straight into play"): a cold boot lands on the
+// MENU/hub, NOT a resumed level. The play screen is hidden, no level is present, and the
+// remembered position is reachable from the hub's Campaign ("Fortsæt") tile.
+test('T-052: a cold boot lands on the hub (no auto-resumed level); Fortsæt resumes the position', () => {
+  // A returning player who left off at campaign d=4.
+  const storage = fakeStorage({
+    [PROGRESS_KEY]: JSON.stringify({
+      mode: 'campaign', campaignReached: 4, campaignCurrent: 4,
+      presetCurrent: 1, randomBand: 'easy', hangmanBand: 'easy', randomRef: null
+    })
+  });
+  // enterPlay:false exercises the RAW boot — no harness "tap Fortsæt" afterwards.
+  const { window, root, hub, playScreen } = bootPage(script, storage, { enterPlay: false });
+  assert.strictEqual(hub.hidden, false, 'cold boot ends on the hub');
+  assert.strictEqual(playScreen.hidden, true, 'no play board behind the hub');
+  assert.strictEqual(window.BWQ.level(), null, 'no level is presented at boot');
+  assert.strictEqual(root.querySelector('[data-hub-main]').hidden, false, 'the hub shows its mode tiles');
+  // The Campaign tile is the "Fortsæt" resume — it returns to the remembered position.
+  assert.strictEqual(root.querySelector('[data-mode-campaign]').querySelector('.card-title').textContent,
+    'KAMPAGNE · BANE 4', 'the Campaign tile shows the remembered position');
+  root.querySelector('[data-mode-campaign]').fire('click');
+  assert.strictEqual(hub.hidden, true, 'Fortsæt leaves the hub for the play screen');
+  assert.strictEqual(playScreen.hidden, false, 'Fortsæt shows the play board');
+  assert.strictEqual(window.BWQ.level().d, 4, 'Fortsæt resumes the persisted campaign position');
+});
+
+// T-052: the rules explainer (when not opted out) opens OVER the hub on a cold boot, so
+// closing it reveals the hub — never a play board.
+test('T-052: the rules explainer opens over the hub on a cold boot; closing it reveals the hub', () => {
+  const storage = fakeStorage(); // not opted out -> rules auto-show
+  const { window, hub, playScreen, rules } = bootPage(script, storage, { firstRun: true, enterPlay: false });
+  assert.strictEqual(rules.hidden, false, 'the explainer auto-shows on a cold boot');
+  assert.strictEqual(hub.hidden, false, 'the hub is the screen behind the explainer (not a board)');
+  assert.strictEqual(playScreen.hidden, true, 'no play board behind the explainer');
+  window.BWQ.closeRules();
+  assert.strictEqual(hub.hidden, false, 'closing the explainer reveals the hub');
+  assert.strictEqual(playScreen.hidden, true, 'closing the explainer never drops the child onto a board');
+  assert.strictEqual(window.BWQ.level(), null, 'still no level presented after the explainer closes');
 });
 
 test('T-015 polish shell: localized mode cards, overlay brand line, dev-empty version tag', () => {

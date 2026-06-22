@@ -541,7 +541,9 @@
     </div>
   </div>
   <!-- Mode hub (T-008): Campaign / Preset (1..36 picker) / Random + language menu
-       (spec/05 Modes). It sits BEHIND the MENU button — boot resumes play directly.
+       (spec/05 Modes). T-052: this is the BOOT LANDING screen — a cold boot opens the hub
+       (rules explainer over it, if not opted out), so the child starts on the menu and taps
+       a tile to play (Campaign = "Fortsæt", resume the remembered position).
        T-027: its OWN full screen (.hub-screen, opaque), not a translucent .overlay over
        the board — openHub hides the play screen so MENU truly leaves it. -->
   <div class="hub-screen" data-hub hidden>
@@ -1902,8 +1904,10 @@ function migrateLocalStorage() {
 // last-chosen Random difficulty tier ('easy'|'medium'|'hard'), superseding the old numeric
 // randomMin. hangmanBand (T-050) is the same tier for the standalone Hangman quiz tile —
 // it is NOT a play mode, so it has no randomRef and never sets progress.mode. randomRef
-// remembers Random mode's last drawn level so reload (and retry) replays the SAME board;
-// NEXT draws a fresh one.
+// remembers Random mode's last drawn level: within a session, retry replays the SAME board
+// (from the live game state) and a mid-game language switch re-presents it in the new locale;
+// NEXT draws a fresh one. T-052: a reload/cold boot no longer auto-resumes it — boot lands on
+// the hub, so randomRef is not read at boot (the Random tile deals a fresh in-band level).
 function defaultProgress() {
   return { mode: 'campaign', campaignReached: 1, campaignCurrent: 1,
            presetCurrent: 1, randomBand: 'easy', hangmanBand: 'easy', randomRef: null };
@@ -3336,20 +3340,17 @@ function showSplash() {
     // the child UNticked "show rules at startup" inside the overlay (T-028). Opened BEFORE the level
     // present so the T-024 first-encounter tutorial defers under it (no modal stacking on
     // a cold boot); the board still renders behind both.
+    // T-052 (spec/05, SUPERSEDES "boot goes straight into play"): a cold boot lands on the
+    // MENU/hub, NOT a resumed level — the hub is now the landing screen, not something the
+    // child has to dig out from behind the MENU button. Open the rules explainer (unless
+    // opted out) BEFORE openHub so its no-stacking guard — which refuses to open while the
+    // hub already shows — still passes; openHub then renders the hub BEHIND the overlay
+    // (hub z-index 5 < .overlay z-index 10), so closing the rules reveals the hub rather
+    // than a board. Resume stays one tap away on the hub's Campaign tile ("Fortsæt" —
+    // playCampaign(progress.campaignCurrent), the remembered position); Preset/Random/Hangman
+    // keep their own persisted position/band, reached through their hub tiles.
     if (!rulesOptedOut()) openRules();
-    // Resume the persisted mode at its remembered position — the hub sits BEHIND the
-    // MENU button (spec/05), so boot goes straight back into play.
-    if (progress.mode === 'random' && progress.randomRef) {
-      const ref = progress.randomRef;
-      if (ref.locale !== LANG) { ref.locale = LANG; saveProgress(); } // lang changed since the draw
-      startLevel(ref.d, ref.seed);
-    } else if (progress.mode === 'random') {
-      playRandom();
-    } else if (progress.mode === 'preset') {
-      playPreset(progress.presetCurrent);
-    } else {
-      playCampaign(progress.campaignCurrent);
-    }
+    openHub();
   } catch (e) {
     const status = $('[data-status]');
     status.hidden = false;

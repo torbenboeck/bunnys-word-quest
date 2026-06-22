@@ -51,7 +51,8 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { problems++; cons
 
 const b = await chromium.launch({ headless: true });
 
-async function fresh(initScript, { splash = false, firstRun = false, intro = false } = {}) {
+async function fresh(initScript, { splash = false, firstRun = false, intro = false,
+                                   enterPlay = !splash && !firstRun } = {}) {
   const ctx = await b.newContext();
   const p = await ctx.newPage();
   const errs = [];
@@ -77,6 +78,13 @@ async function fresh(initScript, { splash = false, firstRun = false, intro = fal
   // splash run: return at domcontentloaded (ms after the boot script parses), so the
   // first evaluate can never lose the race against the splash's 2.8s dismissal timer
   await p.goto(URL, splash ? { waitUntil: 'domcontentloaded' } : undefined);
+  // T-052: a cold boot now lands on the MENU/hub, NOT a resumed level. Most feature sections
+  // want a playable board, so by default resume into campaign play right after boot — the real
+  // "Fortsæt" gesture (closeHub + playCampaign at the remembered position). The splash / firstRun
+  // opt-ins keep the raw cold-boot landing; section [1] asserts the landing with { enterPlay: false }.
+  if (enterPlay) {
+    await p.evaluate(() => { window.BWQ.closeHub(); window.BWQ.playCampaign(window.BWQ.progress().campaignCurrent); });
+  }
   return { ctx, p, errs };
 }
 
@@ -114,23 +122,39 @@ const solveQuiz = (p) => p.evaluate(() => {
   };
 });
 
-/* ---- 1. first boot: branding + campaign level 1, no stored state ---- */
+/* ---- 1. first boot (T-052): lands on the MENU/hub, NOT a play board; Fortsæt resumes ---- */
 {
-  console.log('[1] first boot');
-  const { ctx, p, errs } = await fresh();
+  console.log('[1] first boot lands on the hub (T-052)');
+  // enterPlay:false exercises the RAW cold boot — no harness "tap Fortsæt" afterwards.
+  const { ctx, p, errs } = await fresh(null, { enterPlay: false });
   const st = await p.evaluate(() => ({
     title: document.title,
     h1: document.querySelector('[data-app-name]').textContent,
     lang: document.documentElement.lang,
-    badge: document.querySelector('[data-level]').textContent,
-    mode: window.BWQ.progress().mode,
-    words: window.BWQ.level().words.length
+    hubShown: !document.querySelector('[data-hub]').hidden,
+    playHidden: document.querySelector('[data-play-screen]').hidden,
+    tilesShown: !document.querySelector('[data-hub-main]').hidden,
+    level: window.BWQ.level(),
+    campaignTile: document.querySelector('[data-mode-campaign] .card-title').textContent
   }));
   ok(st.title === 'Bunnys Sprogeventyr' && st.h1 === 'Bunnys Sprogeventyr',
     `da-DK store name in title + header (got "${st.title}")`);
   ok(st.lang === 'da', 'html lang follows the locale');
-  ok(st.mode === 'campaign' && st.badge === 'BANE 1', `boots into campaign level 1 (badge "${st.badge}")`);
-  ok(st.words >= 1, 'a level is on screen');
+  ok(st.hubShown && st.playHidden && st.tilesShown,
+    'cold boot ends on the hub (mode tiles up), not a play board (T-052)');
+  ok(st.level === null, 'no level is presented at boot');
+  ok(st.campaignTile === 'KAMPAGNE · BANE 1', `the Campaign "Fortsæt" tile shows the remembered position (got "${st.campaignTile}")`);
+  // Fortsæt: tapping the Campaign tile resumes the persisted position (campaign level 1 here).
+  await p.click('[data-mode-campaign]');
+  const resumed = await p.evaluate(() => ({
+    hubHidden: document.querySelector('[data-hub]').hidden,
+    badge: document.querySelector('[data-level]').textContent,
+    mode: window.BWQ.progress().mode,
+    words: window.BWQ.level().words.length
+  }));
+  ok(resumed.hubHidden && resumed.mode === 'campaign' && resumed.badge === 'BANE 1',
+    `Fortsæt resumes campaign level 1 (badge "${resumed.badge}")`);
+  ok(resumed.words >= 1, 'a level is on screen after Fortsæt');
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }
@@ -398,28 +422,34 @@ const solveQuiz = (p) => p.evaluate(() => {
 
 /* ---- 6. persistence across a reload ---- */
 {
-  console.log('[6] reload resume');
+  console.log('[6] reload lands on the hub; position remembered, Fortsæt resumes (T-052)');
   const { ctx, p, errs } = await fresh();
-  await p.evaluate(() => window.BWQ.playPreset(5));
-  await p.reload();
-  const preset = await p.evaluate(() => ({
-    mode: window.BWQ.progress().mode, d: window.BWQ.progress().presetCurrent,
-    badge: document.querySelector('[data-level]').textContent
+  // Clear campaign level 1 (unlocks d=2), advance to it, then visit a preset level — the
+  // campaign position (2) stays remembered even while preset is the active mode.
+  await winLevel(p);
+  await p.evaluate(() => { window.BWQ.playCampaign(2); window.BWQ.playPreset(5); });
+  await p.reload(); // a reload re-runs boot -> T-052 lands on the hub, not a resumed level
+  const afterReload = await p.evaluate(() => ({
+    hubShown: !document.querySelector('[data-hub]').hidden,
+    playHidden: document.querySelector('[data-play-screen]').hidden,
+    level: window.BWQ.level(),
+    mode: window.BWQ.progress().mode,
+    presetCurrent: window.BWQ.progress().presetCurrent,
+    campaignCurrent: window.BWQ.progress().campaignCurrent
   }));
-  ok(preset.mode === 'preset' && preset.d === 5 && preset.badge === 'BANE 5',
-    `reload resumes preset level 5 (badge "${preset.badge}")`);
-
-  await p.evaluate(() => window.BWQ.playRandom());
-  const drawn = await p.evaluate(() => ({
-    ref: window.BWQ.progress().randomRef, cells: window.BWQ.level().cells
+  ok(afterReload.hubShown && afterReload.playHidden && afterReload.level === null,
+    'reload lands on the hub, not a resumed board (T-052)');
+  ok(afterReload.presetCurrent === 5 && afterReload.campaignCurrent === 2,
+    'the persisted positions survive the reload (preset 5, campaign 2)');
+  // Fortsæt (the real Campaign tile) resumes the remembered campaign position.
+  await p.click('[data-mode-campaign]');
+  const resumed = await p.evaluate(() => ({
+    hubHidden: document.querySelector('[data-hub]').hidden,
+    badge: document.querySelector('[data-level]').textContent,
+    mode: window.BWQ.progress().mode
   }));
-  await p.reload();
-  const replayed = await p.evaluate(() => ({
-    ref: window.BWQ.progress().randomRef, cells: window.BWQ.level().cells
-  }));
-  ok(replayed.ref.d === drawn.ref.d && replayed.ref.seed === drawn.ref.seed &&
-     JSON.stringify(replayed.cells) === JSON.stringify(drawn.cells),
-    `reload replays the SAME random board (d=${drawn.ref.d} seed=${drawn.ref.seed})`);
+  ok(resumed.hubHidden && resumed.mode === 'campaign' && resumed.badge === 'BANE 2',
+    `Fortsæt resumes the remembered campaign position (badge "${resumed.badge}")`);
   ok(errs.length === 0, 'no page errors');
   await ctx.close();
 }
@@ -563,6 +593,9 @@ const solveQuiz = (p) => p.evaluate(() => {
   await p.reload();
   ok(!(await p.evaluate(() => !document.querySelector('[data-rules-overlay]').hidden)),
     'opted out: no auto-show on the next start');
+  // T-052: an opted-out reload lands on the hub; the Rules book icon is a play-screen control,
+  // so enter play first (tap Fortsæt) — exactly as a child would before reopening the rules.
+  await p.click('[data-mode-campaign]');
   await p.click('[data-rules]');
   const reopened = await p.evaluate(() => ({
     shown: !document.querySelector('[data-rules-overlay]').hidden,

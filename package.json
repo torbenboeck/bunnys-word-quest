@@ -1,6 +1,6 @@
 {
   "name": "bunnys-word-quest",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Bunny's Word Quest — a calm pixel-art grid word game. Single self-contained HTML file, built + obfuscated.",
   "private": true,
   "scripts": {

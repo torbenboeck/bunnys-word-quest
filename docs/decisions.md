@@ -4,6 +4,25 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-052 (2026-06-22, boot lands on the MENU not a resumed level)** **Reverses the prior
+  "boot goes straight into play / resumes the persisted mode at its remembered position" rule
+  (Round-5 play-test #1, user call).** `boot()` now calls `openHub()` instead of
+  `playCampaign/playPreset/playRandom`-resuming, so a cold boot ends on the mode-hub. The rules
+  explainer (when not opted out) is opened **before** `openHub()` so its no-stacking guard (which
+  refuses while the hub shows) still passes; the hub then renders behind it (hub `z-index:5` <
+  `.overlay` `z-index:10`), so closing the explainer reveals the hub, never a board. Resume stays
+  one tap away on the Campaign tile ("Fortsæt" → `playCampaign(progress.campaignCurrent)`); Preset/
+  Random/Hangman keep their own persisted position/band reached via their tiles. spec/05 "Modes"
+  gained the normative `[DECISION]` (supersedes the implied boot-resume). **randomRef is now only a
+  within-session resume point** (retry replays from the live game state; a mid-game language switch
+  re-presents it) — it is no longer read at boot, but is kept in the persisted shape (unchanged
+  migration/shape). **Test-harness consequence:** the fake-dom `bootPage` and the e2e `fresh()`
+  helper grew an `enterPlay` flag (default on, off for the cold-boot/splash/rules opt-ins) that, after
+  boot, fires the Campaign "Fortsæt" tile so the dozens of in-level flow tests still start on a board
+  — modelling the real "land on the hub, tap a tile" gesture; the ui-modes preset/random "reboot
+  resumes" tests and e2e [1]/[6] were rewritten to assert the hub landing + Fortsæt resume.
+  **Reverse:** restore the mode-resume `if` block in `boot()` (drop `openHub()`), revert the spec/05
+  `[DECISION]`, and remove the `enterPlay` harness flag.
 - **T-039 (2026-06-18, per-locale PWA manifest names)** **`short_name` and `description` are
   dict-driven, not manifest literals.** The task left two calls to the implementer: (1) `short_name`
   — add a `meta.shortName` dict field or keep per-locale literals in the manifest files; (2)

@@ -10,17 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-052 **Boot lands on the MENU, not a resumed level (Round-5 #1).** The cold-boot
-  sequence (`boot()`, ~src line 3271) runs splash → rules explainer → then drops STRAIGHT into
-  a level (`playCampaign`/`playRandom`/`playPreset`); the hub sits behind the MENU button. User
-  wants: after the splash + rules, land on the **menu (hub)**. **Do:** after the rules close (or
-  immediately when opted out), call `openHub()` instead of auto-resuming; the rules explainer
-  now opens over the hub; keep resume reachable via the menu's **Fortsæt/Continue** tile (it
-  already reads `bunnys-word-quest-last`). This **overrides spec/05's `[DECISION]` "boot goes
-  straight into play"** — update spec/05 + log the reversal in docs/decisions.md. **Acceptance
-  (e2e):** cold boot (`BWQ_SKIP_SPLASH`) ends on the hub, not a play board; Fortsæt resumes the
-  persisted position. Review per CLAUDE.md.
-
 - [ ] T-053 **Quiz/hangman difficulty must scale — more letters as it gets harder (Round-5
   #6).** `QUIZ_DISTRACTORS` is a fixed **3** (src ~line 1606), so every hangman round offers the
   same tiny letter set — easy throughout. **Do:** make the number of letter choices grow with
@@ -77,6 +66,42 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-052 **Boot lands on the MENU, not a resumed level (Round-5 #1).** A cold boot now ends on
+      the mode-hub; the remembered position is one tap away on the Campaign "Fortsæt" tile.
+      *(Done: `boot()` no longer resumes the persisted mode into a level — the
+      `playCampaign/playPreset/playRandom` resume block was replaced with `openHub()`. The rules
+      explainer (when not opted out) is opened **before** `openHub()` so its no-stacking guard —
+      which refuses to open while the hub shows — still passes; `openHub` then renders the hub
+      BEHIND the overlay (hub `z-index:5` < `.overlay` `z-index:10`), so closing the explainer
+      reveals the hub, never a board. Resume stays reachable from the hub tiles: **Campaign =
+      "Fortsæt"** (`playCampaign(progress.campaignCurrent)`, the remembered position); Preset/Random/
+      Hangman re-enter from their own tiles (free-access picker / fresh in-band draw / band selector).
+      No level is generated at boot — **determinism untouched** (generation happens only on a tile
+      tap); no new strings (reuses existing tiles/labels), so **no dict-sync obligation**. `randomRef`
+      is now a within-session resume point only (retry replays from the live game state; a mid-game
+      language switch re-presents it) — not read at boot, but kept in the persisted shape (migration/
+      shape unchanged). spec/05 "Modes" gained the normative `[DECISION]` (supersedes the implied
+      "boot goes straight into play"); the reversal is logged in docs/decisions.md. **Test-harness
+      change:** the fake-dom `bootPage` and the e2e `fresh()` helper grew an `enterPlay` flag (default
+      on; off for the splash/firstRun cold-boot opt-ins) that, after boot, fires the Campaign tile so
+      the dozens of in-level flow tests still start on a board — a faithful model of "land on the hub,
+      tap Fortsæt." e2e-play / e2e-mobile leave the hub explicitly after boot before driving keyboard/
+      touch (the input guard ignores both while the hub is up). Tests: two new ui-modes tests pin the
+      raw boot-lands-on-hub (`{enterPlay:false}`, `level()===null`, play screen hidden, Campaign tile
+      reads the remembered position, Fortsæt resumes) and the rules-over-hub cold boot (closing it
+      reveals the hub, never a board); the ui-modes preset/random "reboot resumes" tests were rewritten
+      to assert the hub landing + remembered position; ui-rules tests 4/5 leave the hub before using
+      the play-screen Rules icon; e2e-features [1] rewritten to the cold-boot hub landing + Fortsæt
+      resume, [6] rewritten to reload-lands-on-hub + remembered positions + Fortsæt, [9] enters play
+      before the Rules-icon reopen. Gates green: lint OK (39 files), `node --test` 19/19 test files
+      (0 fail), build v0.14.0, engine sweep unaffected (no engine change), all 3 e2e suites 0 problems,
+      validate-assets 360/0 failures/3 dark advisories. Adversarial review PASS cycle 1 (no blocking/
+      actionable findings; two non-blocking observations — T-057 shipped before T-052 out of numeric
+      order [version line still monotonic], and randomRef-kept-but-unread-at-boot [intentional,
+      documented]). [DECISION] entry in docs/decisions.md. Committed with explicit paths only.
+      Continuous-deploy: minor bump v0.13.0 → v0.14.0 (feature), cut via `deploy.mjs` this iteration
+      (UI change ships in index.html).)*
 
 - [x] T-057 **Instructional how-to-play popups: sequence them at the START of the level, one
       after another (Round-5 #2).** The four first-encounter cards now show as ONE sequenced queue

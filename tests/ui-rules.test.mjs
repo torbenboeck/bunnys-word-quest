@@ -90,6 +90,9 @@ test('show-at-startup checkbox: localized label, persists on change, re-ticking 
   assert.strictEqual(storage.getItem(OPTOUT_KEY), null, 're-ticking removes the key');
   // de-DE re-render localizes the label too
   root.querySelector('[data-rules-close]').fire('click');
+  // T-052: a cold boot lands on the hub with the explainer over it; the Rules icon that
+  // re-opens it lives on the play screen, so leave the hub (as the child would) first.
+  window.BWQ.closeHub();
   window.BWQ.setLang('de-DE');
   window.BWQ.openRules();
   assert.strictEqual(label.textContent, INLINE_DICTS['de-DE'].ui['ui.rulesAtStart'],
@@ -98,8 +101,11 @@ test('show-at-startup checkbox: localized label, persists on change, re-ticking 
 
 test('opted out: no auto-show at boot; the book icon still reopens it, tick mirrored', () => {
   const storage = fakeStorage({ [OPTOUT_KEY]: '1' });
-  const { root, rules, rulesBtn } = bootPage(script, storage, { firstRun: true });
+  const { window, root, rules, rulesBtn } = bootPage(script, storage, { firstRun: true });
   assert.strictEqual(rules.hidden, true, 'no auto-show once opted out');
+  // T-052: boot lands on the hub; the Rules icon is a play-screen control, so leave the hub
+  // (the child taps a mode tile) before re-opening the explainer from the icon.
+  window.BWQ.closeHub();
   rulesBtn.fire('click');
   assert.strictEqual(rules.hidden, false, 're-openable any time from the icon (c)');
   assert.strictEqual(root.querySelector('[data-rules-atstart]').checked, false,

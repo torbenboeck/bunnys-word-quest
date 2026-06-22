@@ -33,6 +33,11 @@ await p.addInitScript(() => {
   try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
 });
 await p.goto(URL);
+// T-052: a cold boot lands on the MENU/hub, which owns the keyboard (the input guard ignores
+// keys while the hub is open). The sections below enter levels programmatically via
+// window.BWQ.play*() — which do NOT close the hub — so leave the hub for the play screen once,
+// up front (as a player would by tapping a mode tile). play*() never re-opens it.
+await p.evaluate(() => window.BWQ.closeHub());
 
 // The 8-dir key map mirrors bindInput(): arrows/WASD orthogonal + QEZC diagonals.
 const KEY8 = {

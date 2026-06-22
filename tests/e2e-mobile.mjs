@@ -52,6 +52,10 @@ for (const ph of phones) {
     try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
   });
   await p.goto(URL);
+  // T-052: a cold boot lands on the MENU/hub, which covers the board and owns taps. This suite
+  // drives the board by tapping, so resume into campaign play up front — the real "Fortsæt"
+  // gesture (closeHub + playCampaign at the remembered position); play*() never re-opens the hub.
+  await p.evaluate(() => { window.BWQ.closeHub(); window.BWQ.playCampaign(window.BWQ.progress().campaignCurrent); });
   console.log(`\n=== ${ph.name} ===`);
 
   // 1) boot (campaign 1) — page never overflows horizontally
@@ -442,6 +446,9 @@ for (const vp of [
     try { localStorage.setItem('bunnys-word-quest-rules-optout', '1'); } catch { /* storage may be unavailable */ }
   });
   await p.goto(URL);
+  // T-052: leave the boot hub for the play screen (the picture row lives in the play screen,
+  // hidden while the hub is up) before measuring layout.
+  await p.evaluate(() => window.BWQ.closeHub());
   // pick the hardest Random band (T-048) so the draw lands on the biggest boards (d up to
   // 18 → the 12×12 cap), the surface where the T-047 picture-row overflow showed.
   await p.evaluate(() => window.BWQ.playRandom('hard'));

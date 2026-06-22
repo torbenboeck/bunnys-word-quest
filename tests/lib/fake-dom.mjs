@@ -105,7 +105,15 @@ export function fakeStorage(init = {}) {
 // The rules explainer auto-shows on EVERY boot (T-020) — pre-suppressed by default
 // (rules-optout seeded) so every existing flow test starts on a bare board; pass
 // { firstRun: true } to exercise the real cold-storage boot path.
-export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = false, intro = false } = {}) {
+//
+// T-052: a cold boot now lands on the MENU/hub, NOT a resumed level. To keep the dozens of
+// in-level flow tests on a board, bootPage by default resumes into campaign play AFTER boot
+// by firing the hub's Campaign tile — the real "Fortsæt" gesture (closeHub + playCampaign at
+// the remembered position). Pass { enterPlay: false } to assert the raw boot-lands-on-hub
+// behaviour (the hub showing, no level present). enterPlay defaults off on a cold-boot
+// rules test ({ firstRun: true }), where the point is the rules-over-hub landing itself.
+export function bootPage(scriptSource, storage = fakeStorage(),
+                         { firstRun = false, intro = false, enterPlay = !firstRun } = {}) {
   if (!firstRun && storage.getItem('bunnys-word-quest-rules-optout') === null) {
     storage.setItem('bunnys-word-quest-rules-optout', '1');
   }
@@ -234,6 +242,10 @@ export function bootPage(scriptSource, storage = fakeStorage(), { firstRun = fal
   // the fake (in the real browser they hit the global).
   new Function('window', 'document', 'setTimeout', 'localStorage', scriptSource)(
     window, document, (fn) => fn(), storage);
+  // T-052: boot lands on the hub; resume into campaign play (the "Fortsæt" tile) so flow
+  // tests have a board — closeHub + playCampaign(campaignCurrent), the same gesture a child
+  // makes. Skipped for { enterPlay: false } (hub-landing assertions) and cold-boot rules tests.
+  if (enterPlay) hubMain.querySelector('[data-mode-campaign]').fire('click');
   return { window, document, root, playScreen, board, overlay, retryBtn, nextBtn, hub, menuBtn,
            helpBtn, restartBtn, rulesBtn, rules, tutorial, devjump, storage };
 }
