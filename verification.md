@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.12.0 (162.4 kB) — css 14574b, js 137030b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.13.0 (163.9 kB) — css 14574b, js 138370b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
@@ -161,5 +161,27 @@ _(appended by /verify on each run)_
   routine). Row 13 (manual pixel-art look + difficulty feel) stays the **human play-test gate**
   — left ⏸ (no verdict this run; never auto-flips). **No DONE signal written.** Play-test
   `deploy/latest/index.html` (v0.12.0); mark row 13 ✅ and re-run /verify to write DONE.
+  **Human follow-ups remain:** push `main`, set GitHub default branch + delete `origin/master`,
+  connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
+
+## Run — 2026-06-22 (T-057 landed, v0.13.0)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-057 landed — the four first-encounter instructional popups (welcome / wall /
+  multiword / stars) now show as ONE sequenced queue AT LEVEL START (Next advances, Skip on
+  the first panel only, last → Done), mirroring math-quest, instead of at most one card per
+  level start. Each card marks its own seen-flag as it renders; closing the sequence marks
+  every still-queued card seen (Skip / external close can't leave an unshown card to re-nag).
+  Welcome stays campaign-level-1-gated (T-042); restarts/dev-jumps never re-fire it
+  (`showIntro=false`). New trilingual `ui.tutorialNext`/`ui.tutorialSkip` (dict-synced). Gates
+  green: lint OK (39 files), `node --test` 19/19 test files (0 fail), build v0.13.0, engine
+  sweep 360/0, all 3 e2e suites 0 problems, validate-assets 360 entries / 0 failures / 3
+  dark-sprite advisories (0 pending). Adversarial review PASS cycle 1 (no blocking/actionable
+  findings). Cut the continuous-deploy release v0.13.0 via `deploy.mjs` (`deploy/latest/`
+  re-cut clean). Row 13 (manual pixel-art look + difficulty feel) stays the **human play-test
+  gate** — left ⏸ (never auto-flips). **No DONE signal written.** Play-test
+  `deploy/latest/index.html` (v0.13.0); mark row 13 ✅ and re-run /verify to write DONE.
   **Human follow-ups remain:** push `main`, set GitHub default branch + delete `origin/master`,
   connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
