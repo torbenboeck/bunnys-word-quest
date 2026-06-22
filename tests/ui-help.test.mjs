@@ -293,6 +293,12 @@ test('T-036: the lightbulb is a GATE — solving grants the board hint, closing 
   assert.ok(mk.length >= 1 && mk.length <= 3, `the hint marks 1..3 cells (got ${mk.length})`);
   assert.ok(adjacent(mk[0], BWQ.state()),
     'the first hint cell is a genuine next step (an 8-dir neighbour of the bunny)');
+  // T-055: a forward earned hint also shows the trilingual backtrack-allowed reminder.
+  const backtrack = root.querySelector('[data-backtrack]');
+  assert.strictEqual(backtrack.hidden, false,
+    'T-055: the forward hint shows the backtrack-allowed reminder');
+  assert.ok(/tilbage/.test(backtrack.textContent),
+    `da-DK backtrack reminder (got "${backtrack.textContent}")`);
   // "show hint" returns to the board; the markers stay, the level is untouched
   root.querySelector('[data-quiz-next]').fire('click');
   assert.strictEqual(root.querySelector('[data-quiz]').hidden, true, 'back to the board');
@@ -306,6 +312,8 @@ test('T-036: the lightbulb is a GATE — solving grants the board hint, closing 
   // ...and that move CONSUMES the grant — the calm board returns until it is re-earned
   assert.strictEqual(BWQ.hintEarned(), false, 'the move consumes the earned hint');
   assert.strictEqual(markers().length, 0, 'the board is calm again after the step');
+  assert.strictEqual(root.querySelector('[data-backtrack]').hidden, true,
+    'T-055: consuming the hint clears the backtrack reminder');
 });
 
 test('T-036: an earned hint works MID-word too (from the live state, not only word start)', () => {
@@ -412,6 +420,10 @@ test('T-045: an earned hint in a dead-end shows the dead-end message + escape ar
   const banner = root.querySelector('[data-deadend]');
   assert.strictEqual(banner.hidden, false, 'the dead-end banner is shown');
   assert.ok(/Blindgyde/.test(banner.textContent), `da-DK dead-end message (got "${banner.textContent}")`);
+  // T-055: the dead-end help also surfaces the trilingual backtrack-allowed reminder.
+  const backtrack = root.querySelector('[data-backtrack]');
+  assert.strictEqual(backtrack.hidden, false, 'T-055: the dead-end help shows the backtrack reminder');
+  assert.ok(/tilbage/.test(backtrack.textContent), `da-DK backtrack reminder (got "${backtrack.textContent}")`);
 
   // (b) the escape arrows render: exactly the engine's escape cells, each with a directional arrow.
   const markerKeys = board.querySelectorAll('.marker').map((el) => el.dataset.r + ',' + el.dataset.c);
@@ -439,6 +451,8 @@ test('T-045: an earned hint in a dead-end shows the dead-end message + escape ar
   }
   assert.strictEqual(root.querySelector('[data-deadend]').hidden, true,
     'the banner clears once the escape is walked');
+  assert.strictEqual(root.querySelector('[data-backtrack]').hidden, true,
+    'T-055: the backtrack reminder clears with the banner once the escape is walked');
   const end = BWQ.state();
   assert.ok(end.won || solvableFrom(grid, end),
     'after the escape the bunny is back on a solvable forward route');

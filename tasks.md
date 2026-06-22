@@ -10,14 +10,6 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-055 **Hints should tell the player backtracking is allowed (Round-5 #4).** The
-  hint/help context should make clear the bunny **may step back onto earlier cells**
-  (backtrack). **Do:** add a short trilingual line to the hint/dead-end messaging (alongside the
-  "Blindgyde" banner from T-045 and/or the earned-hint reveal) stating backtracking is allowed.
-  Trilingual dict-sync, real translations. **Acceptance:** when a hint or dead-end help shows,
-  the backtrack-allowed message appears in all three locales. Review per CLAUDE.md. *(Mitigates
-  but does not remove the deferred ~1.4% inescapable-trap case from T-045.)*
-
 - [ ] T-056 **Replace concept "sand" → "sandslot" / sandcastle (Round-5 #5).** The `sand`
   concept (`assets/concepts/sand.png`, word SAND in all locales, difficulty 1) is a poor
   picture-word (a pile of sand is hard to recognise). **Do:** replace it with **sandslot**:
@@ -46,6 +38,34 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
 (non-negotiable invariant: the loop commits locally and never pushes).
 
 ## Done
+
+- [x] T-055 **Hints should tell the player backtracking is allowed (Round-5 #4).** Any earned
+      hint now also surfaces a calm trilingual reminder that the bunny may step back onto cells it
+      has already visited.
+      *(Done: new trilingual `ui.backtrackOk` ("Du må gerne gå tilbage på felter, du har været
+      på." / "You can step back onto cells you've already visited." / "Du darfst auf Felder
+      zurückgehen, auf denen du schon warst.") added in lockstep across INLINE_DICTS ⇄ all three
+      `dict-*.md` (dict-sync). New `setBacktrackMsg(show)` mirrors `setDeadEndMsg`; `setMarker`
+      clears it at the top and shows it in BOTH earned-hint branches — the normal forward reveal
+      AND the T-045 dead-end escape — so the acceptance ("when a hint OR dead-end help shows, the
+      backtrack message appears in all three locales") holds, and it shares the dead-end banner's
+      lifecycle (cleared when the next move consumes the hint). New `[data-backtrack]` element +
+      `.backtrack-hint` CSS: a calm dark **bottom-centred** pill (`bottom:14px`,
+      `pointer-events:none`) — deliberately NOT the accent dead-end colour and at the opposite edge,
+      so it never collides with the top `.deadend-msg` when both show in a dead-end and reads as a
+      gentle note. Pure UI — engine/oracle/determinism/dict-structure untouched. spec/05 "In-level
+      hint" gained a dated `[DECISION]`. New `data-backtrack` seam in `tests/lib/fake-dom.mjs`;
+      `ui-help` asserts the reminder on the forward hint (T-036) + the dead-end help (T-045) and that
+      both clear when the hint is consumed/walked; `e2e-features` [16] asserts it against the built
+      artifact. Mitigates but does not remove the rare (~1.4%, T-045) inescapable-trap case (Restart
+      remains the recourse). Gates green: lint OK (39 files), `node --test` 19/19 test files (0 fail),
+      build v0.16.0, engine sweep 360/0, all 3 e2e suites 0 problems, validate-assets 360/0
+      failures/3 dark advisories. Adversarial review PASS cycle 1 (no blocking/actionable findings;
+      two cosmetic observations folded as acceptable — the start-of-word reminder stays technically
+      true [the start floor cell is steppable], and a theoretical `.swipe-tip` overlap is implausible
+      since the swipe tip is first-touch-only + auto-dismissing). [DECISION] entry in
+      docs/decisions.md. Committed with explicit paths only. Continuous-deploy: minor bump v0.15.1 →
+      v0.16.0 (feature), cut via `deploy.mjs` this iteration (UI change ships in index.html).)*
 
 - [x] T-054 **Reword the multi-word ("Flere ord") tutorial (Round-5 #3).** The card no longer
       tells the player to spell "uden at løfte kaninen" / "without lifting Bunny" / "ohne den

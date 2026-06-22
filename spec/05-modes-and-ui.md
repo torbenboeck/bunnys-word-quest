@@ -242,6 +242,15 @@ letters at *every* level start.
   exists) and then the **first cell of the correct way forward** (that cell is included). The escape
   is computed by `escapeRoute` from the live runtime history, so each step matches the runtime
   move/backtrack rules exactly; like any earned hint it is one reveal, consumed by the next move.
+- `[DECISION]` (T-055) **Backtrack-allowed reminder.** Whenever an earned hint is on screen — both
+  the normal forward reveal AND the dead-end escape above — the board also shows a calm trilingual
+  reminder (`ui.backtrackOk`, "you may step back onto cells you've already visited") at the **bottom**
+  of the board, so it never collides with the top dead-end message. A play-test (Round-5 #4) found
+  players did not realise stepping back onto an earlier cell is a legal move (`spec/01` backtracking);
+  surfacing it exactly when a hint is offered makes the escape walkable. It is `pointer-events:none`
+  and cleared by `setMarker` when the hint is consumed (same lifecycle as the dead-end banner). It
+  mitigates but does not remove the rare (~1.4%, T-045) genuinely-inescapable dead-end, where Restart
+  remains the recourse.
 
 ## Level jump via version triple-tap (like the math game)
 `[DECISION]` (play-test 2026-06-12) **Triple-tapping the version label** opens a hidden level-jump

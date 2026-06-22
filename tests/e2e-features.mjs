@@ -980,11 +980,14 @@ const solveQuiz = (p) => p.evaluate(() => {
     const markerKeys = markers.map((el) => key(Number(el.dataset.r), Number(el.dataset.c))).sort();
     const expectedKeys = expected.cells.map((c) => key(c.r, c.c)).sort();
     const banner = document.querySelector('[data-deadend]');
+    const backtrack = document.querySelector('[data-backtrack]');
     const fwd = expected.cells[expected.backCount];
     return {
       earned: window.BWQ.hintEarned(),
       bannerShown: !banner.hidden,
       bannerText: banner.textContent,
+      backtrackShown: !backtrack.hidden,
+      backtrackText: backtrack.textContent,
       markerKeys, expectedKeys,
       allHaveArrows: markers.every((el) => !!el.querySelector('.hint-arrow')),
       fwdIncluded: markerKeys.includes(key(fwd.r, fwd.c))
@@ -993,6 +996,8 @@ const solveQuiz = (p) => p.evaluate(() => {
   ok(res.earned, 'the gate is solved → the hint is earned');
   ok(res.bannerShown, 'the dead-end banner is shown');
   ok(/Blindgyde/.test(res.bannerText), `the da-DK dead-end message renders (got "${res.bannerText}")`);
+  ok(res.backtrackShown, 'T-055: the backtrack-allowed reminder is shown');
+  ok(/tilbage/.test(res.backtrackText), `the da-DK backtrack reminder renders (got "${res.backtrackText}")`);
   ok(JSON.stringify(res.markerKeys) === JSON.stringify(res.expectedKeys),
     'the highlighted cells are exactly the escape route (backtrack + first correct cell)');
   ok(res.allHaveArrows, 'every escape cell carries a directional arrow');
@@ -1005,9 +1010,14 @@ const solveQuiz = (p) => p.evaluate(() => {
       const s = window.BWQ.state();
       window.BWQ.move(c.r - s.r, c.c - s.c);
     }
-    return { banner: !document.querySelector('[data-deadend]').hidden, won: window.BWQ.state().won };
+    return {
+      banner: !document.querySelector('[data-deadend]').hidden,
+      backtrack: !document.querySelector('[data-backtrack]').hidden,
+      won: window.BWQ.state().won
+    };
   }, found);
   ok(!after.banner, 'the banner clears once the escape is walked');
+  ok(!after.backtrack, 'T-055: the backtrack reminder clears with the banner');
 
   ok(errs.length === 0, `no page errors${errs.length ? ' — ' + errs.join(' | ') : ''}`);
   await ctx.close();

@@ -4,6 +4,23 @@ One-liners for calls the loop made itself (per CLAUDE.md: decide trivia locally,
 Provisional calls the loop makes under spec silence/contradiction are tagged `[PROVISIONAL]`
 / `[REVISIT]` so the human can scan them later (grep `[REVISIT]`).
 
+- **T-055 (2026-06-22, backtrack-allowed reminder on any earned hint)** Added a calm trilingual
+  reminder (`ui.backtrackOk`) that surfaces whenever an earned hint is on screen — both the normal
+  forward reveal and the T-045 dead-end escape — telling the child stepping back onto an
+  already-visited cell is a legal move (Round-5 #4: players didn't realise backtracking was allowed).
+  New `setBacktrackMsg(show)` mirrors `setDeadEndMsg`; `setMarker` clears it at the top and sets it
+  in BOTH hint branches, so it shares the dead-end banner's lifecycle (cleared when the hint is
+  consumed). **Placement (trivia I chose):** a bottom-centred pill (`.backtrack-hint`, `bottom:14px`)
+  in a calm dark style — NOT the accent dead-end colour — so (a) it never collides with the top
+  `.deadend-msg` when both show in a dead-end, and (b) it reads as a gentle note, not an alarm.
+  Rejected appending it to `ui.deadEnd` (would not cover the forward-hint case, which the acceptance
+  requires) and a top banner (collision). Reversible by re-styling `.backtrack-hint` or moving the
+  `setBacktrackMsg` calls. Trilingual dict-sync (INLINE_DICTS ⇄ all three `dict-*.md`); pure UI —
+  engine/oracle/determinism/dict-structure untouched. spec/05 "In-level hint" gained the dated
+  `[DECISION]`. Mitigates but does not remove the rare (~1.4%, T-045) inescapable dead-end (Restart
+  remains the recourse). New `data-backtrack` seam in `tests/lib/fake-dom.mjs`; ui-help (forward +
+  dead-end) and e2e-features [16] assert the reminder shows with the hint and clears when consumed.
+
 - **T-053 (2026-06-22, hangman/quiz distractor count scales with difficulty)** Replaced the
   fixed `const QUIZ_DISTRACTORS = 3` with `quizDistractors(d) = clamp(2 + ⌊d/2⌋, 2,
   QUIZ_DISTRACTOR_MAX=8)` and switched `quizRound`'s distractor pick to

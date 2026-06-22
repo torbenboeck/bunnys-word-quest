@@ -54,6 +54,7 @@
 | ui.levelIntro | Find the picture's word — walk Bunny over the letters in order. |
 | ui.levelIntroTouch | Find the picture's word — swipe Bunny over the letters (or tap). |
 | ui.deadEnd | Dead end! Go back and find the right way. |
+| ui.backtrackOk | You can step back onto cells you've already visited. |
 | ui.tutorialOk | Got it! |
 | ui.tutorialNext | Next |
 | ui.tutorialSkip | Skip |

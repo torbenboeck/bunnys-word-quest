@@ -54,6 +54,7 @@
 | ui.levelIntro | Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben. |
 | ui.levelIntroTouch | Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe). |
 | ui.deadEnd | Sackgasse! Geh zurück und finde den richtigen Weg. |
+| ui.backtrackOk | Du darfst auf Felder zurückgehen, auf denen du schon warst. |
 | ui.tutorialOk | Verstanden! |
 | ui.tutorialNext | Weiter |
 | ui.tutorialSkip | Überspringen |

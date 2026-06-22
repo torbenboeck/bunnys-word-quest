@@ -209,6 +209,7 @@ export function bootPage(scriptSource, storage = fakeStorage(),
   const viewport2 = board.parentNode; // the .board-viewport added above
   viewport2.appendChild(el('div', { 'data-level-intro': '' })).hidden = true;
   viewport2.appendChild(el('div', { 'data-deadend': '' })).hidden = true; // T-045 dead-end banner
+  viewport2.appendChild(el('div', { 'data-backtrack': '' })).hidden = true; // T-055 backtrack-allowed reminder
   const tutorial = root.appendChild(el('div', { 'data-tutorial': '' }));
   tutorial.hidden = true;
   tutorial.appendChild(el('h2', { 'data-tutorial-title': '' }));

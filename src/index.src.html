@@ -229,6 +229,25 @@
   .deadend-msg[hidden]{ display:none; }
   @media (prefers-reduced-motion: reduce){ .deadend-msg{ animation:none; } }
 
+  /* --- T-055 backtrack-allowed reminder: shown at the BOTTOM of the board whenever an
+     earned hint is on screen (a normal forward reveal OR the T-045 dead-end escape), so the
+     child knows stepping back onto an already-visited cell is a legal move — a play-test
+     found players did not realise backtracking was allowed. Bottom-centred so it never
+     collides with the top dead-end banner; calm (dark pill, not the accent colour) so it
+     reads as a gentle note, not an alarm. pointer-events:none; cleared by setMarker when the
+     hint is consumed. --- */
+  .backtrack-hint{
+    position:fixed; left:50%; bottom:14px; transform:translateX(-50%);
+    z-index:9; max-width:calc(100vw - 32px); pointer-events:none;
+    padding:8px 14px; border-radius:999px;
+    background:rgba(20,18,12,0.88); color:#fdf6e3;
+    font-size:13px; font-weight:600; line-height:1.3; text-align:center;
+    box-shadow:0 2px 10px rgba(0,0,0,0.35);
+    animation:levelIntroIn 0.25s ease-out;
+  }
+  .backtrack-hint[hidden]{ display:none; }
+  @media (prefers-reduced-motion: reduce){ .backtrack-hint{ animation:none; } }
+
   /* --- T-024 first-encounter tutorial card: reuses the .overlay/.panel modal chrome; the
      illustration row centres reused board minis (picto / letter / floor / wall cells). --- */
   .tutorial-art{
@@ -525,6 +544,11 @@
          finds the bunny in a dead-end (spec/05 "Dead-end help"). Trilingual (ui.deadEnd),
          pointer-events:none, cleared by setMarker once the escape is walked. -->
     <div class="deadend-msg" data-deadend hidden></div>
+    <!-- T-055: backtrack-allowed reminder — shown at the bottom of the board whenever an
+         earned hint is on screen (forward reveal or the T-045 dead-end escape), telling the
+         child it is OK to step back onto cells already visited. Trilingual (ui.backtrackOk),
+         pointer-events:none, cleared by setMarker when the hint is consumed. -->
+    <div class="backtrack-hint" data-backtrack hidden></div>
   </div>
   <!-- Boot failure surface (replaces the T-006 self-check glyph; normally stays hidden). -->
   <p data-status hidden></p>
@@ -704,6 +728,7 @@ const INLINE_DICTS = {
       'ui.levelIntro': 'Find ordet på billedet — gå hen på bogstaverne i rækkefølge.',
       'ui.levelIntroTouch': 'Find ordet på billedet — stryg kaninen hen over bogstaverne (eller tryk).',
       'ui.deadEnd': 'Blindgyde! Gå tilbage og find den rigtige vej.',
+      'ui.backtrackOk': 'Du må gerne gå tilbage på felter, du har været på.',
       'ui.tutorialOk': 'Forstået!',
       'ui.tutorialNext': 'Næste',
       'ui.tutorialSkip': 'Spring over',
@@ -742,6 +767,7 @@ const INLINE_DICTS = {
       'ui.levelIntro': "Find the picture's word — walk Bunny over the letters in order.",
       'ui.levelIntroTouch': "Find the picture's word — swipe Bunny over the letters (or tap).",
       'ui.deadEnd': 'Dead end! Go back and find the right way.',
+      'ui.backtrackOk': "You can step back onto cells you've already visited.",
       'ui.tutorialOk': 'Got it!',
       'ui.tutorialNext': 'Next',
       'ui.tutorialSkip': 'Skip',
@@ -780,6 +806,7 @@ const INLINE_DICTS = {
       'ui.levelIntro': 'Finde das Wort zum Bild — gehe der Reihe nach über die Buchstaben.',
       'ui.levelIntroTouch': 'Finde das Wort zum Bild — wische den Hasen über die Buchstaben (oder tippe).',
       'ui.deadEnd': 'Sackgasse! Geh zurück und finde den richtigen Weg.',
+      'ui.backtrackOk': 'Du darfst auf Felder zurückgehen, auf denen du schon warst.',
       'ui.tutorialOk': 'Verstanden!',
       'ui.tutorialNext': 'Weiter',
       'ui.tutorialSkip': 'Überspringen',
@@ -2157,6 +2184,7 @@ function setMarker() {
     if (a) a.remove();
   }
   setDeadEndMsg(false); // T-045: clear any dead-end banner; re-shown below only in a dead-end
+  setBacktrackMsg(false); // T-055: clear the backtrack reminder; re-shown below with any earned hint
   if (!game.state || game.state.won) return;
   // T-043: the board stays calm until a hint is EARNED via the lightbulb gate (T-036).
   // No mode and no difficulty auto-reveals a marker; the grant is consumed by the next
@@ -2172,6 +2200,7 @@ function setMarker() {
       game.cellEls[cell.r][cell.c].classList.add('marker');
       addHintArrow(game.cellEls[cell.r][cell.c], cell, path[i + 1], i === 0 ? bunny : path[i - 1]);
     });
+    setBacktrackMsg(true); // T-055: a forward hint is on screen — remind that backtracking is allowed
     return;
   }
   // T-045: no forward route from here — the bunny is in a dead-end. Light the way OUT
@@ -2181,6 +2210,7 @@ function setMarker() {
   const escape = escapeRoute(game.grid, game.history);
   if (!escape) return; // defensive: an empty forward hint here implies a dead-end
   setDeadEndMsg(true); // a dead-end was detected — flag it (even a rare trap with no escape)
+  setBacktrackMsg(true); // T-055: in a dead-end the way out IS backtracking — make that explicit
   const route = escape.cells; // ordered escape cells (back moves to the branch point + forward cell)
   route.forEach((cell, i) => {
     game.cellEls[cell.r][cell.c].classList.add('marker');
@@ -2195,6 +2225,17 @@ function setDeadEndMsg(show) {
   const el = $('[data-deadend]');
   if (!el) return;
   if (show) { el.textContent = t('ui.deadEnd'); el.hidden = false; }
+  else el.hidden = true;
+}
+
+// T-055: the trilingual "you may step back onto cells you've visited" reminder, shown by
+// setMarker whenever an earned hint is on screen — both the normal forward reveal and the
+// T-045 dead-end escape. A play-test found players did not realise backtracking is a legal
+// move; this surfaces it exactly when a hint is offered. Hidden again when the hint clears.
+function setBacktrackMsg(show) {
+  const el = $('[data-backtrack]');
+  if (!el) return;
+  if (show) { el.textContent = t('ui.backtrackOk'); el.hidden = false; }
   else el.hidden = true;
 }
 
