@@ -10,18 +10,22 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-- [ ] T-056 **Replace concept "sand" → "sandslot" / sandcastle (Round-5 #5).** The `sand`
-  concept (`assets/concepts/sand.png`, word SAND in all locales, difficulty 1) is a poor
-  picture-word (a pile of sand is hard to recognise). **Do:** replace it with **sandslot**:
-  words da-DK "SANDSLOT", en-US "SANDCASTLE", de-DE "SANDBURG"; re-rate difficulty (longer
-  words → ~d3). Update `catalog.json` + the inline `CATALOG` (catalog-sync) + the gen-image
-  manifest (`assets/_src/assets.json`); retire the `sand` entry. **New art is required and the
-  loop does NOT generate art:** add the `sandslot` sprite entry marked `"pending": true` so
-  `validate-assets` passes until the **Codex art track** drops `assets/concepts/sandslot.png`.
-  Confirm the easy/d1 concept pool stays sufficient for level-1 generation after retiring SAND.
-  **Acceptance:** catalog-sync + validate-assets green (sandslot pending); the three locales
-  spell SANDSLOT/SANDCASTLE/SANDBURG; generation still produces gentle level-1 boards. Review
-  per CLAUDE.md. **Human/Codex follow-up:** generate `sandslot.png`.
+- [ ] T-056 **Replace concept "sand" → "lion" (Round-5 #5; escalation RESOLVED 2026-06-22).**
+  The `sand` concept (`assets/concepts/sand.png`, word SAND, difficulty 1) is a poor
+  picture-word (a pile of sand reads ambiguously). The originally-requested
+  "sandslot/sandcastle" CANNOT be used — 8–10 letters vs the game's hard 7-letter cap (and the
+  easy/d1 tier caps at 4); see docs/escalations.md (resolved). **User decision (2026-06-22):
+  replace with LION.** **Do:** retire `sand` and add a `lion` concept at **difficulty 1**, words
+  **da-DK "LØVE" / en-US "LION" / de-DE "LÖWE"** (4 letters each — fits the d1 ≤4 cap). Update
+  `catalog.json` + the inline `CATALOG` (catalog-sync) + the gen-image manifest
+  (`assets/_src/assets.json`). **Counts unchanged:** removing one d1 concept and adding one
+  keeps `catalog.test.mjs`'s 52/76/52 tier counts and `difficulty ∈ {1,4,9}` — do NOT weaken
+  that test. **New art required and the loop does NOT generate art:** add the `lion` sprite
+  entry marked `"pending": true` so `validate-assets` passes until the **Codex art track** drops
+  `assets/concepts/lion.png`; retire `sand.png` via the art track. **Acceptance:** catalog-sync
+  + catalog.test.mjs + validate-assets green (lion pending); the three locales spell
+  LØVE/LION/LÖWE; engine sweep + generation still green. Review per CLAUDE.md. **Human/Codex
+  follow-up:** generate `lion.png`.
 
 _Round-5 play-test fixes (live test on bunnys-word-quest.tbjensen.dk) — six queued (T-052..T-057). All earlier authored work (T-001..T-051) is Done._ The Round-3 play-test fixes
 (T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
@@ -923,104 +927,4 @@ production branch = `main`**, and re-apply branch protection. These are HUMAN ac
       any `d` PAST the campaignReached lock without mutating the player's persisted campaign — the
       math game's "bypass the lock, record nothing" contract. The three `play*` loaders clear the
       flag (a real mode entry exits inspection); `startLevel`/`setLang` leave it set, so Retry and
-      language-switch on a jumped level stay inspections; NEXT on a jumped win steps `d+1` still
-      inspect-only (a level stepper). Single numeric jump covers "campaign d / preset" — both
-      render the same `genLevel(d, detSeed(d), locale)`; `d` unbounded with floor 1 ([PROVISIONAL]
-      in docs/decisions.md). Determinism untouched (jump uses `detSeed`/`genLevel`, no new
-      Math.random/wall-clock); dict-sync untouched (dev panel is hardcoded English, no
-      INLINE_DICTS keys); keyboard guard extended so the panel owns input while open. New hooks
-      `window.BWQ.openDevPanel/closeDevPanel/devJump/devJumped`. Tests: `tests/ui-devjump.test.mjs`
-      (11 — jump-past-lock-without-recording, win/NEXT/Retry/setLang stay inspect-only, real mode
-      entry clears the flag, keyboard guard, dec/inc clamp, Close, Go) + e2e-features [12] (real
-      triple-tap timing incl. the two-tap negative case, built-artifact version stamp, jump+win
-      records nothing); fake-dom mirrors the panel. 283/283 unit + build (v0.4.0) + 360-sweep + 3
-      e2e + validate green; adversarial review PASS cycle 1 (two non-blocking notes: devJump
-      inlines startLevel's teardown — documented/harmless; setLang inspection path now has its own
-      test, folded in post-PASS as a pure additive). Code committed with explicit paths only —
-      concurrent Codex art-track sprite deposits parked via `git stash`, verified/reviewed against
-      the committed art baseline, restored after commit. Continuous-deploy DEFERRED (same call as
-      T-023/T-024/T-025 — the art track is still regenerating raw/untrimmed sprites; deploy/latest
-      stays v0.4.0 until art lands).)*
-- [x] T-025 **Lightbulb Help still repeats the same 5 rounds (T-019 fix not working in play-test).**
-      Verify the per-press nonce actually increments and changes the masked letters/tap-tiles on
-      repeated presses within the same level; add a regression test that two consecutive presses
-      differ. Per `spec/05` `[DECISION-H]` (T-019 revision).
-      *(Done: runtime probe FIRST — the T-019 nonce already works (`genHelp(d,locale,0/1/2)` deal
-      different masked positions AND tap-tiles; deployed build v0.4.0 > T-019's v0.3.0), so the
-      "nonce not incrementing" diagnosis was wrong. Real cause of the play-test repeat: the press
-      counter was IN-MEMORY and reset to 0 every session, so a child who reopened the game and
-      pressed Help replayed the identical nonce-0 series each time. Fix: persist the counter in
-      localStorage (`bunnys-word-quest-help-nonce`) via `loadHelpNonce`/`nextHelpNonce`; the first
-      press after any reload now continues the stream. Fresh/empty storage still starts at 0, so the
-      nonce-0 streams are byte-identical and every existing pin/back-compat test stays green; word
-      selection stays nonce-independent ([DECISION-H] gentleness). No new Math.random/wall-clock —
-      determinism untouched. New `window.BWQ.helpNonce()` test hook. Tests: DOM-signature regression
-      (consecutive same-level presses change on-screen masks/tap-tiles, same words) + reload
-      persistence (reopened game resumes at nonce 1, never replays nonce 0). spec/05 [DECISION] +
-      key list reconciled; [PROVISIONAL][REVISIT] in docs/decisions.md. 273/273 unit + build +
-      360-sweep + 3 e2e + validate green (verified against the committed art baseline — concurrent
-      Codex art-track deposits parked via git stash, restored after commit); review PASS cycle 1.
-      Continuous-deploy DEFERRED (commit c279f12, same call as T-023/T-024 — art track still
-      writing raw sprites; deploy/latest stays v0.4.0). Committed 796711f.)*
-- [x] T-024 **Level-start intro popup + first-encounter concept/mechanic tutorials** (like the math
-      game): a one-line "what to do" popup on level start, and a one-time, dismissible intro the
-      first time each new concept/mechanic appears, gated by `bunnys-word-quest-seen-<concept>`
-      flags, trilingual. Per `spec/05` "Level-start intro & new-concept tutorials".
-      *(Done: TWO surfaces. (1) Recurring level-start banner — a calm TOP-edge pill
-      (`ui.levelIntro`; touch variant `ui.levelIntroTouch` mentions swiping on a coarse
-      pointer), shown on every level start, `pointer-events:none` + self-retiring like the
-      T-032 swipe pill, and deferred behind any open overlay so it never paints under a modal
-      or traps the [DECISION-B] calm board. (2) First-encounter tutorial modal cards gated by
-      `bunnys-word-quest-seen-<concept>`, shown at most ONE per level start in priority order
-      welcome > wall > multiword > stars (a card fires only when its mechanic is present this
-      level): the welcome card folds the first picture/word + start cell into the level-1
-      basics; wall/multiword/stars surface on their own as difficulty introduces them — the
-      spec's list is "e.g.", so folding two into welcome is on-spec ([PROVISIONAL] in
-      docs/decisions.md). Boot now opens the rules explainer BEFORE presenting the level and
-      `maybeShowLevelTutorial` refuses to stack on an open overlay, so a cold first boot shows
-      the full explainer and the welcome card defers to the next level (no modal stack). 11 new
-      `ui.*` keys in INLINE_DICTS ⇄ all three dict-*.md (dict-sync). New seam
-      `window.BWQ_SKIP_INTRO` (mirrors BWQ_SKIP_SWIPE_TIP) suppresses both surfaces; bootPage
-      sets it unless `{intro:true}`; e2e-play/mobile/features skip by default, e2e-features
-      [11]/[11b] opt in. Tests: new tests/ui-intro.test.mjs (skip seam, trilingual welcome,
-      full priority ladder via the page's own generator, per-concept flag isolation, recurring
-      banner + touch wording, keyboard guard) + e2e [11]/[11b] real-browser path incl.
-      play-to-win after dismissal. 271/271 unit + build + 360-sweep + 3 e2e + validate green;
-      review PASS cycle 2 (cosmetic nits: bunny-canvas sizing folded in; role=dialog left to
-      match the existing rules/quiz overlays). Committed code with explicit paths only — the
-      live Codex art track was depositing raw sprites concurrently, parked via git stash so the
-      T-024 diff and review stayed clean; art stays for T-031/T-033. spec/05 reconciled.)*
-- [x] T-032 **Mobile swipe-to-move** (human play-test request 2026-06-15). On touch, drag/swipe
-      Bunny along a traced path instead of only tapping cell-by-cell; tap-adjacent + desktop
-      arrows/WASD unchanged. Rules + popups + a one-time `bunnys-word-quest-seen-swipe` tutorial,
-      trilingual; e2e-mobile + unit coverage of the drag→steps helper. Per `spec/05` "Touch input —
-      swipe to move".
-      *(Done: shipped in commit `0730b39` — `tracePath()` refills fast swipes to gap-free unit
-      8-dir steps, pointer-events drag steps via the existing `applyMove`, rules/level-start
-      wording + `seen-swipe` first-move tip across all three dict-*.md, e2e-mobile drag-to-win
-      + invalid-drag no-op, deployed v0.4.0. The original commit landed in a constrained
-      environment that could not run the e2e/review gates and skipped this bookkeeping move;
-      reconciled to Done by T-024 after re-verifying the full suite green — 271/271 unit + build
-      + 360-sweep + 3 e2e (incl. e2e-mobile drag) + validate all pass on this commit's base.)*
-- [x] T-023 **In-level hint points at the WRONG cells (bug) + tutorial first-cell-only.** The hint
-      must highlight the correct next cell(s) from the oracle route (`wordPaths`/route), so the
-      highlighted cell is always a valid next step. On the **first tutorial levels** it reveals
-      **only the first letter cell of the current word**, not the whole path. (Distinct from the
-      lightbulb Help→hangman flow — keep separate.) Per `spec/05` "In-level hint".
-      *(Done: root cause was `setMarker` showing the oracle's frozen `wordPaths[wordIndex][0]`,
-      which stops being adjacent once the player completes a word on a different valid walk and
-      ends elsewhere. Fix = new pure engine helpers `solvableFrom(grid,state)` +
-      `hintCells(grid,state,maxCells)` that walk the SAME `applyStep` the runtime/oracle use, so
-      every highlighted cell is a genuine, winnable next step (oracle/runtime agreement by
-      construction) taken from a valid forward completion of the LIVE state — never a stale
-      non-adjacent cell. `setMarker` now calls `hintCells`, kept as a word-START cue (clears once
-      `matched>0`, preserving the calm [DECISION-B] board): tutorial levels (`d ≤ 2`) reveal a
-      single first-letter nudge, later levels preview up to 3 upcoming cells of the current word
-      (single-spot constants `HINT_TUTORIAL_MAX_D`/`HINT_REVEAL_LATER`; [PROVISIONAL] in
-      docs/decisions.md). Engine helpers exported to tests + `window.BWQ.hintCells`. Tests:
-      hand-crafted divergent-walk regression (proves the old wordPaths cell is non-adjacent while
-      the new hint is adjacent+winning), random-deviation sweep d=1..12 × 3 locales, hint-follow-
-      wins-in-minMoves, won→[]/maxCells, never-crosses-word-boundary; UI fake-dom tutorial vs
-      later tiering + clears-once-begun. 264/264 unit + build + 360-sweep + 3 e2e + validate
-      green. Adversarial review validated the code (correct, well-tested, no regression);
-      committed with explicit code/test/doc paths only — art is committed separately by the 
+      language-switch on a jumped level stay inspections; NEXT on a jumpe
