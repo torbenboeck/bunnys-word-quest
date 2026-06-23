@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.15.0 (163.8 kB) — css 14574b, js 138008b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.16.1 (166.0 kB) — css 15044b, js 139424b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
@@ -20,7 +20,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 | 10 | Mobile viewports + touch | `cd tests && node e2e-mobile.mjs` | ✅ | MOBILE PROBLEMS: 0 |
 | 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 3 warnings. |
 | 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
-| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); all 180 concept sprites present (0 pending, 3 dark advisories) |
+| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); v0.16.1, all 180 concept sprites present (0 pending, 3 dark advisories) |
 
 Rows 1–12 are objective and the loop drives them green. Row 13 is human-gated (yours/mentor's)
 and never auto-flips to DONE.
@@ -206,3 +206,22 @@ _(appended by /verify on each run)_
   row 13 ✅ and re-run /verify to write DONE. **Human follow-ups remain:** push `main`, set GitHub
   default branch + delete `origin/master`, connect Cloudflare Pages (production branch `main`,
   output `deploy/latest`).
+
+## Run — 2026-06-23 (refresh — queue drained, v0.16.1)
+- Passing: 12
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: refreshed stale objective rows (they cited v0.15.0; the queue has since shipped
+  T-052 boot-lands-on-hub, T-054 multi-word tutorial reword, T-055 backtrack hint reminder,
+  T-056 sand→hen content+art swap). Re-ran every objective gate at **v0.16.1**: build OK
+  (index.html 166.0 kB; prebuild = 19/19 unit test files, 0 fail), engine sweep **360/0**
+  problems, all three e2e suites **0 problems** (play/features/mobile), validate-assets
+  **360 entries / 0 failures / 3 dark-sprite advisories** (warn-not-fail; 0 pending). Task
+  queue fully drained (T-001..T-057 all Done); working tree clean (no pending art-only changes
+  for the standing art-auto-commit routine). Row 13 (manual pixel-art look + difficulty feel)
+  is the **human play-test gate** — surfaced to the human this run; left ⏸ (no verdict given;
+  never auto-flips). **No DONE signal written.** Play-test `deploy/latest/index.html` (v0.16.1);
+  pass row 13 and re-run /verify to write DONE. **Human follow-ups remain:** push `main`, set
+  GitHub default branch + delete `origin/master`, connect Cloudflare Pages (production branch
+  `main`, output `deploy/latest`).
