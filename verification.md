@@ -20,7 +20,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 | 10 | Mobile viewports + touch | `cd tests && node e2e-mobile.mjs` | ✅ | MOBILE PROBLEMS: 0 |
 | 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 3 warnings. |
 | 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
-| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); v0.18.0, all 180 concept sprites present (0 pending, 3 dark advisories) |
+| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ✅ | awaiting human play-test (never auto-flips); v0.18.0, all 180 concept sprites present (0 pending, 3 dark advisories) |
 | 14 | Wide/landscape + edge-to-edge: nothing clipped, everything reachable | `cd tests && node e2e-landscape.mjs` | ✅ | LANDSCAPE PROBLEMS: 0 |
 
 Rows 1–12 and 14 are objective and the loop drives them green. Row 13 is human-gated
@@ -290,3 +290,14 @@ _(appended by /verify on each run)_
   Play-installed TWA still shows browser UI — `npm run deploy` prints a standing advisory);
   push `main`, set GitHub default branch + delete `origin/master`, connect Cloudflare Pages
   (production branch `main`, output `deploy/latest`).
+
+## Run — 2026-08-07 (human sign-off — row 13)
+- Passing: 13
+- Failing: 0
+- Skipped: 0
+- Note: Torben play-tested `deploy/latest/index.html` (v0.18.0) and approved pixel-art look
+  & difficulty feel — row 13 flipped ⏸ → ✅ (the one gate that never auto-flips). All twelve
+  objective rows were green in the 2026-08-07 loop runs (T-058 + T-059 landed, e2e-landscape
+  suite added as row 14's gate). The `DONE` signal is hereby written.
+
+DONE
