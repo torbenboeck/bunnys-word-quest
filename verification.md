@@ -258,3 +258,35 @@ _(appended by /verify on each run)_
   `debug-assets/landscape/`. **Human follow-ups remain:** T-059 (land the TWA/Play workstream,
   incl. real assetlinks fingerprints), push `main`, set GitHub default branch + delete
   `origin/master`, connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
+
+## Run — 2026-08-07 10:59 (T-059)
+- Passing: 13 (rows 1–12, 14)
+- Failing: 0
+- Skipped: 1 (row 13 — the human play-test gate; never auto-flips)
+- Failures: (none)
+- Note: **T-059 landed the Google Play / TWA release workstream** — the second, uncommitted
+  workstream that had been sharing the working tree since T-058. Committed as four
+  explicit-path commits, art and tooling split from code per CLAUDE.md: store graphics
+  (`assets/_src/store/`, validate-gated art carve-out), the `CLAUDE_CONFIG_DIR` + settings
+  change, the TWA code+docs, and the deploy cut. The **deploy contract changed**: the runnable
+  set now includes `.well-known/assetlinks.json` and `privacy.html`, and both are hard deploy
+  preconditions. The blocking finding was real and had already shipped — v0.17.0 published an
+  `assetlinks.json` full of `REPLACE_WITH_*` placeholders past a `length > 0` assertion that
+  could not fail on it; a fake fingerprint is inert exactly like a missing file, with no error
+  anywhere. Now one pure validator (`assetLinkProblems`) gates it from **both** the test suite
+  and `deploy.mjs`'s preconditions, and the committed file carries a **real** upload-key
+  SHA-256 (read password-free from the wrapper repo's signed APK, cross-checked against the
+  uploadable AAB) instead of placeholders — so the suite stays GREEN rather than the
+  permanently-red state the task text asked for, which would have violated *never commit red*
+  and bricked every future build via `prebuild` ([PROVISIONAL] in docs/decisions.md).
+  `privacy.html` gained a de-DE section (it was da+en only). Gates green: lint OK (40 files),
+  `node --test` 19/19 test files (**320** subtests, 0 fail), build v0.18.0, engine sweep 360/0,
+  all four e2e suites 0 problems, validate-assets 360 entries / 0 failures / 3 dark advisories.
+  Adversarial review: FAIL on cycle 2 (a stale `tasks.md` claim about the security control),
+  **PASS on cycles 3 and 4**. Cut the continuous-deploy release v0.18.0 via `deploy.mjs`.
+  Row 13 stays ⏸ — **no DONE signal written**. Play-test `deploy/latest/index.html` (v0.18.0).
+  **Human follow-ups remain:** append the **Play App Signing** SHA-256 to
+  `.well-known/assetlinks.json` after the first AAB upload and re-deploy (until then the
+  Play-installed TWA still shows browser UI — `npm run deploy` prints a standing advisory);
+  push `main`, set GitHub default branch + delete `origin/master`, connect Cloudflare Pages
+  (production branch `main`, output `deploy/latest`).
