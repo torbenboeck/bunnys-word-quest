@@ -226,3 +226,35 @@ _(appended by /verify on each run)_
   pass row 13 and re-run /verify to write DONE. **Human follow-ups remain:** push `main`, set
   GitHub default branch + delete `origin/master`, connect Cloudflare Pages (production branch
   `main`, output `deploy/latest`).
+
+## Run — 2026-08-07 (T-058 landed, v0.17.0)
+- Passing: 13
+- Failing: 0
+- Skipped: 1
+- Failures: (none)
+- Note: T-058 landed — edge-to-edge + wide/landscape display hardening for the Play Console /
+  TWA surface. `viewport-fit=cover`, the four `env(safe-area-inset-*)` values named once as
+  `--sa-t/-r/-b/-l` and consumed by every fixed/absolute chrome element (`main`, `.overlay`,
+  `.hub-screen`, `.splash`, the four floating pills, plus the `.play-screen` / `.board-viewport`
+  / `--cell` size budgets), and **scroll-safe modal centering** (`align-items:flex-start` +
+  `margin:auto` + `max-height:100%; overflow:auto` on `.panel`) — which fixes a real defect: on a
+  landscape phone the hangman quiz panel was clipped at BOTH edges with no scrollbar, leaving its
+  Back button permanently unreachable. A latent build bug was fixed en route (`minifyCss` stripped
+  the whitespace that `calc()` requires around `+`, silently voiding the new padding rules; new
+  `protectMath()` in build.mjs). **New acceptance row 14** — `tests/e2e-landscape.mjs`, wired into
+  `npm run test:e2e` and CI, driving hub / level picker / campaign level / 12x12 worst case /
+  hangman quiz / help flow / rules at 900x600, 1280x800 and 740x360; 16 FAILs against the pre-fix
+  build make it a genuine guard. Gates green: lint OK (40 files), `node --test` 19/19 test files
+  (317 subtests, 0 fail), build v0.17.0, engine sweep 360/0, **all four** e2e suites 0 problems,
+  validate-assets 360 entries / 0 failures / 3 dark-sprite advisories (0 pending). Adversarial
+  review ran 2 cycles; both confirm T-058 itself is sound ("the problems are not in T-058 …
+  genuinely merge-ready on its own"). Every blocking finding belongs to the human's uncommitted
+  Google Play/TWA workstream that shares the working tree — T-058 was committed with explicit
+  paths only (the split the reviewer asked for) and that workstream is now tracked as **T-059**
+  with all six findings as acceptance criteria. Cut the continuous-deploy release v0.17.0 via
+  `deploy.mjs`. Row 13 (manual pixel-art look + difficulty feel) stays the **human play-test
+  gate** — left ⏸ (never auto-flips). **No DONE signal written.** Play-test
+  `deploy/latest/index.html` (v0.17.0); QA screenshots for the landscape surfaces are in
+  `debug-assets/landscape/`. **Human follow-ups remain:** T-059 (land the TWA/Play workstream,
+  incl. real assetlinks fingerprints), push `main`, set GitHub default branch + delete
+  `origin/master`, connect Cloudflare Pages (production branch `main`, output `deploy/latest`).
