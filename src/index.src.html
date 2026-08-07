@@ -2,7 +2,12 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- T-058: viewport-fit=cover opts into EDGE-TO-EDGE display (the Android TWA wrapper is
+     moving to it, and Android 15+/16+ enforces it), so the page paints under the system
+     bars / display cutout. That is only safe because every fixed/absolute chrome element
+     below pads itself with env(safe-area-inset-*) — without the insets, edge-to-edge would
+     tuck the HUD pills and panel edges under the status/navigation bars. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!-- Static title = the da-DK (default-locale) store name; the boot script re-asserts it
      from INLINE_DICTS[locale].meta.appName (T-039), which also drives the per-locale PWA
      manifest name. The manifest <link> defaults to the da-DK file and localize() swaps its
@@ -29,6 +34,14 @@
     --tile:#2e2e4d; --tile-edge:#46466e; --tile-lit:#3c5a3c; --tile-lit-edge:#6f9b6f;
     --card-edge:#2e2e44; --card-edge-hi:#43436a;
     --n: 5; /* grid size; set per level on the board element */
+    /* T-058 edge-to-edge (viewport-fit=cover): the system bars / display cutout overlap the
+       page, so every fixed or absolute chrome element pads itself by these. Named once here
+       so the many call sites below stay readable; the 0px fallback keeps the calc() valid on
+       engines without env() support (they simply never overlap the page). */
+    --sa-t: env(safe-area-inset-top, 0px);
+    --sa-r: env(safe-area-inset-right, 0px);
+    --sa-b: env(safe-area-inset-bottom, 0px);
+    --sa-l: env(safe-area-inset-left, 0px);
   }
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; }
@@ -44,7 +57,12 @@
     touch-action:manipulation;
     user-select:none; -webkit-user-select:none;
   }
-  main{ text-align:center; padding:12px 12px 24px; }
+  /* T-058: the in-flow content pads past the cutout/system bars too — under edge-to-edge the
+     HUD row would otherwise sit beneath the status bar. */
+  main{
+    text-align:center;
+    padding:calc(12px + var(--sa-t)) calc(12px + var(--sa-r)) calc(24px + var(--sa-b)) calc(12px + var(--sa-l));
+  }
   h1{ letter-spacing:2px; color:var(--accent); font-size:18px; font-weight:800; margin:4px 0 10px; }
   p{ color:var(--muted); font-size:14px; }
 
@@ -111,7 +129,9 @@
     display:flex; overflow:auto; -webkit-overflow-scrolling:touch;
     /* 24px = main's horizontal padding, so the panning viewport never pushes the page
        wider than the screen (T-011 mobile pass — caught by e2e-mobile overflow checks). */
-    max-width:calc(100vw - 24px);
+    /* T-058: under edge-to-edge, 100vw includes the area behind the cutout/system bars, so
+       the horizontal insets come off too or the pan viewport reaches under them. */
+    max-width:calc(100vw - 24px - var(--sa-l) - var(--sa-r));
     /* T-047: take all the column space left under the pinned header and scroll the board
        INTERNALLY (min-height:0 lets a flex item shrink below its content so overflow:auto
        engages instead of the page growing). The board's margin:auto still centres small
@@ -125,7 +145,12 @@
        placeBunny). Defined HERE, not on :root: var(--n) must resolve against the live
        per-level value buildBoard sets on this element — at :root it would always see
        the default 5, freezing tiles at 56px (T-011 mobile-pass fix). */
-    --cell: clamp(32px, min(calc((100vw - 24px) / var(--n)), calc((100dvh - 260px) / var(--n))), 56px);
+    /* T-058: 100vw/100dvh span the whole edge-to-edge surface (behind the bars/cutout), so
+       both terms subtract the insets — otherwise the tile size is computed from space the
+       system bars occupy and the board reaches under them. */
+    --cell: clamp(32px, min(
+      calc((100vw - 24px - var(--sa-l) - var(--sa-r)) / var(--n)),
+      calc((100dvh - 260px - var(--sa-t) - var(--sa-b)) / var(--n))), 56px);
     position:relative; margin:auto;
     display:grid;
     grid-template-rows:repeat(var(--n), var(--cell));
@@ -185,8 +210,10 @@
   /* --- T-032 one-time swipe hint: a calm bottom-centred pill. pointer-events:none so it
      never blocks the very gesture it teaches; it self-retires on first move / a timer. --- */
   .swipe-tip{
-    position:fixed; left:50%; bottom:18px; transform:translateX(-50%);
-    z-index:9; max-width:calc(100vw - 32px); pointer-events:none;
+    /* T-058: the bottom offset clears the navigation bar / home indicator under
+       edge-to-edge, and the width budget excludes the horizontal insets. */
+    position:fixed; left:50%; bottom:calc(18px + var(--sa-b)); transform:translateX(-50%);
+    z-index:9; max-width:calc(100vw - 32px - var(--sa-l) - var(--sa-r)); pointer-events:none;
     padding:10px 16px; border-radius:999px;
     background:rgba(10,10,18,0.82); color:var(--text);
     font-size:15px; line-height:1.3; text-align:center;
@@ -201,8 +228,9 @@
      at the other edge so the two never overlap). pointer-events:none + self-retiring, so
      the recurring reminder never blocks the board. --- */
   .level-intro{
-    position:fixed; left:50%; top:14px; transform:translateX(-50%);
-    z-index:9; max-width:calc(100vw - 32px); pointer-events:none;
+    /* T-058: top offset clears the status bar / cutout under edge-to-edge. */
+    position:fixed; left:50%; top:calc(14px + var(--sa-t)); transform:translateX(-50%);
+    z-index:9; max-width:calc(100vw - 32px - var(--sa-l) - var(--sa-r)); pointer-events:none;
     padding:10px 16px; border-radius:999px;
     background:rgba(10,10,18,0.82); color:var(--text);
     font-size:15px; line-height:1.3; text-align:center;
@@ -218,8 +246,9 @@
      the accent colour so it reads as "attention, go back this way". pointer-events:none so
      it never blocks the board; cleared by setMarker when the escape is walked. --- */
   .deadend-msg{
-    position:fixed; left:50%; top:14px; transform:translateX(-50%);
-    z-index:9; max-width:calc(100vw - 32px); pointer-events:none;
+    /* T-058: same status-bar/cutout clearance as .level-intro (they share the top edge). */
+    position:fixed; left:50%; top:calc(14px + var(--sa-t)); transform:translateX(-50%);
+    z-index:9; max-width:calc(100vw - 32px - var(--sa-l) - var(--sa-r)); pointer-events:none;
     padding:10px 16px; border-radius:999px;
     background:var(--accent); color:#1a1407;
     font-size:15px; font-weight:bold; line-height:1.3; text-align:center;
@@ -237,8 +266,9 @@
      reads as a gentle note, not an alarm. pointer-events:none; cleared by setMarker when the
      hint is consumed. --- */
   .backtrack-hint{
-    position:fixed; left:50%; bottom:14px; transform:translateX(-50%);
-    z-index:9; max-width:calc(100vw - 32px); pointer-events:none;
+    /* T-058: same navigation-bar clearance as .swipe-tip (they share the bottom edge). */
+    position:fixed; left:50%; bottom:calc(14px + var(--sa-b)); transform:translateX(-50%);
+    z-index:9; max-width:calc(100vw - 32px - var(--sa-l) - var(--sa-r)); pointer-events:none;
     padding:8px 14px; border-radius:999px;
     background:rgba(20,18,12,0.88); color:#fdf6e3;
     font-size:13px; font-weight:600; line-height:1.3; text-align:center;
@@ -260,9 +290,24 @@
   .tutorial-art .rules-stars{ font-size:30px; letter-spacing:2px; }
 
   /* --- win overlay ([DECISION-C]: forgiving — there is no lose state) --- */
+  /* T-058 (edge-to-edge + wide/landscape hardening): every modal shares this container, so
+     both properties it was missing are fixed here once.
+     (a) `overflow:auto` + safe-area padding — a panel taller than the viewport (the hangman
+         quiz at the hard band, where quizDistractors(d) fills the tile row, was measured at
+         434px against a 360px-tall landscape screen) used to be clipped at BOTH edges with
+         no scrollbar: its title AND its Back/Next buttons were permanently unreachable.
+     (b) scroll-safe centering — `align-items:center` centres by distributing the free space,
+         which for an oversized item is NEGATIVE, pushing its top above the scroll origin
+         where no scroll can reach it. `align-items:flex-start` + `margin:auto` on the panel
+         still centres whenever there IS free space (auto margins absorb it, and they win
+         over align-items), but collapses to 0 when there is none — so the panel starts at
+         the scroll origin and every part of it can be scrolled to. Same idiom [DECISION-F]
+         already uses for `.board` inside `.board-viewport`. */
   .overlay{
     position:fixed; inset:0; background:rgba(10,10,18,0.75);
-    display:flex; align-items:center; justify-content:center; z-index:10;
+    display:flex; align-items:flex-start; justify-content:center; z-index:10;
+    overflow:auto; -webkit-overflow-scrolling:touch;
+    padding:calc(12px + var(--sa-t)) calc(12px + var(--sa-r)) calc(12px + var(--sa-b)) calc(12px + var(--sa-l));
   }
   .overlay[hidden]{ display:none; }
   .panel{
@@ -270,6 +315,11 @@
     border:2px solid var(--accent); border-radius:16px;
     padding:24px 28px; min-width:240px;
     box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
+    /* T-058: centre-when-it-fits, scroll-from-the-top when it does not (see .overlay above).
+       max-height/overflow give EVERY panel its own internal scroll bounded by the container,
+       so no panel content is ever unreachable; max-width/height are 100% of the container's
+       content box, which the safe-area padding has already shrunk. */
+    margin:auto; max-width:100%; max-height:100%; overflow:auto;
   }
   /* T-015: discreet brand line over the stars, like the math game's overlay brand */
   .overlay-brand{ font-size:11px; letter-spacing:2px; color:var(--muted); font-weight:800; margin-bottom:6px; }
@@ -353,7 +403,13 @@
      d up to 40) push the page taller than the screen and shove the picture row out of view.
      100dvh - 36px accounts for main's 12px top + 24px bottom padding so the column never
      overflows the page. */
-  .play-screen{ display:flex; flex-direction:column; max-height:calc(100dvh - 36px); }
+  /* T-058: the 36px reservation is main's padding, which now also carries the vertical safe-area
+     insets — subtract them too, or the column budget counts space the system bars occupy and
+     the board grows back past the bottom of the screen. */
+  .play-screen{
+    display:flex; flex-direction:column;
+    max-height:calc(100dvh - 36px - var(--sa-t) - var(--sa-b));
+  }
   .play-screen > header{ flex:0 0 auto; } /* never compress the pinned picture row */
   .play-screen[hidden]{ display:none; }
   .hub-screen{
@@ -362,7 +418,12 @@
        .overlay (10) so Rules / quiz / dev-jump still layer above the hub. */
     position:fixed; inset:0; z-index:5; background:var(--bg);
     background-image:radial-gradient(1100px 700px at 50% -220px, #1a1a2e, rgba(15,15,26,0));
-    display:flex; align-items:center; justify-content:center; overflow:auto; padding:24px 16px;
+    /* T-058: flex-start + the panel's margin:auto is the scroll-safe centering idiom (see
+       .overlay) — `align-items:center` would push an oversized hub panel above the scroll
+       origin. Safe-area padding keeps the panel clear of the cutout / system bars. */
+    display:flex; align-items:flex-start; justify-content:center; overflow:auto;
+    -webkit-overflow-scrolling:touch;
+    padding:calc(24px + var(--sa-t)) calc(16px + var(--sa-r)) calc(24px + var(--sa-b)) calc(16px + var(--sa-l));
   }
   .hub-screen[hidden]{ display:none; }
 
@@ -384,7 +445,10 @@
   .icon-btn{ width:44px; min-width:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
   .icon-btn svg{ width:24px; height:24px; display:block; }
   .icon-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
-  .hub-panel{ width:min(92vw, 380px); max-height:84dvh; overflow:auto; }
+  /* T-058: the 84dvh cap + overflow moved onto the shared .panel rule (max-height:100% of the
+     safe-area-padded container), so the level picker inside stays scrollable on a short
+     landscape screen without a second, inset-unaware height budget fighting it. */
+  .hub-panel{ width:min(92vw, 380px); }
   .hub-title{ color:var(--accent); font-size:17px; letter-spacing:1px; font-weight:800; margin:0 0 10px; }
   .hub-section-label{ color:var(--muted); font-size:12px; letter-spacing:1px; margin:10px 0 6px; }
   .hub-panel button{
@@ -438,7 +502,8 @@
   /* --- T-016 rules explainer (spec/05, math-game rules-legend look): illustrated rows —
          a mini icon column (real .cell classes in miniature, --cell scoped down) beside
          a child-friendly sentence. --- */
-  .rules-panel{ width:min(92vw, 400px); max-height:84dvh; overflow:auto; }
+  /* T-058: height cap + overflow now come from the shared .panel rule (see .hub-panel). */
+  .rules-panel{ width:min(92vw, 400px); }
   .rules-row{ display:flex; align-items:center; gap:14px; margin:12px 0; text-align:left; }
   .rules-icon{
     flex:0 0 auto; width:96px; display:flex; flex-wrap:wrap; gap:3px;
@@ -470,6 +535,9 @@
   .splash{
     position:fixed; inset:0; z-index:60; background:var(--bg);
     display:flex; align-items:center; justify-content:center; cursor:pointer;
+    /* T-058: the background still paints edge-to-edge (inset:0 is deliberate — a letterboxed
+       splash would look broken); only the LOGO is padded in off the cutout / system bars. */
+    padding:var(--sa-t) var(--sa-r) var(--sa-b) var(--sa-l);
   }
   .splash[hidden]{ display:none; }
   .splash img{ width:min(420px, 70vw); height:auto; }

@@ -1425,3 +1425,61 @@ playwright-core CLI chromium · e2e-play/features/mobile · verification.md DONE
   ("carries on / macht weiter" reads more naturally than a literal "continues"). Title keys
   (`ui.tutMultiTitle`) unchanged. Reverse = edit the per-locale value in src + dict files.
 - Low-stakes copy/translation call (no spec passage pins the body) — logged per CLAUDE.md.
+
+## 2026-08-07 — T-058 edge-to-edge + wide/landscape hardening [DECISION]
+Context: the Android TWA wrapper is `orientation: any` and is moving to **edge-to-edge** display;
+Android 16+ additionally ignores size/orientation constraints on large screens. So the game *will*
+be shown wide, short, and painting under the system bars / display cutout. Scope (the user's call
+in the task): **harden only** — scrollable, centred, unclipped, no crash — explicitly NOT real
+landscape layouts. All of it is presentation: engine / oracle / determinism / dict-structure are
+untouched and there are no new user-facing strings, so no dict-sync obligation.
+
+- **[DECISION] Opt into edge-to-edge, then pay for it everywhere.** The viewport meta gains
+  `viewport-fit=cover`. That is only safe because every fixed/absolute chrome element now pads
+  itself by the insets. `:root` names them once as `--sa-t/-r/-b/-l`
+  (`env(safe-area-inset-*, 0px)`; the fallback keeps the `calc()` valid where `env()` is unknown),
+  and the call sites — `main`, `.overlay`, `.hub-screen`, `.splash`, the four floating pills
+  (`.level-intro`, `.deadend-msg`, `.swipe-tip`, `.backtrack-hint`), `.play-screen`'s height budget,
+  `.board-viewport`'s width budget and the `.board` `--cell` formula — consume those. Rejected:
+  sprinkling `env()` literally at ~15 call sites (unreadable, and untestable in headless Chromium,
+  which always reports the insets as 0). Naming them makes the wiring **testable**: overriding the
+  four custom properties drives exactly the code path a real cutout does, which is what
+  `e2e-landscape.mjs` asserts. Reverse = drop `viewport-fit=cover` and set the four vars to `0px`.
+- **[DECISION] Scroll-safe centering for every modal (the real bug).** `.overlay` was
+  `display:flex; align-items:center` with no `overflow`, and `.panel` had no height cap. A panel
+  taller than the viewport was therefore clipped at **both** edges with no scrollbar — its title
+  and its Back/Next buttons were permanently unreachable. Measured repro: the hangman quiz at the
+  hard band (where `quizDistractors(d)` fills the tile row) is ~434px tall against a 360px-tall
+  landscape phone; the pre-fix panel sat at top `-37px`, and the e2e run against the pre-fix build
+  reports the Danish Back button ("TILBAGE") stranded. Fix: `.overlay` gains
+  `overflow:auto` + safe-area padding, and centering moves to `align-items:flex-start` +
+  `margin:auto` on `.panel` — auto margins still centre whenever there IS free space (they win over
+  `align-items`) but collapse to 0 when there is not, so the panel starts at the scroll origin and
+  every part of it can be reached. `.hub-screen` gets the same treatment. This is the idiom
+  `[DECISION-F]` already uses for `.board` inside `.board-viewport`. `.panel` also gains
+  `max-height:100%; overflow:auto`, which **replaces** the per-panel `max-height:84dvh; overflow:auto`
+  on `.hub-panel`/`.rules-panel` — one height budget, and it is inset-aware because the container's
+  padding has already shrunk the box. Rejected: `align-items:safe center` (narrower engine support,
+  and it would still leave the panels without a height cap).
+- **[DECISION] The acceptance viewports are a floor, not the whole guard.** The task names 900x600
+  and 1280x800. Both already fitted every panel *before* the fix, so a suite limited to them could
+  not fail. `tests/e2e-landscape.mjs` therefore also drives **740x360** (a real landscape phone),
+  the size that actually reproduces the clipping — otherwise the regression guard is decorative.
+  The two acceptance viewports are kept and labelled as such.
+- **[DECISION] Screenshots land in `debug-assets/landscape/`** (already gitignored as "debug
+  evidence") — manual-QA artefacts, not repo content.
+
+## 2026-08-07 — T-058 build: the CSS minifier corrupted `calc()` [DECISION]
+Not a cosmetic tidy-up — a latent build bug this task tripped and had to fix to ship at all.
+`minifyCss` in `build.mjs` collapsed whitespace around `+` (needed for the adjacent-sibling
+combinator), but inside `calc()` the spaces around `+` and `-` are **required grammar**:
+`calc(12px+var(--sa-t))` is invalid, so browsers drop the whole declaration **silently**. The first
+build after the safe-area change emitted exactly that and every padding rule vanished — caught
+because the new e2e measured `main`'s padding as `0`. Subtraction had always survived (`-` was
+never in the character class), which is why the pre-existing `calc(100vw - 24px)` rules were fine
+and nothing had surfaced before. Fix: `protectMath()` lifts every `calc()`/`min()`/`max()`/`clamp()`
+span (balanced-paren walk, so nested math travels as one span) out to a `__M<n>__` placeholder
+before the whitespace passes and restores it after, collapsing only whitespace that is safe to drop
+inside a math function. Rejected: dropping `+` from the strip class (leaves the minifier a
+tripwire for the next author) and hand-avoiding `+` in the CSS (the insets genuinely need
+addition). Reverse = restore the four-line `minifyCss`.

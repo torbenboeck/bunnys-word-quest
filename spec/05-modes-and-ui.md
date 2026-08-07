@@ -263,6 +263,28 @@ freeze that sprite/style there first, then this game inherits it. Concept sprite
 art come from the asset pipeline (`assets/_src/style.md` locks palette/size; `assets/_src/assets.json` lists
 the concepts) and a ChatGPT pixel-art prompt file authored in T-012.
 
+## Display hardening — edge-to-edge, wide and landscape viewports
+`[DECISION]` (2026-08-07, T-058 — Play Console / TWA hardening) The game is **mobile-first and
+portrait-shaped by design, and stays that way**: there are no landscape-specific layouts. But the
+Android TWA wrapper is `orientation: any` and moving to **edge-to-edge** display, and Android 16+
+ignores size/orientation constraints on large screens — so the game must **survive** being shown
+wide, short, and painting under the system bars / display cutout. The normative requirement is
+therefore *hardening*, not re-design: on any viewport, every surface (mode hub, level board,
+hangman quiz, help flow, rules explainer, level picker) stays **scrollable, centred, unclipped and
+error-free** — no control may be unreachable, and the page itself never overflows.
+- **Edge-to-edge is opted into** (`viewport-fit=cover`), and every fixed/absolute chrome element
+  pads itself by `env(safe-area-inset-*)`, exposed once as the `--sa-t/-r/-b/-l` custom properties:
+  the in-flow `main`, the modal `.overlay`, the `.hub-screen`, the `.splash` logo, all four floating
+  hint pills, and the `.play-screen` / `.board-viewport` / `--cell` size budgets (which are computed
+  from `100vw`/`100dvh` and so must drop the insets, or the board reaches under the system bars).
+- **Modals centre when they fit and scroll when they do not.** A panel taller than the viewport must
+  never be centred by distributing negative free space — that strands its top above the scroll
+  origin where nothing can reach it. Containers use `align-items:flex-start` + `margin:auto` on the
+  panel (the same idiom `[DECISION-F]` uses for `.board`), and every `.panel` carries a
+  `max-height`/`overflow:auto` of its own, so the hangman quiz's full letter set and its Back/Next
+  buttons remain reachable even on a short landscape phone.
+- Guarded by `tests/e2e-landscape.mjs` (verification row 14) at 900x600, 1280x800 and 740x360.
+
 ## Accessibility / age fit
 Large tap targets, no time pressure (forgiving model, `[DECISION-C]`), clear feedback,
 and readable tiles (`[DECISION-F]`). Target age ≈ 5–9.

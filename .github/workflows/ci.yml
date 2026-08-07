@@ -48,6 +48,10 @@ jobs:
       - name: E2E — mobile
         working-directory: tests
         run: node e2e-mobile.mjs
+      # T-058: wide/landscape + edge-to-edge hardening (the Play Console / TWA surface).
+      - name: E2E — landscape
+        working-directory: tests
+        run: node e2e-landscape.mjs
 
       # §7 DONE gate: the build is only shippable when verification.md's last non-empty line is
       # exactly DONE. This stays RED until the game reaches DONE (row 13, the human play-test) —

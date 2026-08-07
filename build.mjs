@@ -33,13 +33,59 @@ const SEO_META = [
   '  <meta property="og:type" content="website">'
 ].join('\n');
 
+// T-058: pull every CSS math function — calc()/min()/max()/clamp(), nesting included — out of
+// the string before the whitespace pass, and put it back after. The pass strips spaces around
+// `+` (needed for the adjacent-sibling combinator), but inside calc() the spaces around `+`
+// and `-` are REQUIRED grammar: `calc(12px+var(--x))` is invalid and the browser drops the
+// whole declaration silently. Subtraction happened to survive (`-` was never in the class),
+// which is why the pre-existing calc(100vw - 24px) rules were fine and this only surfaced
+// when the safe-area insets introduced `+`.
+// Vendor prefixes included: -webkit-calc(a + b) has the same whitespace grammar, and the
+// boundary check below treats `-` as an identifier char, so an unprefixed pattern would skip
+// the `calc(` inside `-webkit-calc(` and corrupt it — the exact tripwire this change removes.
+const MATH_FN = /^(?:-(?:webkit|moz|ms|o)-)?(?:calc|min|max|clamp)\(/i;
+const IDENT_CHAR = /[A-Za-z0-9_-]/;
+
+// Assumes comment-stripped CSS with no quoted strings containing an unbalanced paren — true of
+// this stylesheet (the only quoted values are font names). A future `content:"calc("` would
+// either swallow the sheet into one span or trip the unbalanced-paren throw below; teach this
+// walker about quotes at that point rather than working around it.
+function protectMath(css) {
+  const spans = [];
+  let out = '';
+  for (let i = 0; i < css.length;) {
+    // require a non-identifier boundary so only a real function token matches
+    const boundary = i === 0 || !IDENT_CHAR.test(css[i - 1]);
+    // window must fit the longest token, "-webkit-clamp(" (14 chars)
+    const m = boundary ? MATH_FN.exec(css.slice(i, i + 14)) : null;
+    if (!m) { out += css[i++]; continue; }
+    // walk to the matching close paren so nested math functions come along in one span
+    let depth = 0, j = i + m[0].length - 1;
+    for (; j < css.length; j++) {
+      if (css[j] === '(') depth++;
+      else if (css[j] === ')' && --depth === 0) { j++; break; }
+    }
+    // An unbalanced paren would otherwise swallow the rest of the stylesheet into one span
+    // and emit it unminified but syntactically broken — fail the build instead.
+    if (depth !== 0) throw new Error(`build: unbalanced parenthesis in CSS near "${css.slice(i, i + 40)}"`);
+    out += `__M${spans.push(css.slice(i, j)) - 1}__`;
+    i = j;
+  }
+  return { out, spans };
+}
+
 function minifyCss(css) {
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, '')
+  const { out, spans } = protectMath(css.replace(/\/\*[\s\S]*?\*\//g, ''));
+  return out
     .replace(/\s+/g, ' ')
     .replace(/\s*([{}:;,>~+])\s*/g, '$1')
     .replace(/;}/g, '}')
-    .trim();
+    .trim()
+    // Placeholders are bare identifiers, so the passes above leave them (and the single
+    // spaces between adjacent values) intact. Restore each span, collapsing only the
+    // whitespace that is safe to drop inside a math function — never around + or -.
+    .replace(/__M(\d+)__/g, (_, n) => spans[Number(n)]
+      .replace(/\s+/g, ' ').replace(/,\s/g, ',').replace(/\(\s/g, '('));
 }
 
 async function build() {

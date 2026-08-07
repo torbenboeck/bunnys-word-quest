@@ -10,8 +10,10 @@ Work queue for the Ralph loop. Pick the first `- [ ]`, complete it fully, then m
 
 ## Tasks
 
-_Round-5 play-test fixes (live test on bunnys-word-quest.tbjensen.dk) — six queued (T-052..T-057). All earlier authored work (T-001..T-051) is Done._ The Round-3 play-test fixes
-(T-019..T-033), the conventions alignment (T-034), and the CI/CD §7 standardization (T-041) have
+_All loop-authored work (T-001..T-058) is Done; **T-059 (below) is the human's own in-flight
+Play/TWA release workstream**, tracked here but NOT owned by the loop._ The Round-3 play-test fixes
+(T-019..T-033), the conventions alignment (T-034), the CI/CD §7 standardization (T-041), the
+Round-5 play-test fixes (T-052..T-057) and the Play-Console display hardening (T-058) have
 all landed. The one remaining gate is **verification.md row 13** (human play-test of look &
 difficulty) — it never auto-flips. T-033 is a **standing routine**, not a one-shot: each future
 iteration still runs the art-auto-commit check at its start (commit pending art-only changes, now
@@ -24,7 +26,92 @@ GitHub **default branch** to `main`, delete `origin/master`, set **Cloudflare Pa
 production branch = `main`**, and re-apply branch protection. These are HUMAN actions
 (non-negotiable invariant: the loop commits locally and never pushes).
 
+_(PLAY CONSOLE HARDENING — queued by hand 2026-08-06. The Android TWA wrapper is
+`orientation: any` and is moving to edge-to-edge display; Android 16+ additionally ignores
+size/orientation constraints on large screens. Scope is Torben's call: HARDEN ONLY —
+scrollable, centered, nothing clipped, no crash — do NOT design real landscape layouts.
+**T-058 landed 2026-08-07.**)_
+
+_(GOOGLE PLAY / TWA RELEASE — **human-owned, in flight, uncommitted**. Recorded here 2026-08-07 by
+the T-058 iteration so it is not invisible state: the working tree carries a second workstream the
+loop did not author and deliberately did NOT commit (T-058 was committed with explicit paths only).
+Its scope: `.well-known/assetlinks.json` + `privacy.html` + `_headers` rule, the `deploy.mjs`
+runnable-set contract change, `docs/store-metadata.md`, `docs/twa-release.md`, ~40 store PNGs under
+`assets/_src/store/`, and the `CLAUDE_CONFIG_DIR` / `.claude/settings.json` agent-tooling edits.
+The three items below are findings the T-058 adversarial review raised against it.)_
+- [ ] T-059 Land the Google Play / TWA release workstream as its own reviewed change (human-owned).
+      Split the art (`assets/_src/store/`) into its own art-only commit per CLAUDE.md's "do not
+      bundle art with code"; add a `[DECISION]` in `docs/decisions.md` for the changed deploy
+      contract (`.well-known/` + `privacy.html` are now shipped, and a missing
+      `.well-known/assetlinks.json` is a new hard-fail deploy precondition); and fix the three
+      review findings -- (a) **blocking:** `tests/deploy.test.mjs` asserts only
+      `sha256_cert_fingerprints.length > 0`, which PASSES with the `REPLACE_WITH_*` placeholders,
+      so the guard cannot go red on the one condition that actually breaks TWA verification while
+      continuous deploy publishes the inert file live — reject `/^REPLACE_WITH_/` (or assert the
+      colon-separated 32-octet hex form); (b) `scripts/deploy.mjs` copies `ROOT/.well-known`
+      without the `existsSync` guard every other copy uses, so a missing dir gives a raw ENOENT
+      stack instead of the friendly abort; (c) `privacy.html` has an `existsSync` guard but no
+      post-copy presence assertion (unlike `_headers` and `assetlinks.json`) and no test, so a
+      missing privacy policy — the thing the Play listing is blocked on — would deploy green;
+      (d) **security config:** `.claude/settings.json` **replaced** the deny rules
+      `Write(./.env)` / `Write(./**/*.pem)` / `Write(./**/*.key)` with `Edit(…)` rather than
+      adding them, so creating or overwriting a secret file is no longer denied at that layer —
+      deny BOTH verbs, and give the change a rationale (the `pre_tool_write.sh` hook still
+      fail-closes on those paths, so this is defence-in-depth, not an open hole)
+      -- acceptance: the workstream is committed in reviewed, art-separated commits with the
+      deploy-contract decision recorded and `npm test` red until real signing fingerprints land
+
 ## Done
+
+- [x] T-058 **Harden the layout for edge-to-edge display and large/wide viewports (Play Console
+      hardening).** The game now survives being shown wide, short, and painting under the system
+      bars / display cutout — scrollable, centred, unclipped, no page errors. Harden only: no
+      landscape-specific layouts were designed.
+      *(Done: **runtime probe FIRST** (CLAUDE.md) — the two acceptance viewports (900x600,
+      1280x800) turned out to be CLEAN before any change, so the probe was widened until the
+      failure class appeared: at a real landscape phone size the **hangman quiz panel was clipped
+      at BOTH edges with no way to scroll** (`.overlay` was `align-items:center` with no
+      `overflow`, `.panel` had no height cap → an oversized panel is centred by distributing
+      NEGATIVE free space, stranding its top above the scroll origin). Measured: panel ~434px vs a
+      360px-tall screen, top at **-37px** — the round's title AND its **TILBAGE / Back** button
+      permanently unreachable, i.e. the round could not be exited. **Fixes, all presentation:**
+      (1) `viewport-fit=cover` on the viewport meta; (2) `:root` names the four insets once as
+      `--sa-t/-r/-b/-l` (`env(safe-area-inset-*, 0px)`) and every fixed/absolute chrome element
+      consumes them — `main`, `.overlay`, `.hub-screen`, `.splash`, all four floating pills
+      (`.level-intro`, `.deadend-msg`, `.swipe-tip`, `.backtrack-hint`), plus the `.play-screen`
+      height budget, the `.board-viewport` width budget and the `.board` `--cell` formula (all
+      computed from `100vw`/`100dvh`, which span the whole edge-to-edge surface); (3) **scroll-safe
+      centering** — `.overlay` and `.hub-screen` become `align-items:flex-start` + `overflow:auto`
+      with safe-area padding, and `.panel` gains `margin:auto` (auto margins still centre when
+      there IS free space and collapse to 0 when there is not) plus `max-height:100%;
+      overflow:auto`, which **replaces** the per-panel `max-height:84dvh` on
+      `.hub-panel`/`.rules-panel` with one inset-aware budget. Same idiom `[DECISION-F]` already
+      uses for `.board`. **Build bug found and fixed en route:** `minifyCss` in `build.mjs`
+      stripped whitespace around `+`, but inside `calc()` those spaces are required grammar —
+      `calc(12px+var(--sa-t))` is invalid and browsers drop the declaration **silently**, so the
+      first build after the CSS change emitted padding that did nothing (caught by the new e2e
+      measuring `main`'s padding as 0). New `protectMath()` lifts every `calc()/min()/max()/clamp()`
+      span (balanced-paren walk, nesting included) out to a placeholder around the whitespace
+      passes. Subtraction had always survived, which is why the pre-existing `calc(100vw - 24px)`
+      rules were fine and this never surfaced before. Engine/oracle/determinism/dict-structure
+      untouched; **no new user-facing strings**, so no dict-sync obligation. **New
+      `tests/e2e-landscape.mjs`** (verification row 14, wired into `npm run test:e2e` + CI) drives
+      hub / level picker / campaign level / the 12x12 worst-case board / hangman quiz (hard band =
+      most tiles) / in-level help flow / rules at **900x600 + 1280x800 (the acceptance pair) and
+      740x360**; the third viewport is deliberate — the acceptance pair could not fail pre-fix, so
+      a suite limited to it would be a decorative guard. Per surface it asserts no page overflow,
+      **every visible control reachable + unclipped** (`scrollIntoView` then must sit inside the
+      viewport — the check that catches a stranded panel), no overlapping structural siblings,
+      horizontal centring, and no page errors; a final block asserts the edge-to-edge wiring by
+      overriding the four `--sa-*` properties (headless Chromium always reports the real insets as
+      0) and checking each chrome element moves by the inset. **Genuine guard: 16 FAILs against the
+      pre-fix build**, including the stranded TILBAGE button. QA screenshots (21) land in
+      `debug-assets/landscape/` (gitignored). Gates green: lint OK (40 files), `node --test` 19/19
+      test files (0 fail), build v0.17.0, engine sweep 360/0, **all 4** e2e suites 0 problems,
+      validate-assets 360 entries / 0 failures / 3 dark advisories. spec/05 gained a normative
+      "Display hardening" `[DECISION]` section; `[DECISION]` entries in docs/decisions.md.
+      Committed with explicit paths only. Continuous-deploy: minor bump v0.16.1 → v0.17.0
+      (feature), cut via `deploy.mjs` this iteration (CSS change ships in index.html).)*
 
 - [x] T-056 **Replace concept "sand" → new "hen" (Round-5 #5; escalation RESOLVED 2026-06-22, Option B).**
       The poor `sand` picture-word (d1, SAND/SAND/SAND) is retired and replaced in-place by a new
