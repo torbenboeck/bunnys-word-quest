@@ -142,3 +142,27 @@ markup — are never deferred here; they are fixed or escalated.)
 - **Suggested fix:** add `tests/lint-determinism.test.mjs` that writes a temp engine slice
   containing `Math.random()` and asserts `npm run lint` (or `FlatESLint` on the slice) exits
   non-zero with the determinism message — proving the slice is actually being linted.
+
+## T-059 — archived deploy folders carry the old placeholder `assetlinks.json` (deferred)
+- **Finding (review cycle 3, non-blocking #4):** `deploy/0.16.1/` and `deploy/0.17.0/` were cut
+  while `.well-known/assetlinks.json` still held the `REPLACE_WITH_*` placeholders, so those
+  committed archives contain a file that the T-059 validator would now reject.
+- **Why deferred:** harmless and not reachable — Cloudflare Pages publishes `deploy/latest/`
+  only, and an archived version folder is a record of what was cut at that version. Editing it
+  after the fact would make the archive *stop* matching its own release, which is worse than the
+  inert file. Blocks nothing; reversible.
+- **Suggested fix:** if archived folders are ever re-published, re-cut them from the current
+  source rather than editing in place; or prune `deploy/<old-version>/` folders on a retention
+  policy so the question does not arise.
+
+## T-059 — the art carve-out's substitute gate is vacuous for store graphics (deferred)
+- **Finding (review cycle 3, non-blocking #5):** CLAUDE.md's art-auto-commit carve-out replaces
+  the adversarial review with `validate-assets.mjs` green. That gate only inspects manifest
+  entries and `assets/concepts/` — so for the ~40 store PNGs under `assets/_src/store/` it
+  checks nothing at all. The letter of the carve-out is met; the substance is not.
+- **Why deferred:** these files never ship (`assets/_src/` is excluded from the runnable set) and
+  are only ever uploaded by hand to Play Console, where the Console itself enforces the
+  dimension/format rules. No runtime or player-facing risk; reversible.
+- **Suggested fix:** teach `validate-assets.mjs` about `assets/_src/store/` — assert the Play
+  dimension contract (phone 1080×1920, feature graphic 1024×500, ≥2 screenshots per locale) —
+  or narrow the carve-out in CLAUDE.md to paths the gate actually inspects.

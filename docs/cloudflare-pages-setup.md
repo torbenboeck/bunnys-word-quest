@@ -10,7 +10,7 @@ integration then publishes `deploy/latest/` automatically on every human push to
 > unobfuscated source `src/` and the authoring tree `assets/_src/`. Publishing the root would
 > leak both. `deploy/latest/` is the clean, ship-only set (`index.html`, the three
 > `manifest-<locale>.webmanifest` files, `service-worker.js`, `assets/` minus `_src/`,
-> `_headers`, `version.txt`).
+> `_headers`, `.well-known/assetlinks.json`, `privacy.html`, `version.txt`).
 
 ## One-time human setup (the loop cannot push or touch Cloudflare)
 
@@ -41,15 +41,23 @@ deploy of `deploy/latest/`.
 | `/index.html` | `text/html; charset=utf-8` | `public, max-age=0, must-revalidate` |
 | `/service-worker.js` | `text/javascript; charset=utf-8` | `public, max-age=0, must-revalidate` |
 | `/manifest-*.webmanifest` | `application/manifest+json; charset=utf-8` | `public, max-age=0, must-revalidate` |
+| `/.well-known/assetlinks.json` | `application/json; charset=utf-8` | `public, max-age=0, must-revalidate` |
 
-`must-revalidate` means a returning player's browser always revalidates these three against the
+`must-revalidate` means a returning player's browser always revalidates these four against the
 new deploy instead of serving them stale, so an updated `service-worker.js` (the network-first
 runtime cache `bwq-runtime-v1`) and refreshed PWA install metadata are picked up on the next
 load. Sprites and icons keep Cloudflare's defaults — they are versioned by the deploy folder
 and never edited in place.
 
-`tests/deploy.test.mjs` asserts `_headers` is in the runnable set and declares all three rules,
-so a regression fails the build gate.
+`tests/deploy.test.mjs` asserts `_headers` is in the runnable set, declares all four rules, and
+that all four revalidate (the count is asserted too, so a renamed rule cannot make the check
+vacuously green) — a regression fails the build gate. The asset-links rule is revalidated for the
+same reason: a fingerprint update (an upload-key reset, or appending the Play App Signing cert)
+must propagate immediately rather than sit stale while the TWA shows browser UI.
+
+**Watch out for the SPA fallback.** Cloudflare Pages answers a missing path with `index.html`, so
+`/.well-known/assetlinks.json` and `/privacy.html` returning *something* proves nothing — check the
+content. That fallback is exactly why both files are hard deploy preconditions (T-059).
 
 ## Verifying after a deploy
 

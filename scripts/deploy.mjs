@@ -13,6 +13,11 @@
 //   - _headers               (T-040: Cloudflare Pages headers — Content-Type + revalidation;
 //                            deploy/latest/ is the CF Pages publish dir, so this ships at its root)
 //   - assets/  EXCEPT assets/_src/   (T-034: the authoring tree is never shipped)
+//   - .well-known/           (TWA: Digital Asset Links — assetlinks.json proves the Play app
+//                            dk.tbjensen.bunny.wordquest owns this origin; must reach the
+//                            publish-dir root or the Android app shows browser UI)
+//   - privacy.html           (Play-required privacy policy URL — target audience includes
+//                            children, so the listing cannot ship without it)
 //   - version.txt            (the version string)
 //
 // Flow (CLAUDE.md "Continuous deploy"): bump package.json -> npm run build -> this.
@@ -23,8 +28,9 @@
 //         node scripts/deploy.mjs --dry-run  # print the plan, copy nothing
 //
 // Node-only, zero dependencies. The runnable-set definition is exported (rootRuntimeFiles,
-// assetFilter) so tests/deploy.test.mjs can assert what ships without running a deploy;
-// importing this module is side-effect-free (main() only runs as the CLI entry point).
+// assetFilter, assetLinkProblems) so tests/deploy.test.mjs can assert what ships without
+// running a deploy; importing this module is side-effect-free (main() only runs as the CLI
+// entry point).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -44,7 +50,80 @@ export const assetFilter = (src) => !SKIP_RE.test(src) && !isZip(src);
 export function rootRuntimeFiles(root) {
   return fs.readdirSync(root)
     .filter((f) => /^manifest-.*\.webmanifest$/.test(f))
-    .concat(["service-worker.js", "_headers"]);
+    .concat(["service-worker.js", "_headers", "privacy.html"]);
+}
+
+// --- TWA Digital Asset Links validation -------------------------------------------------
+// A syntactically fine assetlinks.json with a fake fingerprint is INERT: Android fetches it,
+// fails to match the installed app's signing cert, and silently falls back to browser UI —
+// exactly the failure the file exists to prevent, with no error anywhere. "It parses" and
+// "it has some fingerprints" are therefore not enough; the fingerprints must be REAL. Google
+// requires uppercase colon-separated hex, 32 octets (SHA-256).
+export const TWA_PACKAGE = "dk.tbjensen.bunny.wordquest";
+export const TWA_RELATION = "delegate_permission/common.handle_all_urls";
+export const FINGERPRINT_RE = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+
+// Returns a list of human-readable problems; [] means the file is publishable. Pure (text in,
+// strings out) so tests can drive it with synthetic fixtures as well as the real file.
+export function assetLinkProblems(text) {
+  const problems = [];
+  let statements;
+  try {
+    statements = JSON.parse(text);
+  } catch (e) {
+    return [`not valid JSON (${e.message})`];
+  }
+  if (!Array.isArray(statements) || statements.length === 0) {
+    return ["must be a non-empty array of Digital Asset Links statements"];
+  }
+  const st = statements.find((s) => s && s.target && s.target.package_name === TWA_PACKAGE);
+  if (!st) return [`no statement for package ${TWA_PACKAGE}`];
+
+  if (!Array.isArray(st.relation) || !st.relation.includes(TWA_RELATION)) {
+    problems.push(`the ${TWA_PACKAGE} statement must grant ${TWA_RELATION}`);
+  }
+  if (st.target.namespace !== "android_app") {
+    problems.push(`the ${TWA_PACKAGE} statement must use namespace "android_app"`);
+  }
+  // Every statement is checked, not just ours: the file ships wholesale, so a stale or
+  // placeheld entry for some other package would otherwise reach production unvalidated.
+  for (const s of statements) {
+    const where = s?.target?.package_name ? `${s.target.package_name}: ` : "";
+    const prints = s?.target?.sha256_cert_fingerprints;
+    if (!Array.isArray(prints) || prints.length === 0) {
+      problems.push(`${where}sha256_cert_fingerprints must list at least one fingerprint`);
+      continue;
+    }
+    for (const fp of prints) {
+      if (typeof fp === "string" && /^REPLACE_WITH_/.test(fp)) {
+        problems.push(`${where}fingerprint placeholder "${fp}" was never filled in — see docs/twa-release.md`);
+      } else if (typeof fp !== "string" || !FINGERPRINT_RE.test(fp)) {
+        problems.push(`${where}fingerprint ${JSON.stringify(fp)} is not an uppercase colon-separated 32-octet SHA-256`);
+      }
+    }
+  }
+  return problems;
+}
+
+// Advisory (never fatal): with only the upload key listed, a locally-installed bubblewrap APK
+// verifies but the Play-installed app does not — Play re-signs with its own App Signing key.
+export function assetLinkAdvisory(text) {
+  let prints;
+  try {
+    // Across EVERY statement for our package — Google accepts the fingerprints split over
+    // several statements, and reading only the first would fire a false advisory.
+    prints = JSON.parse(text)
+      .filter((s) => s?.target?.package_name === TWA_PACKAGE)
+      .flatMap((s) => s.target.sha256_cert_fingerprints || []);
+  } catch { return null; }
+  // Count DISTINCT fingerprints: a duplicated entry is still just the upload key, and must not
+  // silently suppress the warning by making the list look two-deep.
+  if (Array.isArray(prints) && new Set(prints).size === 1) {
+    return "deploy: note — assetlinks.json lists ONE fingerprint. Until the Play App Signing"
+      + " SHA-256 is appended (Play Console -> App integrity), the Play-installed TWA still"
+      + " shows browser UI. See docs/twa-release.md.";
+  }
+  return null;
 }
 
 function main() {
@@ -64,6 +143,32 @@ function main() {
     process.exit(1);
   }
 
+  // Play-listing precondition: the privacy policy URL is a hard blocker for a release whose
+  // target audience includes children, so a missing file must abort here rather than deploy
+  // green and leave the listing pointing at Cloudflare's SPA fallback (i.e. the game page).
+  if (!fs.existsSync(path.join(ROOT, "privacy.html"))) {
+    console.error("deploy: privacy.html not found at the repo root — the Play listing requires a reachable privacy policy (docs/twa-release.md)");
+    process.exit(1);
+  }
+
+  // TWA precondition: present, well-formed, and carrying REAL fingerprints. Checked before
+  // any copying so --dry-run reports it too, and so a placeholder can never be published.
+  const wellKnownDir = path.join(ROOT, ".well-known");
+  const assetLinksPath = path.join(wellKnownDir, "assetlinks.json");
+  if (!fs.existsSync(assetLinksPath)) {
+    console.error("deploy: .well-known/assetlinks.json not found at the repo root — it is part of the runnable set (docs/twa-release.md)");
+    process.exit(1);
+  }
+  const assetLinksText = fs.readFileSync(assetLinksPath, "utf8");
+  const problems = assetLinkProblems(assetLinksText);
+  if (problems.length) {
+    console.error("deploy: .well-known/assetlinks.json is not publishable —");
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  const advisory = assetLinkAdvisory(assetLinksText);
+  if (advisory) console.warn(advisory);
+
   function copyInto(destDir) {
     if (dryRun) return;
     fs.mkdirSync(destDir, { recursive: true });
@@ -76,6 +181,17 @@ function main() {
       recursive: true,
       filter: assetFilter,
     });
+    // TWA Digital Asset Links: Cloudflare's SPA fallback answers /.well-known/assetlinks.json
+    // with index.html when the file is missing, so shipping it here is the only thing that
+    // makes the real JSON reachable. Guarded like every other copy — the precondition above
+    // already aborted on a missing dir, but cpSync would otherwise throw a raw ENOENT stack
+    // for anyone calling copyInto directly.
+    if (fs.existsSync(wellKnownDir)) {
+      fs.cpSync(wellKnownDir, path.join(destDir, ".well-known"), {
+        recursive: true,
+        filter: assetFilter, // same exclusion rule as assets/ — never ship a stray archive
+      });
+    }
     fs.writeFileSync(path.join(destDir, "version.txt"), VERSION + "\n");
   }
 
@@ -105,6 +221,15 @@ function main() {
     for (const d of [versionDir, latestDir]) {
       if (!fs.existsSync(path.join(d, "_headers"))) {
         console.error(`deploy: _headers missing from ${path.relative(ROOT, d)} — CF Pages config did not ship`); process.exit(1);
+      }
+      if (!fs.existsSync(path.join(d, ".well-known", "assetlinks.json"))) {
+        console.error(`deploy: .well-known/assetlinks.json missing from ${path.relative(ROOT, d)} — TWA asset links did not ship`); process.exit(1);
+      }
+      // rootRuntimeFiles copies with an existsSync guard, so a vanished privacy.html would
+      // otherwise be skipped in silence and the Play listing's policy URL would 404 (or, on
+      // CF Pages, quietly serve the game). Assert it landed.
+      if (!fs.existsSync(path.join(d, "privacy.html"))) {
+        console.error(`deploy: privacy.html missing from ${path.relative(ROOT, d)} — the Play-required privacy policy did not ship`); process.exit(1);
       }
     }
     console.log(`deploy: wrote deploy/${VERSION}/ and deploy/latest/ (${spriteCount} concept sprites). Open deploy/latest/index.html.`);

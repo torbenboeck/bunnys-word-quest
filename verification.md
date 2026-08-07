@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.17.0 (167.1 kB) — css 15920b, js 139243b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.18.0 (166.7 kB) — css 15920b, js 138813b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
@@ -20,7 +20,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 | 10 | Mobile viewports + touch | `cd tests && node e2e-mobile.mjs` | ✅ | MOBILE PROBLEMS: 0 |
 | 11 | Art assets validate against the manifest | `node scripts/validate-assets.mjs` | ✅ | validate-assets: 360 entries, 0 failures, 3 warnings. |
 | 12 | Per-locale store name in title + manifest (da/en/de) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
-| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); v0.17.0, all 180 concept sprites present (0 pending, 3 dark advisories) |
+| 13 | Pixel-art look + difficulty feel are good (age-appropriate) | `manual` | ⏸ | awaiting human play-test (never auto-flips); v0.18.0, all 180 concept sprites present (0 pending, 3 dark advisories) |
 | 14 | Wide/landscape + edge-to-edge: nothing clipped, everything reachable | `cd tests && node e2e-landscape.mjs` | ✅ | LANDSCAPE PROBLEMS: 0 |
 
 Rows 1–12 and 14 are objective and the loop drives them green. Row 13 is human-gated

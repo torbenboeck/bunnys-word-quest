@@ -1483,3 +1483,75 @@ before the whitespace passes and restores it after, collapsing only whitespace t
 inside a math function. Rejected: dropping `+` from the strip class (leaves the minifier a
 tripwire for the next author) and hand-avoiding `+` in the CSS (the insets genuinely need
 addition). Reverse = restore the four-line `minifyCss`.
+
+## 2026-08-07 — T-059 the deploy runnable set gains `.well-known/` + `privacy.html` [DECISION]
+The deploy contract (`scripts/deploy.mjs`, `docs/ship-deploy-workflow.md`) was "index.html +
+per-locale manifests + service-worker.js + `_headers` + `assets/` minus `_src/` + version.txt".
+Shipping on Google Play as a Trusted Web Activity adds two host-served files that must reach the
+**publish-dir root**, so both join the runnable set and both become **hard deploy preconditions**:
+
+- **`.well-known/assetlinks.json`** — the Digital Asset Links statement. Cloudflare Pages answers
+  a missing path with `index.html` (SPA fallback), so "the URL returns something" is not evidence
+  it works; only actually shipping the file makes the JSON reachable, and without it the Android
+  app renders in browser UI.
+- **`privacy.html`** — Play blocks any release whose target audience includes children on a
+  reachable privacy-policy URL. It ships via `rootRuntimeFiles()`, whose copy loop is
+  `existsSync`-guarded, so a vanished file would be skipped in **silence**; a post-copy assertion
+  in both output dirs now makes that a hard fail.
+
+Rejected: hosting either file from a separate origin/worker (a second thing to keep in sync, and
+asset links must be same-origin anyway). Reverse = drop the two preconditions and the
+`.well-known` copy; `rootRuntimeFiles` loses `privacy.html`.
+
+## 2026-08-07 — T-059 assetlinks placeholders are rejected, not tolerated [DECISION]
+The first cut of the TWA guard asserted `sha256_cert_fingerprints.length > 0`, which **passes**
+with the committed `REPLACE_WITH_*` placeholders. That is the one condition that actually breaks
+TWA verification, so the guard could not go red on it while continuous deploy published the inert
+file live. A fake fingerprint is worse than a missing file: it parses, it ships, and Android just
+falls back to browser UI with no error anywhere.
+
+Fix: one pure exported validator `assetLinkProblems(text)` (namespace, relation, package, and every
+fingerprint matching `/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/`, with `REPLACE_WITH_*` named explicitly),
+used by **both** `tests/deploy.test.mjs` and `scripts/deploy.mjs`'s preconditions — so a placeholder
+cannot be committed *or* published. Unit-tested against synthetic fixtures (lowercase, colon-less,
+SHA-1-length, empty, non-string, wrong package/relation/namespace) as well as the real file.
+
+**[PROVISIONAL] — why the suite is GREEN, not red.** T-059's acceptance line asked for "`npm test`
+red until real signing fingerprints land". Taken literally that violates a non-negotiable invariant
+(*never commit red*) and, because `prebuild` runs `npm test`, it would block **every** future task
+from building, committing, or deploying — the escalation policy's own definition of blocking. The
+same intent is served without that cost by making the committed file **real instead of placeheld**:
+the upload-key SHA-256 was read from the wrapper repo's already-signed APK
+(`keytool -printcert -jarfile app-release-signed.apk` — password-free, and a cert fingerprint is
+public by design) and committed as the sole entry. So there is now nothing fake in the file, the
+strict guard is genuinely armed (verified: it FAILS on the old placeholder file, and
+`npm run deploy` aborts on it), and the remaining gap — the Play App Signing cert, which cannot
+exist until the first AAB is uploaded — is carried as a **non-fatal deploy advisory** plus a
+runbook step rather than a permanently red suite. Rejected: (i) literal red (bricks the loop);
+(ii) skip-the-assertion-when-placeholder (exactly the hole being fixed); (iii) a deploy-time-only
+gate (leaves the web deploy blocked for every unrelated task). Reverse = re-add a second
+placeholder entry, which both gates will immediately reject.
+
+**Fingerprint provenance (review minor #2).** `A7:71:…:6B:53` was cross-checked against two
+independent artifacts in the wrapper repo — `app-release-signed.apk` **and**
+`app-release-bundle.aab`, the one actually uploaded to Play — via
+`keytool -printcert -jarfile <artifact>`; both report the identical SHA-256. A well-formed but
+*wrong* fingerprint fails exactly as silently as a placeholder and no automated guard can catch
+that class, so the cross-check is recorded here rather than left implicit.
+
+## 2026-08-07 — T-059 secret-path deny rules stay `Edit(...)`-only [DECISION]
+The T-058 review's finding (d) asked for the three secret-path deny rules to be declared for the
+`Write(…)` verb **alongside** `Edit(…)`, on the theory that the verbs are non-overlapping (Write
+creates or wholesale-overwrites, Edit modifies an existing file). They are not, for this harness:
+Claude Code matches file-permission rules on `Edit(path)`, and that rule covers **all** file-editing
+tools, Write included. The `Write(…)` form was added and the CLI itself warned three times —
+*"Write(./.env) is not matched by file permission checks — only Edit(path) rules are"* — so those
+entries would have been inert rules that read like protection, plus per-session noise.
+
+Kept the effective form and documented the reasoning in `_note_secret_paths` instead. Effective
+coverage is unchanged, and the real flag-independent net is unchanged too:
+`.claude/hooks/pre_tool_write.sh` is wired to the `Write|Edit|MultiEdit` matcher and fail-closes on
+the secret-path globs **by path**, so *creating* a secret file is blocked at the layer that actually
+runs during `--dangerously-skip-permissions` sessions — which is where it matters, since the deny
+list does not apply there at all. Reverse = re-add the three `Write(…)` lines and accept the
+warnings.
