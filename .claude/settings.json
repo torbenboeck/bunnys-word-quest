@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "_note": "Fully-autonomous template — STRICT sandbox, no GitHub. The deny/ask rules below apply when Claude runs WITHOUT --dangerously-skip-permissions. Ralph/ship run WITH that flag, so the REAL safety net for unattended runs is the PreToolUse hooks wired below — they fire regardless and fail-closed. Verify with scripts/smoke-perms.sh before any unattended run.",
+  "_note_secret_paths": "T-059: the deny rules for secret-bearing paths (.env, *.pem, *.key) are Edit(...) ONLY, and that is deliberate — it covers CREATING as well as modifying. The T-058 review asked for Write(...) to be denied alongside Edit(...) on the theory that the two verbs are non-overlapping; they are not, for this harness. Claude Code matches file-permission rules on Edit(path) and that rule covers ALL file-editing tools (Write included); adding Write(...) entries makes the CLI warn 'Write(./.env) is not matched by file permission checks' on every session and encodes an inert rule that reads like protection. Effective coverage is unchanged. The real, flag-independent net is .claude/hooks/pre_tool_write.sh, which is wired to the Write|Edit|MultiEdit matcher below and fail-closes on *.env|*/.env|*.env.*|*.pem|*.key|*id_rsa* by PATH; the deny list is defence-in-depth in front of it.",
   "permissions": {
     "deny": [
       "Bash(rm -rf /*)",
@@ -22,9 +23,9 @@
       "Read(./**/.env)",
       "Read(./**/*.pem)",
       "Read(./**/id_rsa)",
-      "Write(./.env)",
-      "Write(./**/*.pem)",
-      "Write(./**/*.key)"
+      "Edit(./.env)",
+      "Edit(./**/*.pem)",
+      "Edit(./**/*.key)"
     ],
     "ask": [
       "Bash(rm -rf *)",
