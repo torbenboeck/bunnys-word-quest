@@ -8,7 +8,7 @@ literal `DONE`. It is intentionally absent now — the project is not built yet.
 
 | # | Criterion | Check | Status | Last output |
 |---|-----------|-------|--------|-------------|
-| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.16.1 (166.0 kB) — css 15044b, js 139424b obfuscated |
+| 1 | Repo builds: `npm run build` emits `index.html` | `npm run build` | ✅ | build: wrote index.html v0.17.0 (167.1 kB) — css 15920b, js 139243b obfuscated |
 | 2 | Engine unit tests pass (solver, generator, grid) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
 | 3 | Every generated level is solvable as one chained route within maxMoves | `cd tests && node engine-playthrough.mjs` | ✅ | engine-playthrough: 360 levels (d=1..24 x 3 locales x 5 seeds) — 0 problem(s) |
 | 4 | Generation is deterministic per (d, seed, locale) | `cd tests && node --test` | ✅ | 19 test files pass, 0 fail (# fail 0) |
