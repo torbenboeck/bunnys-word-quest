@@ -25,13 +25,13 @@ GitHub **default branch** to `main`, delete `origin/master`, set **Cloudflare Pa
 production branch = `main`**, and re-apply branch protection. These are HUMAN actions
 (non-negotiable invariant: the loop commits locally and never pushes).
 
-_(PLAY CONSOLE HARDENING — queued by hand 2026-08-06. The Android TWA wrapper is
+_(PLAY CONSOLE HARDENING — queued by hand. The Android TWA wrapper is
 `orientation: any` and is moving to edge-to-edge display; Android 16+ additionally ignores
 size/orientation constraints on large screens. Scope is Torben's call: HARDEN ONLY —
 scrollable, centered, nothing clipped, no crash — do NOT design real landscape layouts.
-**T-058 landed 2026-08-07.**)_
+**T-058 landed.**)_
 
-_(GOOGLE PLAY / TWA RELEASE — landed as **T-059** on 2026-08-07. One human step remains: after the
+_(GOOGLE PLAY / TWA RELEASE — landed as **T-059**. One human step remains: after the
 first AAB upload, append the **Play App Signing** SHA-256 from Play Console → *App integrity* to
 `.well-known/assetlinks.json`, then re-deploy. Until then the Play-installed TWA still shows browser
 UI; `npm run deploy` prints a standing advisory saying so. See `docs/twa-release.md`.)_
