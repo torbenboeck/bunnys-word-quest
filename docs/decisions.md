@@ -1555,3 +1555,90 @@ the secret-path globs **by path**, so *creating* a secret file is blocked at the
 runs during `--dangerously-skip-permissions` sessions — which is where it matters, since the deny
 list does not apply there at all. Reverse = re-add the three `Write(…)` lines and accept the
 warnings.
+
+## 2026-11-18 — Android TWA wrapper recreated in-repo under `android/` [DECISION]
+The Bubblewrap wrapper used to live in a sibling repo (`../bunnys-word-quest-android/`), and that
+repo was lost. Only the web app, `docs/twa-release.md` and `.well-known/assetlinks.json`
+survived. The wrapper is now regenerated **inside this repo** under `android/`, so it versions,
+backs up and reviews together with the game. User calls, recorded verbatim as constraints:
+
+- **packageId `dk.tbjensen.bunny.wordquest`** (the existing Play listing).
+- **appVersionCode 6** (Play's highest was 5; +1, always). **appVersionName 0.18.0** (`package.json`).
+- **`name` = `launcherName` = `Bunny's Word Quest`, one English name in every locale.** No
+  `values-*/strings.xml`. The store listing uses this name, and a localised launcher label would
+  diverge from it. Bubblewrap's init prompt caps `launcherName` at 12 chars, so init was driven by
+  a scripted prompt that bypasses only that validator. Accepted cost: some launchers truncate the
+  label under the icon. Rejected: a short launcher name such as "Word Quest", which contradicts
+  the one-name constraint.
+- **targetSdk/compileSdk 36.** Bubblewrap 1.27.0's template already emits 36, so the old
+  `patch-sdk36.mjs` step is retired rather than recreated. `tests/android.test.mjs` asserts 36
+  so a regressing Bubblewrap can't slip through.
+- **Signing stays outside the repo.** `scripts/android-build.mjs` reads
+  `android/keystore.properties` (gitignored; template committed) and passes the path/alias as
+  flags and the passwords as `BUBBLEWRAP_*` env vars, so the build is non-interactive.
+  `*.jks`/`*.keystore`/`keystore.properties` are gitignored, and a test fails if any is tracked.
+- **No personal path in the repo** (user call, 2026-11-18). The keystore location contains the
+  OS username and synced-folder layout, so it lives ONLY in the gitignored
+  `android/keystore.properties`. `twa-manifest.json` has `signingKey.path: ""`, which Bubblewrap
+  tolerates: `build` only falls back to it when `--signingKeyPath` is absent, and nothing
+  validates it. `scripts/android-build.mjs` always injects the real `storeFile`. Rejected: a
+  relative placeholder like `../android-keys/upload.jks`, which resolves from `android/` to
+  a directory INSIDE the repo and invites putting the key there. Enforced by a test that scans
+  every tracked text file (`android/` and `docs/` included) for user-profile **path shapes**
+  only (user call, 2026-11-18): a drive-letter profile path, or `/Users/` or `/home/`, followed
+  by a username segment. Folder or product names on their own are not a leak and are not
+  matched. The test builds its patterns and examples from string fragments, so its own source
+  can't trip the scan and needs no self-exemption. **`docs/reviews/` is exempt from the scan,
+  and redacted at the source instead** (user call, 2026-11-18, after the review showed that
+  Codex-run logs ALWAYS carry the profile path in their banner). `scripts/codex-review.sh` runs
+  `node scripts/personal-paths.mjs "$out"` on every saved log and fails closed.
+  `scripts/personal-paths.mjs` defines the shapes once, for both the scan and the redactor. Only
+  path shapes are matched, so a bare username outside a path is not redacted (unicode letters and
+  inner spaces in a username ARE covered). This branch's first five review logs were redacted
+  by hand earlier, and they stay as they are with their notes; the quoted paths are not
+  restored. The one exception (user call) is the bare OS username on `170430.md:17`, replaced
+  with `<username>`. The three manual Codex logs (170837, 171104, 171641) were redacted with the
+  same tool, plus the same `<username>` swap on `171641.md:1616`, which quoted that line. No
+  other review-log edits. A repo-wide check finds the bare username nowhere outside `deploy/`.
+  171104 is marked superseded (empty diff, no `--base`), and 171641 (`--base main`, PASS) is the
+  Codex verdict of record. **History:** the path had been committed once on this branch (never
+  pushed), so the fix was folded into that commit with `git commit --amend`, as the user allowed. The
+  published history never contains it. The global "no history rewrites" rule covers published
+  history and mainline, neither of which was touched.
+- **`assetlinks.json` untouched.** The Play App Signing fingerprint (added in 82c35f9) doesn't
+  change with a new upload key.
+
+Supporting choices made here:
+
+- Generated Gradle files and `manifest-checksum.txt` are **committed**, so a fresh clone builds
+  without Bubblewrap stopping to ask about regenerating. `.gitattributes` pins
+  `twa-manifest.json` (hashed byte-exact by the checksum) and `gradlew` to LF.
+- **minSdkVersion 21 → 24** [PROVISIONAL]. Bubblewrap 1.27 defaults the TWA manifest to 21,
+  but its own template's `androidbrowserhelper` 2.7.4 declares minSdk 24, so the Gradle
+  manifest merge fails. Rejected: `tools:overrideLibrary`, because the library may call
+  API 24+ and crash at runtime on 21–23. Cost: Android 5.0–6.0 devices get no further wrapper
+  updates and keep the version they have; web content still updates for them through the site.
+  Reverse = only if a future Bubblewrap/androidbrowserhelper supports < 24 again.
+- `android/app/src/main/res/xml/shortcuts.xml` is committed in the form Gradle's
+  `generateShortcutsFile` task writes, so a build leaves the tree clean. `store_icon.png` is
+  Bubblewrap's re-encode, rewritten by every `update`. The launcher/maskable sources were
+  verified byte-identical to `assets/icons/bunny-icon-512.png` / `bunny-icon-maskable-512.png`.
+- **`enableNotifications: false`** (user call, 2026-11-18). The game doesn't use notifications,
+  so the wrapper requests no notification permission and ships no notification icons.
+  Bubblewrap defaults to true. Reverse by setting it true in `twa-manifest.json` +
+  `bubblewrap update`.
+- minSdk 24 and the over-12-char launcher name were confirmed by the user (2026-11-18).
+- **`android/gradle/wrapper/gradle-wrapper.jar` provenance.** The jar is SHA-256
+  `3dc39ad6…dffffedf9f`, Bubblewrap 1.27.0's bundled copy. It matches Gradle's official
+  published wrapper checksums for 5.6.x (checked against every release listed at
+  `services.gradle.org/versions/all`). It's only the bootstrapper: it downloads Gradle 8.11.1,
+  as `gradle-wrapper.properties` pins. Re-verify if a future `bubblewrap update` changes the jar.
+- First signed build (versionCode 6) verified: `bundletool dump manifest` on the AAB shows
+  package/versionCode/versionName/minSdk 24/targetSdk 36. aapt2 badging on a universal APK built
+  from that AAB shows every `application-label*` as "Bunny's Word Quest", and `appName` /
+  `launcherName` exist only in the default resource config. `keytool -printcert -jarfile` on the
+  AAB gives SHA-256 `73:01:54:E6:…:D4:97:5A:9A`, identical to the `upload` alias in
+  `bunnys-word-quest-upload.jks`.
+
+**Reverse:** delete `android/`, `scripts/android-build.mjs` and `tests/android.test.mjs`, and
+revert the `.gitignore`/`.gitattributes` additions.

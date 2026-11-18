@@ -4,3 +4,10 @@
 *.png -text
 *.webp -text
 *.jpg -text
+*.jar -text
+# Android TWA wrapper: gradlew is a POSIX script; twa-manifest.json is pinned to LF because
+# manifest-checksum.txt hashes its exact bytes — a CRLF checkout would make `bubblewrap build`
+# think the manifest changed and stop to ask about regenerating the project.
+android/gradlew text eol=lf
+android/gradlew.bat text eol=crlf
+android/twa-manifest.json text eol=lf
