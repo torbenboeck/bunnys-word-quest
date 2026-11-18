@@ -166,3 +166,15 @@ markup — are never deferred here; they are fixed or escalated.)
 - **Suggested fix:** teach `validate-assets.mjs` about `assets/_src/store/` — assert the Play
   dimension contract (phone 1080×1920, feature graphic 1024×500, ≥2 screenshots per locale) —
   or narrow the carve-out in CLAUDE.md to paths the gate actually inspects.
+
+## Android wrapper — auto-redact personal paths in review logs — RESOLVED (2026-11-18)
+- **Finding (feat/android-twa-wrapper review):** `scripts/codex-review.sh` wrote reviewer output
+  verbatim to `docs/reviews/<ts>.md`. Codex-run reviews ALWAYS carry the real profile path in
+  their banner (`workdir:`, skill-load errors, exec lines), and reviews quote paths in the body.
+  So with `docs/reviews/` exempt from the personal-path scan, every committed Codex log leaked.
+- **Resolution (user call, shipped in the same change as the exemption):** `codex-review.sh` now
+  runs `node scripts/personal-paths.mjs "$out"` on every saved log, before the verdict, and fails
+  closed. `scripts/personal-paths.mjs` is the single definition of the path shapes, shared with
+  the scan in `tests/android.test.mjs`. Tests pin the redaction contract (every shape, prefix
+  kept, idempotent, Codex banner lines) and the script wiring.
+- **Residual:** path shapes only. A bare username outside a path is not redacted.

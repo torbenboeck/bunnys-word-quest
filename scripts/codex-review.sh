@@ -85,6 +85,19 @@ fi
 REVIEW="$(printf '%s\n%s\n' "$PROMPT" "$DIFF" | eval "$REVIEW_CMD" 2>&1)"
 printf '# Adversarial review — %s\n\n%s\n' "$ts" "$REVIEW" > "$out"
 
+# 4) Redact user-profile paths from the saved log before anything can commit it. Reviewer
+#    output carries the real profile path (Codex banners: `workdir:`, skill-load errors, exec
+#    lines) and reviews often quote paths in the body; docs/reviews/ is tracked and the repo is
+#    public. Fail closed: if redaction cannot run, the verdict is FAIL.
+if ! node scripts/personal-paths.mjs "$out" >/dev/null; then
+  # Never leave an unredacted log behind: docs/reviews/ is exempt from the repo scan, so a
+  # later `git add` would commit it with the suite green.
+  rm -f "$out"
+  echo "ERROR: personal-path redaction failed; unredacted log $out deleted." 1>&2
+  echo "VERDICT: FAIL  (log redaction failed)"
+  exit 1
+fi
+
 VERDICT_LINE="$(printf '%s\n' "$REVIEW" | grep -E '^VERDICT:' | tail -n1)"
 echo "Saved review to $out"
 echo "$VERDICT_LINE"
