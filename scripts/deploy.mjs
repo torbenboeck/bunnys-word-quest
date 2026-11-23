@@ -18,6 +18,8 @@
 //                            publish-dir root or the Android app shows browser UI)
 //   - privacy.html           (Play-required privacy policy URL — target audience includes
 //                            children, so the listing cannot ship without it)
+//   - terms.html             (terms of use, linked from the store listing; ships exactly like
+//                            privacy.html)
 //   - version.txt            (the version string)
 //
 // Flow (CLAUDE.md "Continuous deploy"): bump package.json -> npm run build -> this.
@@ -50,7 +52,7 @@ export const assetFilter = (src) => !SKIP_RE.test(src) && !isZip(src);
 export function rootRuntimeFiles(root) {
   return fs.readdirSync(root)
     .filter((f) => /^manifest-.*\.webmanifest$/.test(f))
-    .concat(["service-worker.js", "_headers", "privacy.html"]);
+    .concat(["service-worker.js", "_headers", "privacy.html", "terms.html"]);
 }
 
 // --- TWA Digital Asset Links validation -------------------------------------------------
@@ -150,6 +152,10 @@ function main() {
     console.error("deploy: privacy.html not found at the repo root — the Play listing requires a reachable privacy policy (docs/twa-release.md)");
     process.exit(1);
   }
+  if (!fs.existsSync(path.join(ROOT, "terms.html"))) {
+    console.error("deploy: terms.html not found at the repo root — the store listing links the terms of use");
+    process.exit(1);
+  }
 
   // TWA precondition: present, well-formed, and carrying REAL fingerprints. Checked before
   // any copying so --dry-run reports it too, and so a placeholder can never be published.
@@ -230,6 +236,9 @@ function main() {
       // CF Pages, quietly serve the game). Assert it landed.
       if (!fs.existsSync(path.join(d, "privacy.html"))) {
         console.error(`deploy: privacy.html missing from ${path.relative(ROOT, d)} — the Play-required privacy policy did not ship`); process.exit(1);
+      }
+      if (!fs.existsSync(path.join(d, "terms.html"))) {
+        console.error(`deploy: terms.html missing from ${path.relative(ROOT, d)} — the terms of use did not ship`); process.exit(1);
       }
     }
     console.log(`deploy: wrote deploy/${VERSION}/ and deploy/latest/ (${spriteCount} concept sprites). Open deploy/latest/index.html.`);

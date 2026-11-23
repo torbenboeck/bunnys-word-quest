@@ -192,3 +192,21 @@ test('the Play-required privacy policy ships in the runnable set', () => {
       `privacy.html must carry a <section lang="${lang}"> — the policy ships in all three locales`);
   }
 });
+
+// The terms of use ship exactly like privacy.html (same rootRuntimeFiles path, same
+// deploy.mjs existence asserts). Unlike the policy it is one JS-switched page, so the
+// three-locale check targets its DOC table keys and the localized game names instead of
+// <section lang> blocks.
+test('the terms of use ship in the runnable set, in all three locales', () => {
+  assert.ok(rootRuntimeFiles(REPO).includes('terms.html'),
+    'rootRuntimeFiles must include terms.html so deploy.mjs copies it into deploy/<version>/ + deploy/latest/');
+  const p = path.join(REPO, 'terms.html');
+  assert.ok(fs.existsSync(p), 'terms.html must exist at the repo root (the deploy source)');
+  const html = fs.readFileSync(p, 'utf8');
+  assert.match(html, /<html\b/i, 'terms.html must be a real HTML document');
+  for (const [loc, name] of [['da-DK', 'Bunnys Sprogeventyr'], ['en-US', "Bunny's Word Quest"], ['de-DE', 'Bunnys Wortabenteuer']]) {
+    assert.ok(html.includes(`"${loc}": {`), `terms.html must carry a ${loc} entry`);
+    assert.ok(html.includes(`<strong>${name}</strong>`), `terms.html must name the game as "${name}" (${loc} appName)`);
+  }
+  assert.doesNotMatch(html, /math-quest/i, 'terms.html must not keep links/keys from the sibling game');
+});
