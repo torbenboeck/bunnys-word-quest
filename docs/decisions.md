@@ -1729,8 +1729,100 @@ with `CLAUDE_PROJECT_DIR` unset (Codex takes the root from the working directory
 `tests/codex-hooks.test.mjs` runs the smoke script and pins the relative wiring, so `npm test`
 gates it.
 
-Not changed here: `.claude/hooks/pre_tool_write.sh` keeps the `/sessions/`, `/mnt/` allowance
-(cowork mounts), and time-tiles' `.codex/` hooks still carry all three holes.
+Not changed here: time-tiles' `.codex/` hooks still carry all three holes. (The `.claude/`
+write hook kept its `/sessions/`, `/mnt/` allowance at this point; it was removed later the
+same day, see "Write hooks: escape-safe file_path extraction".)
 
 **Reverse:** `git rm -r .codex tests/codex-hooks.test.mjs` and drop the Codex section of
 `scripts/smoke-perms.sh`.
+
+## 2026-11-23 — Write hooks: escape-safe file_path extraction, case-insensitive protected names [DECISION]
+
+Fixes Codex review 20261123-132214 in BOTH `.claude/hooks/pre_tool_write.sh` (the loop's safety
+net) and `.codex/hooks/pre_tool_write.sh`. The hooks stay bash + grep, with no JSON parser
+dependency (user call). Each write hook now:
+- requires the payload to be a JSON object, and at most one `file_path` key in it;
+- reads `file_path` with an escape-aware regex, then blocks any JSON escape in it except `\\` (a
+  Windows separator). That covers unicode escapes (a hidden `..`), escaped quotes and the rest,
+  because real paths never need them. This is slightly stricter than "\u or \"": every other
+  escape is refused too, rather than decoded;
+- checks secret files and `.git` on a lower-cased copy, with `.git` matched as a whole path
+  segment, including at the start of a relative path;
+- refuses a colon anywhere but the drive letter at the start (`C:/...`), before the suffix
+  tests, so NTFS alternate data streams such as `.env::$DATA` (the file's own contents) cannot
+  slip past them (Codex review 20261123-155504 #1);
+- refuses any path segment that ends in a dot or a space, before the `.git` and secret checks.
+  Windows strips them, so `.git./config`, `.git /config` and `.env ` would reach the protected
+  files while matching no pattern (math-quest Codex review, round 2). This also refuses `.`
+  segments;
+- allows writes ONLY inside the repo root. The `.claude` hook loses its `/sessions/` and
+  `/mnt/` allowance (a cowork sandbox's paths; the loop never writes there) and its no-path
+  allowance (user call). The two hook sets are now byte-identical, and a test keeps them that way.
+`scripts/smoke-perms.sh` runs the four probes and their neighbours against both hook sets. The
+probe payloads build backslashes at run time, so no tool can decode them on the way into the
+file. Against the previous hooks, 26 of the new cases fail (the four trailing dot/space probes and
+the two `::$DATA` probes exit 0 there in both hook sets).
+
+**Reverse:** restore the old `fp=… grep '"[^"]+"'` extraction and case-sensitive `*/.git/*` checks.
+
+## 2026-11-25 — Hooks parse, they do not grep [DECISION]
+
+User call, after the time-tiles Codex review and word-quest reviews 20261123-160458 and
+20261125-114130. They found that both hook kinds pattern-matched raw JSON. The write hooks
+allowed a harmless top-level `"file_path"` when the real target sat in `tool_input` under a key
+spelled with a unicode escape, and they allowed malformed JSON. The Bash hook allowed
+`git<tab>push` and `rm<tab>-rf /` written with JSON escapes. Every earlier fix had added another
+pattern. This one stops patching patterns.
+
+One parser, `payload.mjs`, sits next to the hooks (in `.claude/hooks/` and `.codex/hooks/`,
+byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and sets `PARSED`.
+
+- The write hooks get the DECODED `tool_input.file_path`. node runs `JSON.parse` and requires an object whose
+  `tool_input` is an object and whose `tool_input.file_path` is a non-empty string with no
+  control characters. Then it prints the DECODED path. All existing bash checks (UNC, colon,
+  trailing dot/space, secret names, `.git` segment, `..`, repo-root containment) run on that
+  value. The grep extraction, the one-`file_path` count and the escape ban are gone: a decoded
+  path has no escapes left to hide anything.
+- Fail closed: if `node` is not found, every write is blocked with a message saying so. Node
+  is on PATH everywhere the loop runs. `HOOK_NODE` may name a node binary instead.
+- Two old smoke cases change meaning. An escaped quote in an in-repo name and a decoy
+  `file_path` outside `tool_input` both decode to an in-repo target, so they are now ALLOWED.
+  That is correct, because the harness writes to `tool_input.file_path` only.
+- New smoke cases cover both hook sets: an escaped key name, a nested target behind a top-level
+  decoy, malformed JSON, a non-string `file_path`, node missing (`HOOK_NODE` set to a missing
+  binary) and `HOOK_NODE` set to a real node. Against the previous hooks, the escaped-key and
+  malformed-JSON cases exit 0.
+- The Bash hook gets the decoded `tool_input.command`, NORMALISED (user call, as the reference
+  for math-quest and time-tiles):
+  - words are split on any whitespace, with quotes and escapes removed;
+  - combined short flags are expanded, so `rm -r -f`, `rm -fr`, `rm -Rf` and
+    `rm --recursive --force` are all `rm -rf`, and `git clean -x -d -f` is `git clean -fdx`;
+  - env prefixes and wrappers are stripped (`env X=1`, `command`, `nohup`, a path like
+    `/bin/rm`, a leading backslash), and `sudo` is recorded;
+  - `git` global options (`-C`, `-c`) are skipped, and a `+refspec` or a force flag counts as
+    `git push --force`;
+  - `$HOME` and `${HOME}` resolve to `~`;
+  - `bash -c` / `sh -c` and `eval` bodies are normalised too;
+  - a fetcher piped into a shell becomes `curl x | bash`, with wrappers stripped from both
+    ends of the pipe first (`curl … | command bash`, `env X=1 curl … | /bin/bash`);
+  - shell keywords in command position (`if`, `then`, `do`, `while`, `!` …) are skipped, so
+    `if true; then rm -r -f .git; fi` reaches the rm rule;
+  - a `$(…)` or backtick substitution inside double quotes is tokenised as its own command
+    (Codex review 20261125-115908 found all three of these gaps).
+
+  The existing block rules then run on three layers at once: the normalised lines, the decoded
+  command with whitespace collapsed, and the raw payload as before (the fixed-string layer, kept
+  as a second line of defence). Against the previous Bash hook, 24 of the 28 new block cases exit
+  0, including all three of Codex's escaped-whitespace probes.
+- This is a speed bump for an unattended loop, not a sandbox. Indirection the hook cannot see
+  (`x=rm; $x -rf /`, base64 into a shell) still needs the settings deny rules and review.
+- A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
+  `HOOK_NODE` override.
+- This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,
+  which copies these hooks from here; word-quest is the reference implementation).
+
+Rejected: more grep checks (escaped-key ban plus a token-level JSON shape check). Each round
+of patterns had left another encoding open.
+**Reverse:** delete `payload.mjs` and `parse_payload`, then restore the grep extraction block
+(`FP_RE`, `fp_count`, escape ban), the raw-only `norm=` line in `pre_tool_bash.sh` and the two
+old smoke expectations.

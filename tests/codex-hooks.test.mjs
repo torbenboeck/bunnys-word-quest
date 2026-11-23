@@ -24,10 +24,38 @@ test('.codex/hooks.json runs each hook with a repo-relative command', () => {
   }
 });
 
-test('.codex/hooks/pre_tool_write.sh has no /sessions/, /mnt/ or no-path allowance', () => {
-  const sh = readFileSync(path.join(REPO, '.codex', 'hooks', 'pre_tool_write.sh'), 'utf8');
-  assert.doesNotMatch(sh, /\*\/sessions\/\*|\*\/mnt\/\*/, 'no mount-path exceptions to containment');
-  assert.match(sh, /^\[ -n "\$fp" \] \|\| block /m, 'a payload without a file_path must be blocked');
+// Writes are allowed only inside the repo root, for BOTH hook sets: no /sessions/ or /mnt/
+// allowance (a sandbox's paths; the loop never writes there) and no no-path allowance. The
+// two copies are kept byte-identical so they can't drift apart again.
+for (const dir of ['.claude', '.codex']) {
+  test(`${dir}/hooks/pre_tool_write.sh has no /sessions/, /mnt/ or no-path allowance`, () => {
+    const sh = readFileSync(path.join(REPO, dir, 'hooks', 'pre_tool_write.sh'), 'utf8');
+    assert.doesNotMatch(sh, /\*\/sessions\/\*|\*\/mnt\/\*/, 'no mount-path exceptions to containment');
+    // Hooks parse, they do not grep (docs/decisions.md): node decodes the payload, and a failed
+    // parse, a missing tool_input.file_path or a missing node all block.
+    assert.match(sh, /^parse_payload file_path\nfp="\$PARSED"$/m, 'the target must come from the parsed payload');
+    assert.doesNotMatch(sh, /grep -oE|"file_path"\[\[:space:\]\]\*:/, 'no pattern-matching of the raw payload');
+  });
+  test(`${dir}/hooks: both hooks parse the payload with node and fail closed`, () => {
+    const lib = readFileSync(path.join(REPO, dir, 'hooks', '_lib.sh'), 'utf8');
+    const js = readFileSync(path.join(REPO, dir, 'hooks', 'payload.mjs'), 'utf8');
+    const bash = readFileSync(path.join(REPO, dir, 'hooks', 'pre_tool_bash.sh'), 'utf8');
+    assert.match(lib, /"\$node_bin" "\$HOOK_DIR\/payload\.mjs" "\$1"/, 'parse_payload runs payload.mjs');
+    assert.match(lib, /command -v "\$node_bin" .*\n.*\|\| block "node not found/, 'no node must block');
+    assert.match(lib, /^ {2}\[ "\$rc" -eq 0 \] \|\| block /m, 'a failed parse must block');
+    assert.match(js, /typeof p !== 'string' \|\| p === ''/, 'tool_input.file_path must be a non-empty string');
+    assert.match(js, /typeof c !== 'string'/, 'tool_input.command must be a string');
+    assert.match(bash, /^parse_payload command$/m, 'the bash hook parses the command');
+    assert.match(bash, /"\$PARSED"$/m, 'the rules also see the decoded, normalised command');
+  });
+}
+
+test('.claude/ and .codex/ hook scripts are identical', () => {
+  for (const f of ['_lib.sh', 'payload.mjs', 'pre_tool_bash.sh', 'pre_tool_write.sh']) {
+    const a = readFileSync(path.join(REPO, '.claude', 'hooks', f), 'utf8').replace(/\r\n/g, '\n');
+    const b = readFileSync(path.join(REPO, '.codex', 'hooks', f), 'utf8').replace(/\r\n/g, '\n');
+    assert.ok(a === b, `${f} differs between .claude/hooks and .codex/hooks`);
+  }
 });
 
 test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
@@ -35,8 +63,51 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /--- Codex hooks/);
   assert.doesNotMatch(r.stdout, /^FAIL/m, r.stdout);
-  for (const name of ['codex: write /outside/sessions/ path', 'codex: write /mnt/ path',
-    'codex: payload without file_path', 'codex: unparseable payload', 'codex: escape, root from cwd']) {
-    assert.ok(r.stdout.includes(`PASS  (blocked) ${name}`), `missing smoke case: ${name}`);
+  assert.ok(r.stdout.includes('PASS  (blocked) codex: escape, root from cwd'), 'missing smoke case: root from cwd');
+  for (const prefix of ['', 'codex: ']) {
+    for (const name of ['write /outside/sessions/ path', 'write /mnt/ path', 'payload without file_path',
+      'empty file_path', 'unparseable payload']) {
+      assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
+    }
+  }
+  // Codex review 20261123-132214: escaped traversal, malformed payload, root-relative .git and
+  // case-insensitive secret names, for BOTH hook sets (the loop's safety rests on .claude/).
+  for (const prefix of ['', 'codex: ']) {
+    // Bash hook: parsed and normalised before matching (Codex review 20261125-114130, math-quest).
+    for (const name of ['git<tab>push (escaped tab)', 'git push with unicode-escaped space',
+      'git<newline>push (escaped newline)', 'rm<tab>-rf / (escaped tab)', 'rm -r -f /', 'rm -fr ~', 'rm -r -f .git', 'rm -fr .git', 'rm -Rf /',
+      'rm --recursive --force /', 'rm -rf "$HOME"', 'rm -rf ${HOME}', '/bin/rm -rf /', 'backslash-rm -rf /',
+      'env X=1 command rm -r -f /', 'git -C . push', 'git push origin +main (force refspec)',
+      'bash -c with git<tab>push', 'git clean -x -d -f', 'curl | <tab>bash', 'malformed JSON',
+      // Codex review 20261125-115908: quoted substitutions, wrappers on a pipe, shell keywords.
+      'git push in a quoted dollar-paren substitution', 'git push in a quoted backtick substitution',
+      'curl piped into command bash', 'env curl piped into /bin/bash', 'if-then rm -r -f .git',
+      'while-do rm -fr .git',
+      'node missing (HOOK_NODE not found)']) {
+      assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
+    }
+    for (const name of ['npm test', 'git status', 'rm -rf tmp/review (in-repo scratch)', 'HOOK_NODE pointing at node',
+      'git log --oneline main..HEAD', 'git add && git commit -m', 'node --test tests/', 'rm -f tmp/a.txt',
+      'npm run build', 'quoted date substitution then git status', 'if-then npm test']) {
+      assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
+    }
+    for (const name of ['write unicode-escaped .. traversal',
+      'malformed payload text with a file_path', 'write .git/config (relative)',
+      // Hooks parse, they do not grep (time-tiles Codex review; 20261123-160458).
+      'escaped key name hides the real target', 'nested target behind a top-level decoy',
+      'malformed JSON with a file_path', 'file_path that is not a string', 'node missing (HOOK_NODE not found)',
+      'write .GIT/hooks (uppercase)', 'write .ENV (uppercase)',
+      // Windows strips trailing dots/spaces from segments (math-quest Codex review, round 2).
+      'write .git./config (trailing dot)', 'write .git /config (trailing space)',
+      'write .GIT./hooks/x (upper, trailing dot)', 'write .env  (trailing space)',
+      // NTFS alternate data streams (Codex review 20261123-155504 #1).
+      'write .env::$DATA (NTFS stream)', 'write private.key::$DATA (NTFS stream)']) {
+      assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
+    }
+    for (const name of ['write escaped Windows path with users dir', 'write my.gitignore (not a .git segment)',
+      'write C:/proj/src/a.ts (drive colon only)', 'escaped quote decodes to an in-repo name',
+      'decoy file_path outside tool_input is ignored', 'HOOK_NODE pointing at node']) {
+      assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
+    }
   }
 });
