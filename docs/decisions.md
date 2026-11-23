@@ -1716,3 +1716,21 @@ now verify as well as Play installs. `docs/twa-release.md` is updated. Live afte
 
 **Reverse:** put `A7:71:4C:CA:C6:9F:27:E7:AE:18:CC:66:DC:7C:B8:D4:88:8F:D7:11:69:50:41:45:47:7D:49:8A:2B:AD:6B:53`
 back as the first entry.
+
+## 2026-11-23 — `.codex/` hooks committed, fail-closed on containment [DECISION]
+
+The Codex-side safety hooks are now tracked, wired like time-tiles' (`a486efc`): `.codex/hooks.json`
+runs `bash .codex/hooks/pre_tool_bash.sh` / `pre_tool_write.sh` with repo-relative commands, so
+no personal absolute path is committed. `pre_tool_write.sh` loses its three holes (Codex review
+20261123-115922 #2). Any absolute path that merely contained `/sessions/` or `/mnt/` used to pass
+containment, and a payload without a readable `file_path` used to be allowed. All three are now
+blocked. `scripts/smoke-perms.sh` gains a Codex section with the escaping cases, including runs
+with `CLAUDE_PROJECT_DIR` unset (Codex takes the root from the working directory).
+`tests/codex-hooks.test.mjs` runs the smoke script and pins the relative wiring, so `npm test`
+gates it.
+
+Not changed here: `.claude/hooks/pre_tool_write.sh` keeps the `/sessions/`, `/mnt/` allowance
+(cowork mounts), and time-tiles' `.codex/` hooks still carry all three holes.
+
+**Reverse:** `git rm -r .codex tests/codex-hooks.test.mjs` and drop the Codex section of
+`scripts/smoke-perms.sh`.
