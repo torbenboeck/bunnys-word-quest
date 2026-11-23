@@ -1659,3 +1659,10 @@ logs (20260610-215353, -215921, -221359) had their profile-path username segment
 as did one leftover in 20261118-170430 (that log is rewritten in the next commit anyway).
 
 **Reverse:** restore `SCAN_EXEMPT = ['docs/reviews/']` in `tests/android.test.mjs`.
+
+**Follow-up (same day):** the three Codex logs saved by the old script (20261118-170837, -171104,
+-171641) held whole transcripts: loaded skills, CLAUDE.md dumps and every command. Each is now a
+short header (timestamp, base, reviewer command) plus Codex's final message and its single
+VERDICT line, which is the format the new script writes. The SUPERSEDED note on 171104 and the
+empty-diff statement in 170837 are kept. The other 20261118-17* logs were `claude -p` final
+messages already and are unchanged.
