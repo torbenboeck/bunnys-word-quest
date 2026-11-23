@@ -9,7 +9,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { REPO } from './helpers.mjs';
 import { TWA_PACKAGE } from '../scripts/deploy.mjs';
-import { parseProperties, keystorePropertiesProblems } from '../scripts/android-build.mjs';
+import {
+  parseProperties, keystorePropertiesProblems, UPDATE_ARGS, jdkArchFromRelease, toolchainProblems,
+} from '../scripts/android-build.mjs';
 import {
   PROFILE_ROOT, HOME_ROOT, PLACEHOLDER, findPersonalPath, redactPersonalPaths,
 } from '../scripts/personal-paths.mjs';
@@ -186,4 +188,37 @@ test('keystore.properties parser + validation', () => {
     'keyPassword is still the template placeholder',
   ]);
   assert.deepStrictEqual(keystorePropertiesProblems({}), ['missing storeFile', 'missing storePassword', 'missing keyAlias', 'missing keyPassword']);
+});
+
+// Non-interactive update step: --skipVersionUpgrade (the version was bumped by hand), and the
+// script runs it with stdin closed so an unexpected prompt fails instead of hanging.
+test('android-build: the update step is non-interactive', () => {
+  assert.deepStrictEqual(UPDATE_ARGS, ['update', '--skipVersionUpgrade']);
+  const src = fs.readFileSync(path.join(REPO, 'scripts', 'android-build.mjs'), 'utf8');
+  assert.match(src, /\.\.\.UPDATE_ARGS\]\s*,\s*\{\s*cwd: androidDir, stdio: \['ignore', 'inherit', 'inherit'\]/);
+});
+
+// Bubblewrap's own Windows JDK download is 32-bit (OS_ARCH="x86"), which Gradle cannot use
+// here; a missing toolchain would start Bubblewrap's interactive installer. Both are refused.
+test('android-build: toolchain preflight requires an existing 64-bit JDK and an SDK', () => {
+  const JDK = 'D:\\tools\\jdk-17';
+  const SDK = 'D:\\tools\\android_sdk';
+  const releases = { x64: 'JAVA_VERSION="17.0.21"\nOS_ARCH="x86_64"\n', amd64: 'OS_ARCH=amd64\r\n', x86: 'IMPLEMENTOR="Eclipse Adoptium"\nOS_ARCH="x86"\n', none: 'JAVA_VERSION="17"\n' };
+  const fsFor = (release, existing = [JDK, SDK]) => ({
+    exists: (p) => existing.includes(p),
+    readText: (p) => (p === path.join(JDK, 'release') && release !== undefined ? release : null),
+  });
+  const cfg = { jdkPath: JDK, androidSdkPath: SDK };
+  assert.strictEqual(jdkArchFromRelease(releases.x64), 'x86_64');
+  assert.strictEqual(jdkArchFromRelease(releases.amd64), 'amd64');
+  assert.strictEqual(jdkArchFromRelease(releases.none), null);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x64)), []);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.amd64)), []);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x86)), ['jdkPath is a x86 (32-bit) JDK; point it at a 64-bit JDK 17']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.none)), ['cannot tell the JDK architecture (no OS_ARCH in <jdkPath>/release)']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(undefined)), ['cannot tell the JDK architecture (no OS_ARCH in <jdkPath>/release)']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x64, [JDK])), ['androidSdkPath does not exist']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x64, [SDK])), ['jdkPath does not exist']);
+  assert.deepStrictEqual(toolchainProblems({}, fsFor(releases.x64)), ['config.json has no jdkPath', 'config.json has no androidSdkPath']);
+  assert.match(toolchainProblems(null, fsFor(releases.x64))[0], /config\.json not found/);
 });

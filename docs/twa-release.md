@@ -48,9 +48,19 @@ https://bunnys-word-quest.tbjensen.dk/manifest-en-US.webmanifest`), with these s
   `*.jks`, `*.keystore` and `keystore.properties` are gitignored, and a test fails if any of
   them is ever tracked.
 
-**Toolchain.** Bubblewrap keeps its own JDK 17 + Android SDK under `~/.bubblewrap/`
-(`config.json`, `jdk/`, `android_sdk/`). On a new machine, the first `bubblewrap` command
-offers to download both there. Nothing toolchain-related lives in the repo.
+**Toolchain.** Bubblewrap reads its JDK 17 and Android SDK locations from
+`~/.bubblewrap/config.json` (`jdkPath`, `androidSdkPath`). On a new machine, the first
+`bubblewrap` command offers to download both under `~/.bubblewrap/`. Run that first command
+interactively once: the scripted steps below never answer prompts. Nothing toolchain-related
+lives in the repo.
+
+**64-bit JDK required (Windows).** On Windows, the JDK that Bubblewrap 1.27 downloads is a
+**32-bit** Temurin build (`OS_ARCH="x86"` in `~/.bubblewrap/jdk/<jdk>/release`), and Gradle
+cannot build this project with it. Install a 64-bit JDK 17 (for example the Microsoft Build of
+OpenJDK 17, x64), and set `jdkPath` in `~/.bubblewrap/config.json` to its folder. Keep a
+`config.json.bak` of the old file. Check the folder's `release` file: it must read
+`OS_ARCH="x86_64"` (or `amd64`/`aarch64`). `scripts/android-build.mjs` checks the same thing,
+and it refuses to run with a 32-bit, missing or unreadable JDK, or with a missing SDK.
 
 ### Rebuild the Play bundle
 
@@ -58,11 +68,13 @@ offers to download both there. Nothing toolchain-related lives in the repo.
    then set `storeFile` to the keystore's absolute path on this machine and fill in the two
    passwords (`keyAlias` is already `upload`). The script refuses placeholders, relative
    paths and a keystore inside the repo.
-2. Bump the version (below) in `android/twa-manifest.json`, then regenerate the Gradle
-   project from it:
-   `cd android && npx -y @bubblewrap/cli@1.27.0 update --skipVersionUpgrade`
-   (`--skipVersionUpgrade` because you just set the version yourself).
-3. `node scripts/android-build.mjs`. It reads `keystore.properties`, then runs
+2. Bump the version (below) in `android/twa-manifest.json`.
+3. `node scripts/android-build.mjs --update`. The update step regenerates the Gradle project
+   from the manifest, without prompts:
+   `bubblewrap update --skipVersionUpgrade` (`--skipVersionUpgrade` because you just set the
+   version yourself), run with stdin closed so any unexpected prompt fails instead of hanging.
+   Then the build runs (without `--update`, only the build): the script reads
+   `keystore.properties`, checks the toolchain (above), then runs
    `bubblewrap build` with `--signingKeyPath/--signingKeyAlias` (so the empty
    `signingKey.path` in `twa-manifest.json` is never used) and the passwords in
    `BUBBLEWRAP_KEYSTORE_PASSWORD` / `BUBBLEWRAP_KEY_PASSWORD`, so it never prompts.

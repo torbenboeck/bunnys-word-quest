@@ -1666,3 +1666,21 @@ short header (timestamp, base, reviewer command) plus Codex's final message and 
 VERDICT line, which is the format the new script writes. The SUPERSEDED note on 171104 and the
 empty-diff statement in 170837 are kept. The other 20261118-17* logs were `claude -p` final
 messages already and are unchanged.
+
+## 2026-11-23 — Android build: non-interactive update step + 64-bit JDK preflight [DECISION]
+
+`node scripts/android-build.mjs --update` regenerates `android/` with
+`bubblewrap update --skipVersionUpgrade` (stdin closed, so a prompt fails instead of hanging),
+then builds. Both steps first check `~/.bubblewrap/config.json`: it must point at an existing
+64-bit JDK (`OS_ARCH` in `<jdkPath>/release`) and an existing Android SDK. On Windows,
+Bubblewrap 1.27's own JDK download is 32-bit Temurin 17.0.11 (`OS_ARCH="x86"`). This was
+verified on the build machine, where `jdkPath` had been moved to a 64-bit Microsoft JDK 17.
+`docs/twa-release.md` documents the fix.
+
+The request was to adopt Bunny's Math Quest's version "once that branch has landed". It has
+not: no math-quest branch has `scripts/android-build.mjs` or a 64-bit JDK note yet (its
+`chore/release-hygiene` sits at its `main` with no changes). So this is implemented here first,
+and math-quest should copy it.
+
+**Reverse:** drop `--update`, `toolchainProblems` and `jdkArchFromRelease` from
+`scripts/android-build.mjs`, and restore step 2 of "Rebuild the Play bundle".
