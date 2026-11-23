@@ -1,11 +1,12 @@
 // scripts/codex-review.sh must FAIL CLOSED (docs/codex-review-setup.md): only a reviewer that
 // exits 0 and ends with exactly one "VERDICT: PASS" passes. Drives the real script with a fake
 // reviewer (tests/fixtures/fake-reviewer.mjs) and a temp log dir (REVIEW_LOG_DIR).
-import { test } from 'node:test';
+// All scratch files live in the gitignored tmp/review/ inside the repo (CLAUDE.md: no
+// out-of-repo writes), the same place the script uses; it is removed when the file finishes.
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPO } from './helpers.mjs';
 import { PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
@@ -13,13 +14,22 @@ import { PROFILE_ROOT, PLACEHOLDER } from '../scripts/personal-paths.mjs';
 // On Windows, a bare `bash` can resolve to WSL's System32\bash.exe; use Git Bash when present.
 const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe';
 const BASH = process.platform === 'win32' && existsSync(GIT_BASH) ? GIT_BASH : 'bash';
+
+const TMP_ROOT = path.join(REPO, 'tmp', 'review');
+const scratch = (prefix) => {
+  mkdirSync(TMP_ROOT, { recursive: true });
+  return mkdtempSync(path.join(TMP_ROOT, `test-${prefix}`));
+};
+after(() => {
+  try { rmdirSync(TMP_ROOT); } catch { /* not empty: another test file is still using it */ }
+});
 const fwd = (p) => p.replace(/\\/g, '/');
 
-function review({ args = ['--base', 'HEAD'], env = {} } = {}) {
-  const logDir = mkdtempSync(path.join(tmpdir(), 'bwq-review-'));
+function review({ args = ['--base', 'HEAD'], env = {}, repo = REPO } = {}) {
+  const logDir = scratch('log-');
   try {
     const r = spawnSync(BASH, ['scripts/codex-review.sh', ...args], {
-      cwd: REPO,
+      cwd: repo,
       encoding: 'utf8',
       env: {
         ...process.env,
@@ -88,7 +98,7 @@ test('untracked files with non-ASCII names reach the reviewer verbatim; empty fi
   const tag = `${process.pid}-${Date.now()}`;
   const uni = `tests/ændring-øvelse-${tag}.md`;
   const empty = `tests/empty-${tag}.md`;
-  const work = mkdtempSync(path.join(tmpdir(), 'bwq-prompt-'));
+  const work = scratch('prompt-');
   const promptFile = path.join(work, 'prompt.txt');
   try {
     writeFileSync(path.join(REPO, uni), `unique-content-${tag}\n`);
@@ -111,7 +121,7 @@ test('untracked files with non-ASCII names reach the reviewer verbatim; empty fi
 });
 
 test('invalid --base aborts before the reviewer runs and writes no log', () => {
-  const marker = path.join(mkdtempSync(path.join(tmpdir(), 'bwq-marker-')), 'ran');
+  const marker = path.join(scratch('marker-'), 'ran');
   const r = review({ args: ['--base', 'no-such-ref-xyz'], env: { FAKE_REVIEW: MSG, FAKE_MARKER: fwd(marker) } });
   assert.equal(r.code, 1);
   assert.match(r.stdout, /VERDICT: FAIL .*not a valid commit/);
@@ -155,4 +165,131 @@ test('loop reviewer: run-supervised.sh leaves the read-only claude -p default in
   const loop = readFileSync(path.join(REPO, 'scripts', 'run-supervised.sh'), 'utf8');
   assert.doesNotMatch(loop, /^\s*(export\s+)?REVIEW_CMD=/m, 'run-supervised.sh must not set REVIEW_CMD');
   assert.match(loop, /bash scripts\/codex-review\.sh/);
+});
+
+// --- Scratch space stays inside the repo -----------------------------------------------------
+test('scratch files go to the gitignored tmp/review/ and are removed on exit', () => {
+  const sh = readFileSync(path.join(REPO, 'scripts', 'codex-review.sh'), 'utf8');
+  assert.match(sh, /^tmpdir="\$\(mktemp -d "\$REVIEW_TMP_ROOT\/run\.XXXXXX"\)"/m);
+  assert.doesNotMatch(sh, /mktemp -d\)|mktemp -d$|TMPDIR|\/tmp\//m, 'no OS temp directory');
+  const ignored = spawnSync('git', ['check-ignore', '-q', 'tmp/review/run.x/stdout'], { cwd: REPO });
+  assert.equal(ignored.status, 0, 'tmp/review/ must be gitignored');
+  const runs = () => (existsSync(TMP_ROOT) ? readdirSync(TMP_ROOT).filter((d) => d.startsWith('run.')) : []);
+  const before = runs();
+  const r = review({ env: { FAKE_REVIEW: MSG } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(runs(), before, 'the run directory must be removed on exit');
+});
+
+// --- File-mode reviewers: stdout is a transcript and never reaches the log -------------------
+const TRANSCRIPT = 'TRANSCRIPT: loaded skill X\nexec ls\nVERDICT: PASS\n';
+for (const [name, mode, exit] of [
+  ['empty final-message file, exit 0', 'file', '0'],
+  ['empty final-message file, exit 1', 'file', '1'],
+  ['missing final-message file, exit 0', 'nofile', '0'],
+  ['missing final-message file, exit 1', 'nofile', '1'],
+]) {
+  test(`file mode (REVIEW_OUTPUT=file), ${name}: FAIL, stdout not saved`, () => {
+    const r = review({
+      env: { REVIEW_OUTPUT: 'file', FAKE_MODE: mode, FAKE_REVIEW: '', FAKE_NOISE: TRANSCRIPT, FAKE_EXIT: exit },
+    });
+    assert.equal(r.code, 1);
+    assert.match(r.lastLine, /^VERDICT: FAIL/);
+    assert.match(r.stdout + r.stderr, /file-mode reviewer wrote no final message/);
+    assert.ok(r.log, 'a header-only log is still written');
+    assert.ok(!r.log.includes('TRANSCRIPT') && !r.log.includes('exec ls'), r.log);
+    assert.match(r.log, /no final message: the reviewer wrote no final-message file/);
+  });
+}
+
+test('stdout mode is unchanged: without REVIEW_OUTPUT=file, stdout is the final message', () => {
+  const r = review({ env: { FAKE_REVIEW: MSG } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(r.log.endsWith(MSG));
+});
+
+// `codex exec` is file mode automatically. A `codex` shim on PATH stands in for the real CLI:
+// it checks that the script wired --output-last-message, then runs the fake reviewer on that file.
+function withCodexShim(fn) {
+  const bin = scratch('bin-');
+  const shim = path.join(bin, 'codex');
+  writeFileSync(shim, [
+    '#!/usr/bin/env bash',
+    '[ "$1" = exec ] && [ "$2" = --output-last-message ] && [ -n "$3" ] || { echo "codex shim: bad args: $*" >&2; exit 64; }',
+    'export REVIEW_LAST_MESSAGE_FILE="$3"',
+    'exec node tests/fixtures/fake-reviewer.mjs',
+    '',
+  ].join('\n'));
+  chmodSync(shim, 0o755);
+  const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  try {
+    return fn({ REVIEW_CMD: 'codex exec --sandbox read-only -', [key]: `${bin}${path.delimiter}${process.env[key] ?? ''}` });
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+}
+
+test('codex exec: final message comes from --output-last-message, never stdout', () => {
+  withCodexShim((env) => {
+    const ok = review({ env: { ...env, FAKE_MODE: 'file', FAKE_REVIEW: MSG, FAKE_NOISE: TRANSCRIPT } });
+    assert.equal(ok.code, 0, ok.stderr);
+    assert.ok(!ok.log.includes('TRANSCRIPT'), ok.log);
+    for (const exit of ['0', '1']) {
+      const bad = review({ env: { ...env, FAKE_MODE: 'file', FAKE_REVIEW: '', FAKE_NOISE: TRANSCRIPT, FAKE_EXIT: exit } });
+      assert.equal(bad.code, 1, `exit ${exit}`);
+      assert.match(bad.stdout + bad.stderr, /file-mode reviewer wrote no final message/);
+      assert.ok(!bad.log.includes('TRANSCRIPT'), bad.log);
+    }
+  });
+});
+
+// --- Oversized diffs: deletion-only and over-threshold files are summarised ------------------
+// Runs the script in a throwaway git repo (under tmp/review/) so the diff is fully controlled.
+test('deletion-only and oversized file diffs are sent as one-line summaries and logged', () => {
+  const repo = scratch('repo-');
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+    '-c', 'core.autocrlf=false', ...a], { cwd: repo, encoding: 'utf8' });
+  const work = scratch('summary-');
+  const promptFile = path.join(work, 'prompt.txt');
+  try {
+    for (const f of ['scripts/codex-review.sh', 'scripts/personal-paths.mjs', 'tests/fixtures/fake-reviewer.mjs']) {
+      mkdirSync(path.join(repo, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(repo, f), readFileSync(path.join(REPO, f)));
+    }
+    writeFileSync(path.join(repo, '.gitignore'), 'tmp/\n');
+    const lines = (n, tag) => Array.from({ length: n }, (_, i) => `${tag} line ${i}`).join('\n') + '\n';
+    writeFileSync(path.join(repo, 'old-transcript.md'), lines(300, 'OLD-SECRET'));
+    writeFileSync(path.join(repo, 'big.txt'), 'start\n');
+    writeFileSync(path.join(repo, 'keep.txt'), 'a\n');
+    writeFileSync(path.join(repo, 'ændring.txt'), 'x\n');
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    rmSync(path.join(repo, 'old-transcript.md'));
+    writeFileSync(path.join(repo, 'big.txt'), lines(500, 'BIG-BODY'));
+    writeFileSync(path.join(repo, 'keep.txt'), 'b\n');
+    writeFileSync(path.join(repo, 'ændring.txt'), 'y\n');
+
+    const r = review({ repo, env: { FAKE_REVIEW: MSG, FAKE_PROMPT_FILE: fwd(promptFile), REVIEW_MAX_FILE_DIFF: '5000' } });
+    assert.equal(r.code, 0, r.stderr);
+    const prompt = readFileSync(promptFile, 'utf8');
+    const promptLines = prompt.split(/\r?\n/);
+    assert.ok(promptLines.includes('=== SUMMARISED: old-transcript.md (+0/-300, deletion-only) ==='), prompt.slice(-2000));
+    assert.ok(promptLines.some((l) => /^=== SUMMARISED: big\.txt \(\+500\/-1, diff \d+ chars > 5000\) ===$/.test(l)),
+      prompt.slice(-2000));
+    assert.ok(!prompt.includes('OLD-SECRET') && !prompt.includes('BIG-BODY'), 'summarised hunks must not be sent');
+    assert.ok(promptLines.includes('+b') && promptLines.includes('-a'), 'small diffs are sent in full');
+    assert.ok(promptLines.includes('+y'), 'non-ASCII path diffs are sent in full');
+    assert.match(r.log,
+      /^- summarised \(diff not sent\): big\.txt \(\+500\/-1, diff \d+ chars > 5000\); old-transcript\.md \(\+0\/-300, deletion-only\)$/m);
+
+    const none = review({ env: { FAKE_REVIEW: MSG } });
+    assert.match(none.log, /^- summarised \(diff not sent\): none$/m);
+    const bad = review({ env: { FAKE_REVIEW: MSG, REVIEW_MAX_FILE_DIFF: 'lots' } });
+    assert.equal(bad.code, 1);
+    assert.match(bad.stdout, /REVIEW_MAX_FILE_DIFF must be a whole number/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
 });

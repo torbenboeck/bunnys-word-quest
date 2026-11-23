@@ -1684,3 +1684,24 @@ and math-quest should copy it.
 
 **Reverse:** drop `--update`, `toolchainProblems` and `jdkArchFromRelease` from
 `scripts/android-build.mjs`, and restore step 2 of "Rebuild the Play bundle".
+
+## 2026-11-23 — Review tooling: in-repo scratch, strict file mode, per-file summaries [DECISION]
+
+Fixes the two blocking items from review 20261123-121421, plus the oversized-input failure
+(user call). **This repo is now the reference** for the review tooling shared with Bunny's Math
+Quest (`docs/codex-review-setup.md`).
+
+- **Scratch files:** a per-run `mktemp -d` under the gitignored `tmp/review/` replaces the OS
+  temp dir. The run dir is removed on exit, then `tmp/review/` once empty, and the tests use the
+  same place. The untracked-file sweep also skips `tmp/review/*`, in case a repo doesn't ignore `tmp/`.
+- **File mode:** `codex exec`, or `REVIEW_OUTPUT=file`, never reads stdout. An empty or missing
+  final-message file is FAIL at any exit code, and the log gets the header plus a note.
+  Rejected: keeping the stdout fallback for a crashed Codex, which could save a transcript.
+- **Per-file summaries:** a deletion-only file, or one whose diff exceeds
+  `REVIEW_MAX_FILE_DIFF` (default 100000 chars), is sent as `=== SUMMARISED: path (+N/-M, reason) ===`
+  and listed in the log header. 100000 is about a tenth of Codex's 1,048,576-character input
+  limit. One file's own diff can't take the whole budget, and normal files still go in full.
+  Rejected: failing the review outright on oversized input, which would block every branch that
+  prunes old logs.
+
+**Reverse:** restore `mktemp -d`, the stdout fallback, and the single `git diff "$BASE"` capture.

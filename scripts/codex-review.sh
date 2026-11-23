@@ -13,8 +13,15 @@
 # Output:  docs/reviews/<timestamp>.md (header + the reviewer's FINAL message only);
 #          prints the final VERDICT line. Exit 0 = PASS, 1 = FAIL (or any error).
 # FAIL-CLOSED: a bad --base, a failed git capture, a reviewer that exits non-zero, a
-# missing/duplicate/non-exact verdict, or a failed log redaction all end in FAIL.
-# Test hook: REVIEW_LOG_DIR overrides docs/reviews (tests/codex-review.test.mjs).
+# missing/duplicate/non-exact verdict, a file-mode reviewer without a final-message file,
+# or a failed log redaction all end in FAIL.
+# Env:     REVIEW_OUTPUT=file        treat a non-Codex reviewer as file mode (see step 3)
+#          REVIEW_MAX_FILE_DIFF=<n>  per-file diff size (chars) above which a file is
+#                                    summarised instead of sent (default 100000)
+#          REVIEW_LOG_DIR=<dir>      overrides docs/reviews (tests/codex-review.test.mjs)
+# Scratch: tmp/review/ (gitignored, inside the repo), removed on exit.
+# Reference copy: this repo is the reference for the review tooling shared with Bunny's
+# Math Quest (scripts/codex-review.sh, scripts/personal-paths.mjs, tests/codex-review.test.mjs).
 # See docs/codex-review-setup.md.
 
 set -uo pipefail
@@ -45,12 +52,47 @@ mkdir -p "$LOG_DIR" || fail "cannot create $LOG_DIR"
 ts="$(date +%Y%m%d-%H%M%S)"
 out="${LOG_DIR}/${ts}.md"
 
+# Scratch space stays INSIDE the repo (CLAUDE.md: no out-of-repo writes), under the gitignored
+# tmp/review/. One mktemp dir per run, so concurrent runs never share files. On exit the run dir
+# is removed, then tmp/review/ itself once it is empty. Paths are relative to the repo root
+# (the cd above), which every reviewer and child process also runs from.
+REVIEW_TMP_ROOT="tmp/review"
+mkdir -p "$REVIEW_TMP_ROOT" || fail "cannot create $REVIEW_TMP_ROOT"
+tmpdir="$(mktemp -d "$REVIEW_TMP_ROOT/run.XXXXXX")" || fail "mktemp failed in $REVIEW_TMP_ROOT"
+trap 'rm -rf "$tmpdir"; rmdir "$REVIEW_TMP_ROOT" 2>/dev/null' EXIT
+
 # 1) Tracked changes vs base (or vs HEAD, or everything if there is no commit yet).
 #    A failed capture aborts: reviewing an empty diff would approve nothing at all.
-if [ -n "$BASE" ]; then
-  base_diff="$(git diff "$BASE")" || fail "git diff $BASE failed"
-elif git rev-parse --verify --quiet HEAD >/dev/null; then
-  base_diff="$(git diff HEAD)" || fail "git diff HEAD failed"
+#    Built PER FILE so a huge file cannot blow the reviewer's input limit (Codex: 1,048,576
+#    characters). A file whose change is deletion-only (nothing to review but its absence), or
+#    whose own diff exceeds REVIEW_MAX_FILE_DIFF characters, is sent as a one-line summary
+#    (path, +N/-M, reason) instead of its hunks. The log header lists every summarised file.
+#    --no-renames keeps one path per record; -z keeps non-ASCII names real (see step 2).
+MAX_FILE_DIFF="${REVIEW_MAX_FILE_DIFF:-100000}"
+case "$MAX_FILE_DIFF" in ''|*[!0-9]*) fail "REVIEW_MAX_FILE_DIFF must be a whole number of characters" ;; esac
+summarised=""
+if [ -n "$BASE" ] || git rev-parse --verify --quiet HEAD >/dev/null; then
+  ref="${BASE:-HEAD}"
+  git diff --no-renames --numstat -z "$ref" > "$tmpdir/numstat" || fail "git diff $ref failed"
+  base_diff=""
+  while IFS= read -r -d '' rec; do
+    plus="${rec%%$'\t'*}"; rest="${rec#*$'\t'}"
+    minus="${rest%%$'\t'*}"; f="${rest#*$'\t'}"
+    file_diff="$(git diff --no-renames "$ref" -- ":(literal)$f")" || fail "git diff $ref -- $f failed"
+    reason=""
+    if [ "$plus" = "0" ] && [ "$minus" != "0" ] && [ "$minus" != "-" ]; then
+      reason="deletion-only"
+    elif [ "${#file_diff}" -gt "$MAX_FILE_DIFF" ]; then
+      reason="diff ${#file_diff} chars > ${MAX_FILE_DIFF}"
+    fi
+    if [ -n "$reason" ]; then
+      line="$f (+${plus}/-${minus}, ${reason})"
+      base_diff+=$'\n'"=== SUMMARISED: ${line} ==="
+      summarised+="${summarised:+; }${line}"
+    else
+      base_diff+=$'\n'"${file_diff}"
+    fi
+  done < "$tmpdir/numstat"
 else
   base_diff="$(git diff && git diff --cached)" || fail "git diff failed"
 fi
@@ -61,13 +103,11 @@ fi
 #    NUL-delimited (-z): without it git C-quotes non-ASCII names ("\303\246ndring.md"), the
 #    quoted string isn't a real path, and the file would silently drop out of the review.
 #    Any file that can't be read is a FAIL, never "omitted".
-tmpdir="$(mktemp -d)" || fail "mktemp failed"
-trap 'rm -rf "$tmpdir"' EXIT
 git ls-files -z --others --exclude-standard > "$tmpdir/untracked" || fail "git ls-files failed"
 untracked=""
 while IFS= read -r -d '' f; do
   case "$f" in
-    docs/reviews/*|logs/*|*.lock|*.log) continue ;;
+    docs/reviews/*|logs/*|tmp/review/*|*.lock|*.log) continue ;;
   esac
   [ -r "$f" ] || fail "cannot read untracked file: $f"
   sz=$(wc -c < "$f") || fail "cannot size untracked file: $f"
@@ -97,6 +137,9 @@ Prefer the strictest reasonable reading of any ambiguous invariant.
 NOTE: the change set below includes both tracked diffs AND the full content of new
 (untracked) files, shown under "=== NEW FILE: <path> ===". Treat those new files as
 part of the change — do NOT flag them as missing.
+A line "=== SUMMARISED: <path> (+N/-M, <reason>) ===" stands for a file whose diff was left
+out because it is deletion-only or too large to send. The file IS part of the change; judge
+it from that summary and, if needed, by reading the file in the repository.
 Your reply must contain EXACTLY ONE verdict line, and nothing may follow it except
 the numbered list of a FAIL:
   "VERDICT: PASS"  as the very last line, if there are no blocking or major issues;
@@ -116,20 +159,31 @@ fi
 
 # The reviewer's FINAL message is what gets judged and saved — never its transcript
 # (Codex prints loaded skills, instruction files and every command it ran: private, and
-# the repo is public). Reviewers that can write it to a file get REVIEW_LAST_MESSAGE_FILE;
-# `codex exec` is wired to it via -o/--output-last-message. If the file stays empty,
-# stdout is the final message (claude -p prints only that).
+# the repo is public). Reviewers that can write it to a file get REVIEW_LAST_MESSAGE_FILE.
+# FILE MODE: `codex exec` (wired to it via --output-last-message), or any reviewer run with
+# REVIEW_OUTPUT=file. A file-mode reviewer's stdout IS its transcript, so it is never read:
+# an empty or missing final-message file is a FAIL, whatever the exit code, and nothing of
+# stdout reaches the log. Other reviewers (claude -p) print only the final message on stdout;
+# for them stdout is used when the file stays empty.
 export REVIEW_LAST_MESSAGE_FILE="$tmpdir/last-message.md"
 : > "$REVIEW_LAST_MESSAGE_FILE"
 cmd="$REVIEW_CMD"
+file_mode=0
+[ "${REVIEW_OUTPUT:-}" = "file" ] && file_mode=1
 case "$cmd" in
-  "codex exec"|"codex exec "*) cmd="codex exec --output-last-message \"\$REVIEW_LAST_MESSAGE_FILE\"${cmd#codex exec}" ;;
+  "codex exec"|"codex exec "*)
+    cmd="codex exec --output-last-message \"\$REVIEW_LAST_MESSAGE_FILE\"${cmd#codex exec}"
+    file_mode=1 ;;
 esac
 
 printf '%s\n%s\n' "$PROMPT" "$DIFF" | eval "$cmd" > "$tmpdir/stdout" 2> "$tmpdir/stderr"
 rc=$?
+no_final=0
 if [ -s "$REVIEW_LAST_MESSAGE_FILE" ]; then
   REVIEW="$(cat "$REVIEW_LAST_MESSAGE_FILE")"
+elif [ "$file_mode" -eq 1 ]; then
+  no_final=1
+  REVIEW="(no final message: the reviewer wrote no final-message file; its stdout transcript was discarded)"
 else
   REVIEW="$(cat "$tmpdir/stdout")"
 fi
@@ -141,12 +195,14 @@ REVIEW="${REVIEW//$'\r'/}"
   printf '# Adversarial review — %s\n\n' "$ts"
   printf -- '- base: `%s`\n' "${BASE:-HEAD (uncommitted changes)}"
   printf -- '- reviewer: `%s` (exit %s)\n' "$REVIEW_CMD" "$rc"
+  printf -- '- summarised (diff not sent): %s\n' "${summarised:-none}"
   printf -- '- saved: reviewer final message only\n\n'
   printf '%s\n' "$REVIEW"
 } > "$out" || fail "cannot write $out"
 if ! node scripts/personal-paths.mjs "$out" >/dev/null; then
   fail "personal-path redaction failed for $out — do not commit it"
 fi
+[ "$no_final" -eq 1 ] && fail "file-mode reviewer wrote no final message (exit $rc); stdout discarded"
 echo "Saved review to $out"
 
 # 5) Verdict. PASS only if ALL hold: reviewer exited 0; exactly one line starts with

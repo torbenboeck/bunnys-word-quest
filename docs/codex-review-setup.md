@@ -44,23 +44,52 @@ The verdict is **PASS only if all of these hold**, and FAIL otherwise:
 4. a PASS is the last non-empty line; a FAIL may be followed by its numbered blocking items.
 
 `--base <ref>` must resolve to a commit, and any other argument is an error. Both abort with
-FAIL **before** the reviewer runs. A failed git capture, a missing reviewer CLI or a log that
-cannot be redacted also ends in FAIL. `tests/codex-review.test.mjs` drives the real script with
-a fake reviewer (`tests/fixtures/fake-reviewer.mjs`) and a temp `REVIEW_LOG_DIR` through each case.
+FAIL **before** the reviewer runs. A failed git capture, a missing reviewer CLI, a file-mode
+reviewer that writes no final message (below) or a log that cannot be redacted also ends in
+FAIL. `tests/codex-review.test.mjs` drives the real script with a fake reviewer
+(`tests/fixtures/fake-reviewer.mjs`) and a temp `REVIEW_LOG_DIR` through each case.
+
+## Scratch files stay in the repo
+
+Everything the script writes while it runs (captured file lists, reviewer stdout/stderr, the
+final-message file) goes to a per-run directory under the gitignored **`tmp/review/`**, never
+the OS temp directory (CLAUDE.md: no out-of-repo writes). On exit the run directory is removed,
+then `tmp/review/` once it is empty. The tests use the same place.
+
+## Large changes: per-file summaries
+
+Codex rejects input over 1,048,576 characters, and a single commit that deletes thousands of
+lines of old transcripts can exceed that on its own. So the diff is built per file. A file
+whose change is **deletion-only**, or whose own diff exceeds `REVIEW_MAX_FILE_DIFF` characters
+(default 100000), is sent as one line instead of its hunks:
+
+```
+=== SUMMARISED: docs/reviews/20261118-171641.md (+12/-2750, diff 151234 chars > 100000) ===
+```
+
+The prompt tells the reviewer what these lines mean, and that it may read the file itself. The
+log header lists every summarised file (`- summarised (diff not sent): …`, or `none`).
 
 ## The log: header + final message only
 
 `docs/reviews/<timestamp>.md` holds a short header (timestamp, base, reviewer command and its
-exit code) plus the reviewer's **final message**, never its transcript. Codex prints every
-loaded skill, instruction file and command it ran, which is private, and the repo is public.
-The script exports `REVIEW_LAST_MESSAGE_FILE`. For a `REVIEW_CMD` starting with `codex exec`
-it inserts `--output-last-message "$REVIEW_LAST_MESSAGE_FILE"` itself. If that file stays
-empty, stdout is taken as the final message (`claude -p` prints only that). User-profile paths
-are redacted at the source (`scripts/personal-paths.mjs`), and `docs/reviews/` is **not**
-exempt from the personal-path scan in `tests/android.test.mjs`.
+exit code, summarised files) plus the reviewer's **final message**, never its transcript. Codex
+prints every loaded skill, instruction file and command it ran, which is private, and the repo
+is public. The script exports `REVIEW_LAST_MESSAGE_FILE`.
 
-`scripts/codex-review.sh`, `scripts/personal-paths.mjs` and `tests/codex-review.test.mjs`
-are shared with Bunny's Math Quest. Keep them in step with its `main`.
+- **File mode:** `codex exec` (the script inserts `--output-last-message
+  "$REVIEW_LAST_MESSAGE_FILE"` itself), or any reviewer run with `REVIEW_OUTPUT=file`. Its
+  stdout is a transcript and is **never read**. If the final-message file is empty or missing,
+  the verdict is FAIL whatever the exit code, and the log gets the header plus a one-line note.
+- **Stdout mode:** every other reviewer (`claude -p` prints only its final message). Stdout is
+  the final message, unless the reviewer wrote the file.
+
+User-profile paths are redacted at the source (`scripts/personal-paths.mjs`), and
+`docs/reviews/` is **not** exempt from the personal-path scan in `tests/android.test.mjs`.
+
+**This repo is the reference** for the review tooling shared with Bunny's Math Quest:
+`scripts/codex-review.sh`, `scripts/personal-paths.mjs`, `tests/codex-review.test.mjs` and
+`tests/fixtures/fake-reviewer.mjs`. Change them here first, then copy them across.
 
 ## Wiring the reviewer
 
