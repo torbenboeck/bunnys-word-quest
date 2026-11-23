@@ -11,12 +11,19 @@
 //   FAKE_MARKER   if set, a file touched to prove the reviewer actually ran
 //   FAKE_PROMPT_FILE  if set, receives the full prompt + change set the reviewer was sent
 //   FAKE_STDERR   text written to stderr (diagnostics the script must surface on failure)
+//   FAKE_PATCH_DUMP  if set, receives the contents of every "full patch: <path>" file the
+//                 prompt points to, read DURING the run (as a reviewer with read access would)
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const prompt = readFileSync(0); // drain the prompt + diff from stdin
 // FAKE_PROMPT_FILE: save what the reviewer was shown, so tests can assert on the captured change set.
 if (process.env.FAKE_PROMPT_FILE) writeFileSync(process.env.FAKE_PROMPT_FILE, prompt);
 const review = process.env.FAKE_REVIEW ?? '';
+if (process.env.FAKE_PATCH_DUMP) {
+  const paths = [...String(prompt).matchAll(/; full patch: (.+?) ===$/gm)].map((m) => m[1]);
+  writeFileSync(process.env.FAKE_PATCH_DUMP,
+    paths.map((p) => `### ${p}\n${readFileSync(p, 'utf8')}`).join('\n'));
+}
 if (process.env.FAKE_MARKER) writeFileSync(process.env.FAKE_MARKER, 'ran');
 if (process.env.FAKE_STDERR) process.stderr.write(process.env.FAKE_STDERR);
 if (process.env.FAKE_MODE === 'nofile') {

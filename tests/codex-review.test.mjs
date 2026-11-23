@@ -25,8 +25,15 @@ after(() => {
 });
 const fwd = (p) => p.replace(/\\/g, '/');
 
+// The log dir must be inside the repo the script runs in (the script refuses anything else),
+// so a run in a throwaway repo keeps its logs under that repo's own tmp/.
 function review({ args = ['--base', 'HEAD'], env = {}, repo = REPO } = {}) {
-  const logDir = scratch('log-');
+  let logDir;
+  if (repo === REPO) logDir = scratch('log-');
+  else {
+    mkdirSync(path.join(repo, 'tmp'), { recursive: true });
+    logDir = mkdtempSync(path.join(repo, 'tmp', 'log-'));
+  }
   try {
     const r = spawnSync(BASH, ['scripts/codex-review.sh', ...args], {
       cwd: repo,
@@ -243,9 +250,11 @@ test('codex exec: final message comes from --output-last-message, never stdout',
   });
 });
 
-// --- Oversized diffs: deletion-only and over-threshold files are summarised ------------------
+// --- Oversized diffs: only over-threshold files are summarised -------------------------------
 // Runs the script in a throwaway git repo (under tmp/review/) so the diff is fully controlled.
-test('deletion-only and oversized file diffs are sent as one-line summaries and logged', () => {
+// Size is the only criterion: small deletions (a removed line, a small deleted file) stay
+// visible to the reviewer (Codex review 20261123-131733).
+test('only oversized file diffs become one-line summaries; small deletions stay visible', () => {
   const repo = scratch('repo-');
   const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
     '-c', 'core.autocrlf=false', ...a], { cwd: repo, encoding: 'utf8' });
@@ -262,26 +271,45 @@ test('deletion-only and oversized file diffs are sent as one-line summaries and 
     writeFileSync(path.join(repo, 'big.txt'), 'start\n');
     writeFileSync(path.join(repo, 'keep.txt'), 'a\n');
     writeFileSync(path.join(repo, 'ændring.txt'), 'x\n');
+    writeFileSync(path.join(repo, 'guard.mjs'), 'check(a);\nVALIDATION_CHECK(b);\ncheck(c);\n');
+    writeFileSync(path.join(repo, 'tiny-deleted.txt'), 'TINY-DELETED-CONTENT\n');
     git('init', '-q');
     git('add', '-A');
     git('commit', '-q', '-m', 'base');
     rmSync(path.join(repo, 'old-transcript.md'));
+    rmSync(path.join(repo, 'tiny-deleted.txt'));
+    writeFileSync(path.join(repo, 'guard.mjs'), 'check(a);\ncheck(c);\n'); // deletion-only, one line
     writeFileSync(path.join(repo, 'big.txt'), lines(500, 'BIG-BODY'));
     writeFileSync(path.join(repo, 'keep.txt'), 'b\n');
     writeFileSync(path.join(repo, 'ændring.txt'), 'y\n');
 
-    const r = review({ repo, env: { FAKE_REVIEW: MSG, FAKE_PROMPT_FILE: fwd(promptFile), REVIEW_MAX_FILE_DIFF: '5000' } });
+    const dumpFile = path.join(path.dirname(promptFile), 'patch-dump.txt');
+    const r = review({ repo, env: { FAKE_REVIEW: MSG, FAKE_PROMPT_FILE: fwd(promptFile), FAKE_PATCH_DUMP: fwd(dumpFile), REVIEW_MAX_FILE_DIFF: '5000' } });
     assert.equal(r.code, 0, r.stderr);
     const prompt = readFileSync(promptFile, 'utf8');
     const promptLines = prompt.split(/\r?\n/);
-    assert.ok(promptLines.includes('=== SUMMARISED: old-transcript.md (+0/-300, deletion-only) ==='), prompt.slice(-2000));
-    assert.ok(promptLines.some((l) => /^=== SUMMARISED: big\.txt \(\+500\/-1, diff \d+ chars > 5000\) ===$/.test(l)),
+    // Over the threshold: summarised, whether deletion-only (old-transcript) or not (big).
+    assert.ok(promptLines.some((l) => /^=== SUMMARISED: old-transcript\.md \(\+0\/-300, diff \d+ chars > 5000\); full patch: tmp\/review\/summarised\/old-transcript\.md\.patch ===$/.test(l)),
+      prompt.slice(-2000));
+    assert.ok(promptLines.some((l) => /^=== SUMMARISED: big\.txt \(\+500\/-1, diff \d+ chars > 5000\); full patch: tmp\/review\/summarised\/big\.txt\.patch ===$/.test(l)),
       prompt.slice(-2000));
     assert.ok(!prompt.includes('OLD-SECRET') && !prompt.includes('BIG-BODY'), 'summarised hunks must not be sent');
+    // ...but their full patches were readable at the named paths while the reviewer ran, including
+    // the deleted file, which is gone from the working tree (Codex review 20261123-155504 #2).
+    const dump = readFileSync(dumpFile, 'utf8');
+    assert.ok(dump.includes('### tmp/review/summarised/old-transcript.md.patch'), dump.slice(0, 500));
+    assert.ok(dump.includes('-OLD-SECRET line 299') && dump.includes('deleted file mode'), 'deleted content must be readable');
+    assert.ok(dump.includes('+BIG-BODY line 499'), 'the large hunk must be readable');
+    // ...and cleaned up after publishing.
+    assert.ok(!existsSync(path.join(repo, 'tmp', 'review')), 'tmp/review must be removed on exit');
+    // Under the threshold: sent in full, deletion-only included.
+    assert.ok(promptLines.includes('-VALIDATION_CHECK(b);'), 'a small deletion-only hunk must stay visible');
+    assert.ok(promptLines.includes('-TINY-DELETED-CONTENT'), 'a small deleted file must stay visible');
+    assert.ok(!promptLines.some((l) => /SUMMARISED: (guard\.mjs|tiny-deleted\.txt)/.test(l)));
     assert.ok(promptLines.includes('+b') && promptLines.includes('-a'), 'small diffs are sent in full');
     assert.ok(promptLines.includes('+y'), 'non-ASCII path diffs are sent in full');
     assert.match(r.log,
-      /^- summarised \(diff not sent\): big\.txt \(\+500\/-1, diff \d+ chars > 5000\); old-transcript\.md \(\+0\/-300, deletion-only\)$/m);
+      /^- summarised \(diff not sent\): big\.txt \(\+500\/-1, diff \d+ chars > 5000\); old-transcript\.md \(\+0\/-300, diff \d+ chars > 5000\)$/m);
 
     const none = review({ env: { FAKE_REVIEW: MSG } });
     assert.match(none.log, /^- summarised \(diff not sent\): none$/m);
@@ -291,5 +319,119 @@ test('deletion-only and oversized file diffs are sent as one-line summaries and 
   } finally {
     rmSync(repo, { recursive: true, force: true });
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+// --- REVIEW_LOG_DIR must stay inside the repo ---------------------------------------------------
+test('REVIEW_LOG_DIR outside the repository is refused before anything is written', () => {
+  const tag = `${process.pid}-${Date.now()}`;
+  const absOutside = path.join(path.dirname(REPO), `bwq-escape-abs-${tag}`);
+  const cases = [
+    [fwd(absOutside), absOutside],
+    [`../bwq-escape-rel-${tag}`, path.join(path.dirname(REPO), `bwq-escape-rel-${tag}`)],
+    [`tmp/review/../../../bwq-escape-dots-${tag}`, path.join(path.dirname(REPO), `bwq-escape-dots-${tag}`)],
+  ];
+  for (const [dir, resolved] of cases) {
+    const marker = path.join(scratch('marker-'), 'ran');
+    try {
+      const r = review({ env: { FAKE_REVIEW: MSG, FAKE_MARKER: fwd(marker), REVIEW_LOG_DIR: dir } });
+      assert.equal(r.code, 1, dir);
+      assert.match(r.stdout, /VERDICT: FAIL .*REVIEW_LOG_DIR must be a directory inside the repository/, dir);
+      assert.equal(existsSync(resolved), false, `${dir}: nothing may be created outside the repo`);
+      assert.equal(existsSync(marker), false, `${dir}: the reviewer must not run`);
+    } finally {
+      rmSync(path.dirname(marker), { recursive: true, force: true });
+    }
+  }
+});
+
+// --- Redact in tmp/review/ before publishing: failure injection ----------------------------------
+// A `node` shim on PATH fails `node scripts/personal-paths.mjs <file>` when the file name
+// contains $FAIL_REDACT_ON, and runs the real node for everything else (the fake reviewer, the
+// log-dir check), so the production script needs no test hook.
+const runDirs = () => (existsSync(TMP_ROOT) ? readdirSync(TMP_ROOT).filter((d) => d.startsWith('run.')) : []);
+function withFailingRedactor(failOn, fn) {
+  const bin = scratch('nodebin-');
+  const shim = path.join(bin, 'node');
+  writeFileSync(shim, [
+    '#!/usr/bin/env bash',
+    'if [ "$1" = scripts/personal-paths.mjs ]; then',
+    '  for a in "${@:2}"; do case "$a" in *"$FAIL_REDACT_ON"*) exit 3 ;; esac; done',
+    'fi',
+    `exec "${fwd(process.execPath)}" "$@"`,
+    '',
+  ].join('\n'));
+  chmodSync(shim, 0o755);
+  const key = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+  try {
+    return fn({ FAIL_REDACT_ON: failOn, [key]: `${bin}${path.delimiter}${process.env[key] ?? ''}` });
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+}
+const LEAK = `C:\\${PROFILE_ROOT}\\someone\\repo\\file.mjs`;
+
+test('log redaction fails: nothing is published, scratch is deleted, FAIL', () => {
+  withFailingRedactor('log.md', (env) => {
+    const before = runDirs();
+    const r = review({ env: { ...env, FAKE_REVIEW: `See ${LEAK}.\n\nVERDICT: PASS\n` } });
+    assert.equal(r.code, 1);
+    assert.match(r.lastLine, /^VERDICT: FAIL/);
+    assert.match(r.stdout + r.stderr, /redaction failed; nothing published/);
+    assert.deepEqual(r.logs, [], 'no log may reach the log dir');
+    assert.ok(!(r.stdout + r.stderr).includes('someone'), 'the unredacted text is never printed');
+    assert.deepEqual(runDirs(), before, 'the scratch dir (holding the unredacted draft) is deleted');
+  });
+});
+
+test('stderr-tail redaction fails: the tail is not printed, scratch is deleted, FAIL', () => {
+  withFailingRedactor('stderr-tail', (env) => {
+    const before = runDirs();
+    const err = `fatal: not logged in\nsee ${LEAK}\n`;
+    const r = review({ env: { ...env, FAKE_REVIEW: '', FAKE_EXIT: '1', FAKE_STDERR: err } });
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /reviewer stderr not shown: personal-path redaction failed/);
+    assert.ok(!r.stderr.includes('someone') && !r.stderr.includes('not logged in'), r.stderr);
+    assert.ok(r.log && !r.log.includes('not logged in'), 'the log is published redacted, never with stderr');
+    assert.deepEqual(runDirs(), before);
+  });
+});
+
+// --- No final message: the stderr tail explains why ---------------------------------------------
+for (const exit of ['0', '1']) {
+  test(`file-mode reviewer with no final message (exit ${exit}): redacted stderr tail is printed`, () => {
+    const err = `ERROR: usage limit reached, try again later\nsee ${LEAK}\n`;
+    const r = review({
+      env: { REVIEW_OUTPUT: 'file', FAKE_MODE: 'nofile', FAKE_NOISE: TRANSCRIPT, FAKE_EXIT: exit, FAKE_STDERR: err },
+    });
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, /reviewer stderr \(last 20 lines, profile paths redacted\)/);
+    assert.match(r.stderr, /usage limit reached/);
+    assert.ok(!r.stderr.includes('someone'), r.stderr);
+    assert.ok(r.stderr.includes(PLACEHOLDER), 'the path is shown redacted');
+    assert.ok(!(r.stdout + r.stderr).includes('TRANSCRIPT'), 'stdout is still never shown');
+    assert.ok(!r.log.includes('usage limit'), 'stderr never goes into the log');
+  });
+}
+
+// --- Summarised patches: tmp/review/summarised/ is a fixed path, so it doubles as a lock --------
+
+test('an existing tmp/review/summarised/ stops the run before the reviewer runs, and is left alone', () => {
+  const dir = path.join(REPO, 'tmp', 'review', 'summarised');
+  assert.ok(!existsSync(dir), 'tmp/review/summarised must not exist before this test');
+  mkdirSync(dir, { recursive: true });
+  const sentinel = path.join(dir, 'other-run.patch');
+  writeFileSync(sentinel, 'another run');
+  const marker = path.join(scratch('marker-'), 'ran');
+  try {
+    const r = review({ env: { FAKE_REVIEW: MSG, FAKE_MARKER: fwd(marker) } });
+    assert.equal(r.code, 1);
+    assert.match(r.stdout + r.stderr, /summarised already exists/);
+    assert.equal(existsSync(marker), false, 'reviewer must not run');
+    assert.deepEqual(r.logs, []);
+    assert.equal(readFileSync(sentinel, 'utf8'), 'another run', "another run's patches are never deleted");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(path.dirname(marker), { recursive: true, force: true });
   }
 });

@@ -1826,3 +1826,32 @@ of patterns had left another encoding open.
 **Reverse:** delete `payload.mjs` and `parse_payload`, then restore the grep extraction block
 (`FP_RE`, `fp_count`, escape ban), the raw-only `norm=` line in `pre_tool_bash.sh` and the two
 old smoke expectations.
+
+## 2026-11-23 — Review script: size-only summaries, contained log dir, redact-then-publish [DECISION]
+
+Fixes Codex review 20261123-131733 and restores a lost diagnostic (user call):
+- **Summaries by size only.** The deletion-only rule is gone. A small deletion (one removed
+  check, a small deleted file) is sent in full, because the reviewer can't recover deleted
+  lines from the working tree. Only a file whose own diff exceeds `REVIEW_MAX_FILE_DIFF` is
+  summarised.
+- **`REVIEW_LOG_DIR` contained.** It must resolve inside the repo, which is checked with Node
+  before anything is created.
+- **Redact, then publish.** The log is drafted and redacted in `tmp/review/run.*`, then moved to
+  the log dir. The stderr tail is redacted the same way before it is printed. On a redaction
+  failure nothing is published or printed, and the EXIT trap deletes the scratch dir.
+- **Stderr tail when there's no final message.** A file-mode reviewer that ends without a final
+  message now prints its last 20 stderr lines, redacted, as a non-zero exit already did. That
+  was in Bunny's Math Quest and was lost when the file-mode branch was added.
+Failure injection uses a `node` shim on PATH that fails `personal-paths.mjs` for chosen files,
+so the production script carries no test hook. All 6 new tests fail against the previous script.
+
+Summarised files keep their full patch readable (Codex review 20261123-155504 #2): it is written to
+`tmp/review/summarised/<path>.patch`, the summary line names it, and the directory is removed on
+exit, after publishing. A deleted file is no longer in the working tree and `claude -p` has no Bash
+for `git show`, so without it the reviewer could not see what was removed. The path is fixed (as
+specified), so the directory doubles as a lock: an existing one fails the run before the reviewer
+starts and is left alone. Rejected: a per-run `run.XXXXXX/summarised/`, which needs no lock but
+was not the path asked for.
+
+**Reverse:** restore the deletion-only branch, write the log straight to `$out`, and drop the
+REVIEW_LOG_DIR check.

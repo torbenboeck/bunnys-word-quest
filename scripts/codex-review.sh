@@ -48,6 +48,14 @@ if [ -n "$BASE" ] && ! git rev-parse --verify --quiet "${BASE}^{commit}" >/dev/n
 fi
 
 LOG_DIR="${REVIEW_LOG_DIR:-docs/reviews}"
+# The log directory must resolve INSIDE the repo (CLAUDE.md: no out-of-repo writes), checked
+# before anything is created. REVIEW_LOG_DIR exists for the tests; an absolute path elsewhere
+# or a ../ escape is refused. Node resolves the path (it is already required for redaction).
+node -e '
+const p = require("path");
+const rel = p.relative(process.cwd(), p.resolve(process.argv[1]));
+process.exit(rel !== "" && !rel.startsWith("..") && !p.isAbsolute(rel) ? 0 : 1);
+' "$LOG_DIR" || fail "REVIEW_LOG_DIR must be a directory inside the repository (got '$LOG_DIR')"
 mkdir -p "$LOG_DIR" || fail "cannot create $LOG_DIR"
 ts="$(date +%Y%m%d-%H%M%S)"
 out="${LOG_DIR}/${ts}.md"
@@ -59,14 +67,24 @@ out="${LOG_DIR}/${ts}.md"
 REVIEW_TMP_ROOT="tmp/review"
 mkdir -p "$REVIEW_TMP_ROOT" || fail "cannot create $REVIEW_TMP_ROOT"
 tmpdir="$(mktemp -d "$REVIEW_TMP_ROOT/run.XXXXXX")" || fail "mktemp failed in $REVIEW_TMP_ROOT"
-trap 'rm -rf "$tmpdir"; rmdir "$REVIEW_TMP_ROOT" 2>/dev/null' EXIT
+# Full patches of summarised files go to tmp/review/summarised/<path>.patch, so a reviewer with
+# read access can open what the prompt leaves out (a deleted file cannot be read from the working
+# tree, and claude -p has no Bash for git show). The path is fixed, so the directory doubles as a
+# lock: if it already exists, another run is using it (or a killed run left it behind), and this
+# run stops rather than mix or delete that run's patches. It is removed on exit, after publishing.
+SUM_DIR="$REVIEW_TMP_ROOT/summarised"
+sum_owned=0
+trap '[ "$sum_owned" -eq 1 ] && rm -rf "$SUM_DIR"; rm -rf "$tmpdir"; rmdir "$REVIEW_TMP_ROOT" 2>/dev/null' EXIT
+mkdir "$SUM_DIR" 2>/dev/null || fail "$SUM_DIR already exists: another review is running, or a killed run left it (remove it once no review is running)"
+sum_owned=1
 
 # 1) Tracked changes vs base (or vs HEAD, or everything if there is no commit yet).
 #    A failed capture aborts: reviewing an empty diff would approve nothing at all.
 #    Built PER FILE so a huge file cannot blow the reviewer's input limit (Codex: 1,048,576
-#    characters). A file whose change is deletion-only (nothing to review but its absence), or
-#    whose own diff exceeds REVIEW_MAX_FILE_DIFF characters, is sent as a one-line summary
-#    (path, +N/-M, reason) instead of its hunks. The log header lists every summarised file.
+#    characters). A file whose own diff exceeds REVIEW_MAX_FILE_DIFF characters is sent as a
+#    one-line summary (path, +N/-M, reason) instead of its hunks; the log header lists every
+#    summarised file. The size is the ONLY criterion: a small deletion (one removed check, a
+#    small deleted file) is a reviewable change and stays visible (Codex review 20261123-131733).
 #    --no-renames keeps one path per record; -z keeps non-ASCII names real (see step 2).
 MAX_FILE_DIFF="${REVIEW_MAX_FILE_DIFF:-100000}"
 case "$MAX_FILE_DIFF" in ''|*[!0-9]*) fail "REVIEW_MAX_FILE_DIFF must be a whole number of characters" ;; esac
@@ -80,14 +98,15 @@ if [ -n "$BASE" ] || git rev-parse --verify --quiet HEAD >/dev/null; then
     minus="${rest%%$'\t'*}"; f="${rest#*$'\t'}"
     file_diff="$(git diff --no-renames "$ref" -- ":(literal)$f")" || fail "git diff $ref -- $f failed"
     reason=""
-    if [ "$plus" = "0" ] && [ "$minus" != "0" ] && [ "$minus" != "-" ]; then
-      reason="deletion-only"
-    elif [ "${#file_diff}" -gt "$MAX_FILE_DIFF" ]; then
+    if [ "${#file_diff}" -gt "$MAX_FILE_DIFF" ]; then
       reason="diff ${#file_diff} chars > ${MAX_FILE_DIFF}"
     fi
     if [ -n "$reason" ]; then
       line="$f (+${plus}/-${minus}, ${reason})"
-      base_diff+=$'\n'"=== SUMMARISED: ${line} ==="
+      patch="$SUM_DIR/$f.patch"
+      mkdir -p "$(dirname "$patch")" || fail "cannot create the directory for $patch"
+      printf '%s\n' "$file_diff" > "$patch" || fail "cannot write $patch"
+      base_diff+=$'\n'"=== SUMMARISED: ${line}; full patch: ${patch} ==="
       summarised+="${summarised:+; }${line}"
     else
       base_diff+=$'\n'"${file_diff}"
@@ -137,9 +156,10 @@ Prefer the strictest reasonable reading of any ambiguous invariant.
 NOTE: the change set below includes both tracked diffs AND the full content of new
 (untracked) files, shown under "=== NEW FILE: <path> ===". Treat those new files as
 part of the change — do NOT flag them as missing.
-A line "=== SUMMARISED: <path> (+N/-M, <reason>) ===" stands for a file whose diff was left
-out because it is deletion-only or too large to send. The file IS part of the change; judge
-it from that summary and, if needed, by reading the file in the repository.
+A line "=== SUMMARISED: <path> (+N/-M, <reason>); full patch: <patch path> ===" stands for a
+file whose diff was left out because it is too large to send. The file IS part of the change.
+Its complete diff is in <patch path> (relative to the repository root): read it there,
+including for deleted files, which are no longer in the working tree.
 Your reply must contain EXACTLY ONE verdict line, and nothing may follow it except
 the numbered list of a FAIL:
   "VERDICT: PASS"  as the very last line, if there are no blocking or major issues;
@@ -189,8 +209,26 @@ else
 fi
 REVIEW="${REVIEW//$'\r'/}"
 
-# 4) Save header + final message, then redact user-profile paths before anything can commit
-#    it (docs/reviews/ is tracked, the repo is public). Fail closed if redaction can't run.
+# Redact-then-publish: everything that leaves the scratch dir (the log published to
+# docs/reviews/, the stderr tail printed on the terminal) is first redacted IN tmp/review/,
+# and only published if that succeeded. On any failure the EXIT trap deletes the scratch dir,
+# so no unredacted copy survives anywhere.
+redact() { node scripts/personal-paths.mjs "$1" >/dev/null 2>&1; }
+
+# Diagnosable failure: the reviewer's last 20 stderr lines, redacted, on the TERMINAL only
+# (never in the log), so a usage-limit or auth error is visible instead of a bare FAIL.
+show_stderr_tail() {
+  tail -n 20 "$tmpdir/stderr" > "$tmpdir/stderr-tail" 2>/dev/null || : > "$tmpdir/stderr-tail"
+  if ! redact "$tmpdir/stderr-tail"; then
+    echo "(reviewer stderr not shown: personal-path redaction failed)" 1>&2
+    return 0
+  fi
+  { echo "--- reviewer stderr (last 20 lines, profile paths redacted) ---"
+    cat "$tmpdir/stderr-tail"; echo "---"; } 1>&2
+}
+
+# 4) Draft header + final message in the scratch dir, redact it there, then publish it.
+draft="$tmpdir/log.md"
 {
   printf '# Adversarial review — %s\n\n' "$ts"
   printf -- '- base: `%s`\n' "${BASE:-HEAD (uncommitted changes)}"
@@ -198,24 +236,22 @@ REVIEW="${REVIEW//$'\r'/}"
   printf -- '- summarised (diff not sent): %s\n' "${summarised:-none}"
   printf -- '- saved: reviewer final message only\n\n'
   printf '%s\n' "$REVIEW"
-} > "$out" || fail "cannot write $out"
-if ! node scripts/personal-paths.mjs "$out" >/dev/null; then
-  fail "personal-path redaction failed for $out — do not commit it"
-fi
-[ "$no_final" -eq 1 ] && fail "file-mode reviewer wrote no final message (exit $rc); stdout discarded"
+} > "$draft" || fail "cannot write $draft"
+redact "$draft" || fail "personal-path redaction failed; nothing published to $LOG_DIR"
+mv "$draft" "$out" || fail "cannot write $out"
 echo "Saved review to $out"
+
+if [ "$no_final" -eq 1 ]; then
+  show_stderr_tail
+  fail "file-mode reviewer wrote no final message (exit $rc); stdout discarded"
+fi
 
 # 5) Verdict. PASS only if ALL hold: reviewer exited 0; exactly one line starts with
 #    "VERDICT:"; it is exactly "VERDICT: PASS" or "VERDICT: FAIL"; and a PASS is the
 #    last non-empty line. Everything else (no verdict, two verdicts, "PASS with …",
 #    text after PASS, a crashed reviewer) is FAIL.
 if [ "$rc" -ne 0 ]; then
-  # Diagnosable failure: show the reviewer's stderr tail on the TERMINAL (redacted, never in the
-  # log) before the temp dir is deleted, so a crashed reviewer isn't a silent empty FAIL.
-  tail -n 20 "$tmpdir/stderr" > "$tmpdir/stderr-tail"
-  node scripts/personal-paths.mjs "$tmpdir/stderr-tail" >/dev/null 2>&1
-  { echo "--- reviewer stderr (last 20 lines, profile paths redacted) ---"
-    cat "$tmpdir/stderr-tail"; echo "---"; } 1>&2
+  show_stderr_tail
   fail "reviewer exited $rc"
 fi
 verdicts="$(printf '%s\n' "$REVIEW" | grep -E '^[[:space:]]*VERDICT:' || true)"

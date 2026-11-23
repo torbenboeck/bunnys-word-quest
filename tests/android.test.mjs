@@ -130,15 +130,18 @@ test('redaction removes every leak shape, keeps the prefix, and is idempotent', 
   assert.strictEqual(text.split('verdict text').length, log.split('verdict text').length);
 });
 
-test('codex-review.sh redacts every saved log and fails closed', () => {
+test('codex-review.sh redacts every log in scratch before publishing it, and fails closed', () => {
   const sh = fs.readFileSync(path.join(REPO, 'scripts', 'codex-review.sh'), 'utf8');
-  const save = sh.indexOf('> "$out"');
-  const redact = sh.indexOf('node scripts/personal-paths.mjs "$out"');
+  // Order: draft in the scratch dir -> redact the draft -> move it to the log dir -> verdict.
+  // Behaviour (nothing published on a redaction failure) is driven in tests/codex-review.test.mjs.
+  const draft = sh.indexOf('} > "$draft"');
+  const redact = sh.indexOf('redact "$draft" || fail "personal-path redaction failed');
+  const publish = sh.indexOf('mv "$draft" "$out"');
   const verdict = sh.indexOf('echo "Saved review to $out"');
-  assert.ok(save > 0 && redact > save && verdict > redact, 'redaction must run after save, before the verdict');
-  // On failure the verdict is FAIL (via fail()). An unredacted log left behind cannot be
-  // committed green: docs/reviews/ is no longer exempt from the scan above.
-  assert.match(sh, /if ! node scripts\/personal-paths\.mjs "\$out"[^\n]*\n\s*fail "personal-path redaction failed/);
+  assert.ok(draft > 0 && redact > draft && publish > redact && verdict > publish,
+    'the draft must be redacted before it is published, and published before the verdict');
+  assert.match(sh, /^draft="\$tmpdir\/log\.md"$/m, 'the draft lives in the scratch dir');
+  assert.match(sh, /^redact\(\) \{ node scripts\/personal-paths\.mjs "\$1"/m);
   assert.match(sh, /^fail\(\) \{[\s\S]*?echo "VERDICT: FAIL[\s\S]*?exit 1\n\}/m);
 });
 

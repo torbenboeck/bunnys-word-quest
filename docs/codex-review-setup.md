@@ -52,22 +52,40 @@ FAIL. `tests/codex-review.test.mjs` drives the real script with a fake reviewer
 ## Scratch files stay in the repo
 
 Everything the script writes while it runs (captured file lists, reviewer stdout/stderr, the
-final-message file) goes to a per-run directory under the gitignored **`tmp/review/`**, never
-the OS temp directory (CLAUDE.md: no out-of-repo writes). On exit the run directory is removed,
-then `tmp/review/` once it is empty. The tests use the same place.
+final-message file, the draft log) goes to a per-run directory under the gitignored
+**`tmp/review/`**, never the OS temp directory (CLAUDE.md: no out-of-repo writes). On exit,
+including every failure, the run directory is removed, then `tmp/review/` once it is empty.
+The tests use the same place. `REVIEW_LOG_DIR` (a test hook) must resolve inside the repo:
+an absolute path elsewhere or a `../` escape is refused before anything is created.
+
+**Redact, then publish.** The log is drafted in the run directory and redacted there.
+Only then is it moved to `docs/reviews/`. The reviewer's stderr tail is redacted the same way
+before it is printed. If redaction fails, nothing is published or printed, and the run
+directory holding the unredacted copy is deleted on exit.
+
+**Diagnosable failures.** When the reviewer exits non-zero, or a file-mode reviewer ends
+without a final message, the last 20 lines of its stderr are printed to the terminal, redacted
+and never in the log. A usage-limit or authentication error is then visible, not just a bare
+FAIL.
 
 ## Large changes: per-file summaries
 
 Codex rejects input over 1,048,576 characters, and a single commit that deletes thousands of
 lines of old transcripts can exceed that on its own. So the diff is built per file. A file
-whose change is **deletion-only**, or whose own diff exceeds `REVIEW_MAX_FILE_DIFF` characters
-(default 100000), is sent as one line instead of its hunks:
+whose own diff exceeds `REVIEW_MAX_FILE_DIFF` characters (default 100000) is sent as one line
+instead of its hunks. **Size is the only criterion.** A small deletion, such as one removed
+validation check or a small deleted file, is a reviewable change, so it is sent in full:
 
 ```
-=== SUMMARISED: docs/reviews/20261118-171641.md (+12/-2750, diff 151234 chars > 100000) ===
+=== SUMMARISED: docs/reviews/20261118-171641.md (+12/-2750, diff 151234 chars > 100000); full patch: tmp/review/summarised/docs/reviews/20261118-171641.md.patch ===
 ```
 
-The prompt tells the reviewer what these lines mean, and that it may read the file itself. The
+The file's full patch is written to `tmp/review/summarised/<path>.patch` and the summary line
+names it, so any reviewer with read access can open it, including a deleted file, which is gone
+from the working tree (`claude -p` has no Bash for `git show`). The directory is removed on exit,
+after publishing. Its path is fixed, so it doubles as a lock: if it already exists, another run is
+using it (or a killed run left it), and the run fails before the reviewer starts, leaving it alone.
+The prompt tells the reviewer what these lines mean. The
 log header lists every summarised file (`- summarised (diff not sent): …`, or `none`).
 
 ## The log: header + final message only
