@@ -1705,3 +1705,14 @@ Quest (`docs/codex-review-setup.md`).
   prunes old logs.
 
 **Reverse:** restore `mktemp -d`, the stdout fallback, and the single `git diff "$BASE"` capture.
+
+## 2026-11-23 — assetlinks: current upload key replaces the old one [DECISION]
+
+`.well-known/assetlinks.json` now lists the current upload key `73:01:54:E6:…:D4:97:5A:9A` (the
+`upload` alias in `bunnys-word-quest-upload.jks`, which signs every `android/` build) plus the
+Play App Signing key `54:3C:…:C7:E9`. The old upload key `A7:71:…:6B:53` (lost sibling-repo
+keystore) is removed, since no current build is signed with it (user call). Sideloaded builds
+now verify as well as Play installs. `docs/twa-release.md` is updated. Live after the next deploy.
+
+**Reverse:** put `A7:71:4C:CA:C6:9F:27:E7:AE:18:CC:66:DC:7C:B8:D4:88:8F:D7:11:69:50:41:45:47:7D:49:8A:2B:AD:6B:53`
+back as the first entry.

@@ -97,7 +97,7 @@ test('the four revalidated rules carry Cache-Control: must-revalidate', () => {
 // colon-separated 32-octet SHA-256) and rejects the `REPLACE_WITH_*` placeholders outright;
 // deploy.mjs runs the same check as a hard precondition, so a placeholder cannot be published.
 const ASSETLINKS_PATH = path.join(REPO, '.well-known', 'assetlinks.json');
-const REAL_FP = 'A7:71:4C:CA:C6:9F:27:E7:AE:18:CC:66:DC:7C:B8:D4:88:8F:D7:11:69:50:41:45:47:7D:49:8A:2B:AD:6B:53';
+const REAL_FP = '73:01:54:E6:CB:3F:88:2B:13:E9:8F:5C:57:DA:7C:53:A3:10:0F:68:7A:C2:2A:72:BD:3D:9C:C2:D4:97:5A:9A';
 const statement = (fingerprints) => JSON.stringify([{
   relation: ['delegate_permission/common.handle_all_urls'],
   target: { namespace: 'android_app', package_name: TWA_PACKAGE, sha256_cert_fingerprints: fingerprints },
@@ -163,7 +163,8 @@ test('one fingerprint earns an advisory, not a failure', () => {
   // A duplicated entry is still just the upload key — it must not silently suppress the warning.
   assert.match(assetLinkAdvisory(statement([REAL_FP, REAL_FP])) || '', /Play App Signing/,
     'a duplicated fingerprint does not count as the second one');
-  const other = REAL_FP.replace(/^A7/, 'B8');
+  const other = (REAL_FP.startsWith('B8') ? 'C9' : 'B8') + REAL_FP.slice(2); // a distinct valid fingerprint
+  assert.notStrictEqual(other, REAL_FP);
   assert.strictEqual(assetLinkAdvisory(statement([REAL_FP, other])), null,
     'two distinct fingerprints -> nothing to warn about');
   // Google accepts the fingerprints split over several statements for the same package.
