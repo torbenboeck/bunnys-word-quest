@@ -1642,3 +1642,20 @@ Supporting choices made here:
 
 **Reverse:** delete `android/`, `scripts/android-build.mjs` and `tests/android.test.mjs`, and
 revert the `.gitignore`/`.gitattributes` additions.
+
+## 2026-11-23 — Review tooling synced with Bunny's Math Quest; `docs/reviews/` no longer exempt [DECISION]
+
+`scripts/codex-review.sh`, `scripts/personal-paths.mjs` and `tests/codex-review.test.mjs` (plus
+`tests/fixtures/fake-reviewer.mjs`) now match Bunny's Math Quest `main`. The script is fail-closed:
+`--base` is validated, exactly one exact `VERDICT:` line is required, a non-zero reviewer exit is
+FAIL, and only the reviewer's final message is saved. The `REVIEW_CMD` convention is unchanged:
+the default is still read-only `claude -p`, and `scripts/run-supervised.sh` never sets
+`REVIEW_CMD`. A test pins both.
+
+The `docs/reviews/` exemption from the personal-path scan is dropped (user call, 2026-11-23).
+Logs are redacted at the source, so a log that still matches is a real leak. The three oldest
+logs (20260610-215353, -215921, -221359) had their profile-path username segments replaced with
+`<profile-dir>` by `scripts/personal-paths.mjs` (user call: path-only redaction, no other edit),
+as did one leftover in 20261118-170430 (that log is rewritten in the next commit anyway).
+
+**Reverse:** restore `SCAN_EXEMPT = ['docs/reviews/']` in `tests/android.test.mjs`.

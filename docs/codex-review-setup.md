@@ -34,6 +34,34 @@ VERDICT: FAIL
 Missing or ambiguous verdict ⇒ treated as **FAIL**. The reviewer runs **read-only**
 — it reviews, it never edits.
 
+## The contract (fail closed)
+
+The verdict is **PASS only if all of these hold**, and FAIL otherwise:
+
+1. the reviewer exited 0;
+2. exactly one line of its final message starts with `VERDICT:`;
+3. that line is exactly `VERDICT: PASS` or `VERDICT: FAIL` (no suffix such as "PASS with …");
+4. a PASS is the last non-empty line; a FAIL may be followed by its numbered blocking items.
+
+`--base <ref>` must resolve to a commit, and any other argument is an error. Both abort with
+FAIL **before** the reviewer runs. A failed git capture, a missing reviewer CLI or a log that
+cannot be redacted also ends in FAIL. `tests/codex-review.test.mjs` drives the real script with
+a fake reviewer (`tests/fixtures/fake-reviewer.mjs`) and a temp `REVIEW_LOG_DIR` through each case.
+
+## The log: header + final message only
+
+`docs/reviews/<timestamp>.md` holds a short header (timestamp, base, reviewer command and its
+exit code) plus the reviewer's **final message**, never its transcript. Codex prints every
+loaded skill, instruction file and command it ran, which is private, and the repo is public.
+The script exports `REVIEW_LAST_MESSAGE_FILE`. For a `REVIEW_CMD` starting with `codex exec`
+it inserts `--output-last-message "$REVIEW_LAST_MESSAGE_FILE"` itself. If that file stays
+empty, stdout is taken as the final message (`claude -p` prints only that). User-profile paths
+are redacted at the source (`scripts/personal-paths.mjs`), and `docs/reviews/` is **not**
+exempt from the personal-path scan in `tests/android.test.mjs`.
+
+`scripts/codex-review.sh`, `scripts/personal-paths.mjs` and `tests/codex-review.test.mjs`
+are shared with Bunny's Math Quest. Keep them in step with its `main`.
+
 ## Wiring the reviewer
 
 `scripts/codex-review.sh` is a thin wrapper. It builds the prompt + captures the

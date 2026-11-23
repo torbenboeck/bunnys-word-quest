@@ -55,19 +55,16 @@ test('twa-manifest: no keystore location committed (injected from keystore.prope
 // no self-exemption.
 const PROFILE = PROFILE_ROOT;
 const HOME = HOME_ROOT;
-// Reviewer logs are exempt from the SCAN (user call, 2026-11-18). They are generated text that
-// quotes these shapes, and scripts/codex-review.sh redacts every saved log at the source with
-// the same patterns (pinned by the tests below).
-const SCAN_EXEMPT = ['docs/reviews/'];
-
-test('no personal path in any tracked file (android/ and docs/ included)', () => {
+// No exemptions, reviewer logs included: scripts/codex-review.sh redacts every saved log at the
+// source with the same patterns (pinned by tests/codex-review.test.mjs), so a log that still
+// matches here is a real leak, not noise.
+test('no personal path in any tracked file (android/, docs/ and docs/reviews/ included)', () => {
   // Scans the working-tree content of every tracked text file, staged additions included.
   const files = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean);
   assert.ok(files.some((f) => f.startsWith('android/')) && files.some((f) => f.startsWith('docs/')),
     'expected tracked files under android/ and docs/');
   const hits = [];
   for (const f of files) {
-    if (SCAN_EXEMPT.some((dir) => f.startsWith(dir))) continue;
     const abs = path.join(REPO, f);
     if (!fs.existsSync(abs)) continue; // deleted in the working tree, not yet staged
     const buf = fs.readFileSync(abs);
@@ -137,12 +134,10 @@ test('codex-review.sh redacts every saved log and fails closed', () => {
   const redact = sh.indexOf('node scripts/personal-paths.mjs "$out"');
   const verdict = sh.indexOf('echo "Saved review to $out"');
   assert.ok(save > 0 && redact > save && verdict > redact, 'redaction must run after save, before the verdict');
-  // On failure the unredacted log is deleted (never left for a later `git add`), then FAIL.
-  assert.match(sh, /if ! node scripts\/personal-paths\.mjs "\$out"[^\n]*\n[\s\S]*?rm -f "\$out"[\s\S]*?VERDICT: FAIL[\s\S]*?exit 1/);
-});
-
-test('the review-log exemption covers only docs/reviews/', () => {
-  assert.deepStrictEqual(SCAN_EXEMPT, ['docs/reviews/']);
+  // On failure the verdict is FAIL (via fail()). An unredacted log left behind cannot be
+  // committed green: docs/reviews/ is no longer exempt from the scan above.
+  assert.match(sh, /if ! node scripts\/personal-paths\.mjs "\$out"[^\n]*\n\s*fail "personal-path redaction failed/);
+  assert.match(sh, /^fail\(\) \{[\s\S]*?echo "VERDICT: FAIL[\s\S]*?exit 1\n\}/m);
 });
 
 test('generated gradle project targets/compiles SDK 36 and mirrors the manifest version', () => {
