@@ -73,7 +73,31 @@ parser_cases() { # label prefix
   expect_allow "${p}write escaped Windows path with users dir" pre_tool_write.sh '{"tool_input":{"file_path":"C:'"${BS}${BS}"'proj'"${BS}${BS}"'users'"${BS}${BS}"'a.ts","content":"x"}}' 'C:/proj'
   expect_allow "${p}write my.gitignore (not a .git segment)"  pre_tool_write.sh '{"tool_input":{"file_path":"src/my.gitignore","content":"x"}}' 'C:/proj'
   expect_allow "${p}write C:/proj/src/a.ts (drive colon only)" pre_tool_write.sh '{"tool_input":{"file_path":"C:/proj/src/a.ts","content":"x"}}' 'C:/proj'
+  # Links and junctions (Codex review, round 3): the root is $LNK/root, whose 'out' is a link to
+  # the repo's parent directory. The text is in the root; the filesystem target is not.
+  local R="$LNK/root"
+  expect_block "${p}write through a link/junction (absolute)" pre_tool_write.sh '{"tool_input":{"file_path":"'"$R"'/out/x.txt","content":"x"}}' "$R"
+  expect_block "${p}relative path through a link/junction"   pre_tool_write.sh '{"tool_input":{"file_path":"out/x.txt","content":"x"}}' "$R"
+  expect_block "${p}new dirs under a link/junction"          pre_tool_write.sh '{"tool_input":{"file_path":"out/new/deeper/x.txt","content":"x"}}' "$R"
+  expect_block "${p}link/junction under the repo root"       pre_tool_write.sh '{"tool_input":{"file_path":"'"$R"'/out/x.txt","content":"x"}}'
+  expect_allow "${p}relative path resolves against the root" pre_tool_write.sh '{"tool_input":{"file_path":"in/x.txt","content":"x"}}' "$R"
+  expect_allow "${p}new dirs under a real dir in the root"   pre_tool_write.sh '{"tool_input":{"file_path":"in/new/x.txt","content":"x"}}' "$R"
 }
+# Fixture for the link cases: tmp/smoke-links/root/{in/, out -> the repo's parent}. node makes a
+# junction on Windows (no admin needed) and a symlink elsewhere. Teardown removes the LINK itself
+# and refuses to recurse while it is still there, so nothing behind it is ever touched.
+LNK="$PWD/tmp/smoke-links"
+links_down() {
+  node -e "const fs=require('fs'),p=require('path');const d=process.argv[1],l=p.join(d,'root','out');
+    try{fs.lstatSync(l);try{fs.unlinkSync(l)}catch{fs.rmdirSync(l)}}catch(e){if(e.code!=='ENOENT')throw e}
+    let gone=false;try{fs.lstatSync(l)}catch{gone=true}if(!gone)throw new Error('link still present: '+l);
+    fs.rmSync(d,{recursive:true,force:true})" "$LNK"
+}
+links_down
+node -e "const fs=require('fs'),p=require('path');const d=process.argv[1];
+  fs.mkdirSync(p.join(d,'root','in'),{recursive:true});fs.symlinkSync(p.resolve(d,'..','..','..'),p.join(d,'root','out'),'junction')" "$LNK" \
+  || { echo "FAIL  could not create the link fixture in $LNK"; exit 1; }
+trap links_down EXIT
 parser_cases ""
 
 # Bash hook: the command is parsed and normalised before the rules run (hooks parse, they do not

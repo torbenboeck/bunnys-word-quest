@@ -5,6 +5,8 @@
 // Usage: node payload.mjs file_path|command   (the hook payload on stdin)
 //   file_path  prints tool_input.file_path, decoded. Requires a non-empty string with no
 //              control characters.
+//   contain R  blocks unless tool_input.file_path, resolved against project root R with links and
+//              junctions followed (realpath of the nearest existing ancestor), lies inside R.
 //   command    prints the decoded tool_input.command, lower-cased with whitespace runs collapsed
 //              to one space (the fixed-string layer), then one NORMALISED line per simple command
 //              (see normalise below). The hook applies its block rules to all of it.
@@ -12,7 +14,8 @@
 //
 // No literal backslash appears in this file: characters are built from their codes so no tool
 // or editor can decode an escape on the way into it.
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import path from 'node:path';
 
 const ch = (n) => String.fromCharCode(n);
 const BS = ch(92), NL = ch(10), SQ = ch(39), DQ = ch(34), BT = ch(96);
@@ -194,12 +197,54 @@ try { payload = JSON.parse(readFileSync(0, 'utf8')); } catch { fail('payload is 
 if (!isObj(payload)) fail('payload is not a JSON object');
 if (!isObj(payload.tool_input)) fail('payload has no tool_input object');
 
-const mode = process.argv[2];
-if (mode === 'file_path') {
+function filePath() {
   const p = payload.tool_input.file_path;
   if (typeof p !== 'string' || p === '') fail('no file_path string in tool_input — cannot verify the target is in the repo');
   if ([...p].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) fail('control character in write path');
-  process.stdout.write(p);
+  return p;
+}
+
+// --- Containment on the FILESYSTEM, not the text (Codex review, round 3) --------------------
+// A text prefix check passes 'tmp/link/x' when tmp/link is a symlink or junction to a directory
+// outside the repo. Resolve the target as the write would: a relative path against the project
+// root (not the hook's working directory), then the nearest EXISTING ancestor through realpath
+// (links and junctions followed), with the not-yet-existing tail appended. The root gets the
+// same treatment. Anything that cannot be resolved blocks (fail closed).
+const WIN = process.platform === 'win32';
+// Git Bash hands POSIX drive paths (/c/repo/...); node on Windows reads them as C:/c/repo.
+const nativePath = (x) => {
+  const s = x.split(BS).join('/');
+  const m = WIN && /^[/]([a-zA-Z])([/]|$)/.exec(s);
+  return m ? m[1] + ':/' + s.slice(3) : s;
+};
+function realish(abs) {
+  let a = abs; const tail = [];
+  for (;;) {
+    try { lstatSync(a); break; } catch (e) {
+      if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') fail('cannot inspect ' + a + ' (' + e.code + ')');
+      const up = path.dirname(a);
+      if (up === a) fail('no existing ancestor for ' + abs);
+      tail.unshift(path.basename(a)); a = up;
+    }
+  }
+  let r;
+  try { r = realpathSync.native(a); } catch (e) { fail('cannot resolve ' + a + ' (' + e.code + '): a dangling link?'); }
+  return path.join(r, ...tail);
+}
+
+const mode = process.argv[2];
+if (mode === 'file_path') {
+  process.stdout.write(filePath());
+} else if (mode === 'contain') {
+  const root = process.argv[3];
+  if (typeof root !== 'string' || root === '') fail('contain: no project root given');
+  const p = filePath();
+  const rootAbs = path.resolve(nativePath(root));
+  const r = realish(rootAbs);
+  const t = realish(path.resolve(rootAbs, nativePath(p)));
+  const fold = (x) => (WIN || process.platform === 'darwin' ? x.toLowerCase() : x);
+  const rs = r.endsWith(path.sep) ? r : r + path.sep;
+  if (fold(t) !== fold(r) && !fold(t).startsWith(fold(rs))) fail('write to ' + p + ' resolves to ' + t + ', outside the project root ' + r + ' (link or junction)');
 } else if (mode === 'command') {
   const c = payload.tool_input.command;
   if (typeof c !== 'string') fail('no command string in tool_input');

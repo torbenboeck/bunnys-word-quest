@@ -34,13 +34,14 @@ for (const dir of ['.claude', '.codex']) {
     // Hooks parse, they do not grep (docs/decisions.md): node decodes the payload, and a failed
     // parse, a missing tool_input.file_path or a missing node all block.
     assert.match(sh, /^parse_payload file_path\nfp="\$PARSED"$/m, 'the target must come from the parsed payload');
+    assert.match(sh, /^parse_payload contain "\$root"$/m, 'containment is checked on the filesystem (links, junctions)');
     assert.doesNotMatch(sh, /grep -oE|"file_path"\[\[:space:\]\]\*:/, 'no pattern-matching of the raw payload');
   });
   test(`${dir}/hooks: both hooks parse the payload with node and fail closed`, () => {
     const lib = readFileSync(path.join(REPO, dir, 'hooks', '_lib.sh'), 'utf8');
     const js = readFileSync(path.join(REPO, dir, 'hooks', 'payload.mjs'), 'utf8');
     const bash = readFileSync(path.join(REPO, dir, 'hooks', 'pre_tool_bash.sh'), 'utf8');
-    assert.match(lib, /"\$node_bin" "\$HOOK_DIR\/payload\.mjs" "\$1"/, 'parse_payload runs payload.mjs');
+    assert.match(lib, /"\$node_bin" "\$HOOK_DIR\/payload\.mjs" "\$@"/, 'parse_payload runs payload.mjs');
     assert.match(lib, /command -v "\$node_bin" .*\n.*\|\| block "node not found/, 'no node must block');
     assert.match(lib, /^ {2}\[ "\$rc" -eq 0 \] \|\| block /m, 'a failed parse must block');
     assert.match(js, /typeof p !== 'string' \|\| p === ''/, 'tool_input.file_path must be a non-empty string');
@@ -101,12 +102,16 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'write .git./config (trailing dot)', 'write .git /config (trailing space)',
       'write .GIT./hooks/x (upper, trailing dot)', 'write .env  (trailing space)',
       // NTFS alternate data streams (Codex review 20261123-155504 #1).
-      'write .env::$DATA (NTFS stream)', 'write private.key::$DATA (NTFS stream)']) {
+      'write .env::$DATA (NTFS stream)', 'write private.key::$DATA (NTFS stream)',
+      // Links and junctions resolved on the filesystem (Codex review, round 3).
+      'write through a link/junction (absolute)', 'relative path through a link/junction',
+      'new dirs under a link/junction', 'link/junction under the repo root']) {
       assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
     }
     for (const name of ['write escaped Windows path with users dir', 'write my.gitignore (not a .git segment)',
       'write C:/proj/src/a.ts (drive colon only)', 'escaped quote decodes to an in-repo name',
-      'decoy file_path outside tool_input is ignored', 'HOOK_NODE pointing at node']) {
+      'decoy file_path outside tool_input is ignored', 'HOOK_NODE pointing at node',
+      'relative path resolves against the root', 'new dirs under a real dir in the root']) {
       assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
     }
   }

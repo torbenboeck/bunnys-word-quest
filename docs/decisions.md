@@ -1816,6 +1816,14 @@ byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and s
   0, including all three of Codex's escaped-whitespace probes.
 - This is a speed bump for an unattended loop, not a sandbox. Indirection the hook cannot see
   (`x=rm; $x -rf /`, base64 into a shell) still needs the settings deny rules and review.
+- Containment is checked on the filesystem too (Codex review, round 3). The text checks passed
+  `tmp/link/x` when `tmp/link` was a link or junction to a directory outside the repo, and a
+  relative path was never compared with the root at all. `payload.mjs contain <root>` resolves
+  the target against the project root (not the hook's working directory), realpaths its nearest
+  existing ancestor (links and junctions followed) and blocks unless the result is inside the
+  realpathed root. An unresolvable ancestor (a dangling link, an access error) blocks. Smoke
+  cases build a junction (a symlink off Windows) to the repo's parent under `tmp/smoke-links/`;
+  against the previous hook both the relative and the absolute link case exit 0.
 - A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
   `HOOK_NODE` override.
 - This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,
@@ -1824,7 +1832,7 @@ byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and s
 Rejected: more grep checks (escaped-key ban plus a token-level JSON shape check). Each round
 of patterns had left another encoding open.
 **Reverse:** delete `payload.mjs` and `parse_payload`, then restore the grep extraction block
-(`FP_RE`, `fp_count`, escape ban), the raw-only `norm=` line in `pre_tool_bash.sh` and the two
+(`FP_RE`, `fp_count`, escape ban), the `contain` mode and its `parse_payload contain` call, the raw-only `norm=` line in `pre_tool_bash.sh` and the two
 old smoke expectations.
 
 ## 2026-11-23 — Review script: size-only summaries, contained log dir, redact-then-publish [DECISION]
