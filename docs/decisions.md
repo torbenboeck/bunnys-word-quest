@@ -1824,6 +1824,28 @@ byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and s
   realpathed root. An unresolvable ancestor (a dangling link, an access error) blocks. Smoke
   cases build a junction (a symlink off Windows) to the repo's parent under `tmp/smoke-links/`;
   against the previous hook both the relative and the absolute link case exit 0.
+- Constructs the canonicaliser does not model are BLOCKED, not guessed at (user call, after
+  review 20261125-140928 on the claude -p fallback while Codex was down). `payload.mjs` exits 3,
+  so the hook blocks, on:
+  - ANSI-C or locale quoting outside quotes (`$'...'`, `$"..."`): `rm -rf $'/'` exited 0;
+  - brace expansion (`{a,b}`, `{a..b}`) in any unquoted word, not only the command name:
+    `{git,push} origin main` exited 0, and `rm -rf /{,}` is the same hole;
+  - a variable or a command substitution as the command NAME: `x=git; $x push`,
+    `$(echo git) push` and the backtick form exited 0; `g$(echo it) push` is the glued
+    variant and blocks under the same rule. Substitutions now
+    nest: the body is normalised as its own command and stands as the word `$()` in the outer
+    one, so `echo $(date) $(date)` and `x=$(date)` still pass.
+
+  Of the probe list (`g\it`, `gi''t`, `"git"`, `$x`, `$(echo git)`, backticks, `eval`,
+  `command git`, `rm -rf /{,}`, `rm -rf "$HOME"`), the variable and both substitution forms
+  exited 0 before this; all block now, each has a smoke case in both hook sets.
+
+  What it costs: legitimate brace expansion must be spelled out or quoted (`mkdir -p src/a src/b`
+  instead of `mkdir -p src/{a,b}`; `echo '{a,b}'` passes). `$'\n'`-style quoting must become
+  `printf`. A command run from a variable (`$EDITOR file`, `"$NODE" x.mjs`) blocks; call it by
+  name. Heredocs are not modelled either: a heredoc body is tokenised like commands, whatever the
+  delimiter's quoting, so a brace list or `$'` in one blocks too; write such a file with the
+  editor tool, or a commit message to a file for `git commit -F`.
 - A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
   `HOOK_NODE` override.
 - This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,

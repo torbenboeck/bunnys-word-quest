@@ -84,12 +84,21 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'git push in a quoted dollar-paren substitution', 'git push in a quoted backtick substitution',
       'curl piped into command bash', 'env curl piped into /bin/bash', 'if-then rm -r -f .git',
       'while-do rm -fr .git',
+      // Review 20261125-140928 + Torben's probe list: unmodelled constructs block.
+      'g-backslash-it push', 'gi-empty-quotes-t push', 'double-quoted git push', 'x=git; $x push',
+      'dollar-paren echo git push', 'backtick echo git push', 'g-dollar-paren-it push (glued)',
+      'eval git push', 'command git push', 'rm -rf /{,} (brace expansion)', '{git,push} origin main',
+      'echo {a..c} (sequence expansion)', 'mkdir -p src/{a,b} (the cost)', 'rm -rf ANSI-C quoted /',
+      'locale-quoted git push',
       'node missing (HOOK_NODE not found)']) {
       assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
     }
     for (const name of ['npm test', 'git status', 'rm -rf tmp/review (in-repo scratch)', 'HOOK_NODE pointing at node',
       'git log --oneline main..HEAD', 'git add && git commit -m', 'node --test tests/', 'rm -f tmp/a.txt',
-      'npm run build', 'quoted date substitution then git status', 'if-then npm test']) {
+      'npm run build', 'quoted date substitution then git status', 'if-then npm test',
+      'echo two dollar-paren substitutions', 'echo backtick date', 'x=dollar-paren date && git status',
+      'single-quoted braces', 'find -exec with {}', 'braces inside a quoted node -e',
+      'ls ${HOME}/x (parameter braces)']) {
       assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
     }
     for (const name of ['write unicode-escaped .. traversal',

@@ -28,6 +28,14 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // Not a full shell parser. It covers what changes how a command READS: quoting, backslash
 // escapes, any whitespace, and the operators that separate commands (; & && || | |& newline,
 // ( ) and command substitution $( ... ) or backticks).
+//
+// What it does NOT model it refuses (fail closed, exit 3) instead of guessing at, so the hook
+// blocks: ANSI-C and locale quoting ($'...', $"...") and brace expansion ({a,b}, {a..b}) in any
+// unquoted word (review 20261125-140928: rm -rf $'/' and {git,push} origin main read as
+// harmless). Words are tracked twice: w is the word after quote removal, u its UNQUOTED
+// skeleton (each quoted or escaped part becomes 'q'), which is what the brace test looks at.
+// A '$' right before '{' is parameter expansion, not brace expansion.
+const BRACE = /(^|[^$])[{][^{}]*(,|[.][.])[^{}]*[}]/;
 // Index of the ')' closing a '$(' whose body starts at k (nesting counted), or s.length.
 function closeParen(s, k) {
   let depth = 1;
@@ -39,16 +47,24 @@ function closeParen(s, k) {
 }
 
 function tokenise(s) {
-  const toks = []; let w = null; let i = 0;
-  const flush = () => { if (w !== null) { toks.push({ w }); w = null; } };
+  const toks = []; let w = null; let u = ''; let i = 0; let inBT = false;
+  const flush = () => {
+    if (w !== null) {
+      if (BRACE.test(u)) fail('brace expansion in ' + w + ': the hook does not model it, so it blocks (quote the braces if they are literal)');
+      toks.push({ w }); w = null;
+    }
+    u = '';
+  };
   const op = (o) => { flush(); toks.push({ op: o }); };
-  const sub = (body) => { flush(); toks.push({ op: '(' }, ...tokenise(body), { op: ')' }); w = ''; };
+  // A command substitution is marked GLUED ('$(+') when it continues a word (x=$(date),
+  // g$(echo it)), so normaliseLines can tell a value from a command name.
+  const sub = (body) => { const g = !!w; flush(); toks.push({ op: g ? '$(+' : '$(' }, ...tokenise(body), { op: ')' }); w = ''; };
   while (i < s.length) {
     const c = s[i];
-    if (c === BS) { if (s[i + 1] === NL) { i += 2; continue; } w = (w ?? '') + (s[i + 1] ?? ''); i += 2; continue; }
-    if (c === SQ) { const j = s.indexOf(SQ, i + 1); const e = j < 0 ? s.length : j; w = (w ?? '') + s.slice(i + 1, e); i = e + 1; continue; }
+    if (c === BS) { if (s[i + 1] === NL) { i += 2; continue; } w = (w ?? '') + (s[i + 1] ?? ''); u += 'q'; i += 2; continue; }
+    if (c === SQ) { const j = s.indexOf(SQ, i + 1); const e = j < 0 ? s.length : j; w = (w ?? '') + s.slice(i + 1, e); u += 'q'; i = e + 1; continue; }
     if (c === DQ) {
-      i++; w = w ?? '';
+      i++; w = w ?? ''; u += 'q';
       while (i < s.length && s[i] !== DQ) {
         if (s[i] === BS && i + 1 < s.length && [DQ, BS, '$', BT, NL].includes(s[i + 1])) { if (s[i + 1] !== NL) w += s[i + 1]; i += 2; continue; }
         // A substitution inside double quotes is still a command: tokenise its body on its own
@@ -62,12 +78,13 @@ function tokenise(s) {
     if (isSpace(c)) { flush(); i++; continue; }
     if (c === NL) { op(';'); i++; continue; }
     if (c === '#' && w === null) { while (i < s.length && s[i] !== NL) i++; continue; }
-    if (c === '$' && s[i + 1] === '(') { op('('); i += 2; continue; }
-    if (c === BT) { op('('); i++; continue; }
+    if (c === '$' && (s[i + 1] === SQ || s[i + 1] === DQ)) fail('ANSI-C or locale quoting (' + c + s[i + 1] + '...): the hook does not model it, so it blocks');
+    if (c === '$' && s[i + 1] === '(') { op(w ? '$(+' : '$('); i += 2; continue; }
+    if (c === BT) { op(inBT ? ')' : (w ? '$(+' : '$(')); inBT = !inBT; i++; continue; }
     if (c === '|') { if (s[i + 1] === '|') { op('||'); i += 2; } else { op('|'); i += s[i + 1] === '&' ? 2 : 1; } continue; }
     if (c === '&') { if (s[i + 1] === '&') { op('&&'); i += 2; } else { op('&'); i++; } continue; }
     if (c === ';' || c === '(' || c === ')') { op(c); i++; continue; }
-    w = (w ?? '') + c; i++;
+    w = (w ?? '') + c; u += c; i++;
   }
   flush();
   return toks;
@@ -179,6 +196,9 @@ function normaliseLines(s, depth = 0) {
   const end = (o) => {
     if (cur.length) {
       const { ws } = strip(cur);
+      // A command NAME that comes from a variable or a substitution ($x push, $(echo git) push,
+      // g$(echo it) push) is not modelled: block. A substitution stands here as the word '$()'.
+      if (ws.length && (ws[0].includes('$') || ws[0].includes(BT))) fail('variable or substitution as the command name (' + ws[0] + '): the hook does not model it, so it blocks');
       const name = ws.length ? base(ws[0]) : '';
       if (pipedFrom && RUNNERS.has(name)) lines.push(pipedFrom + ' x | ' + name);
       lines.push(...canon(cur, depth));
@@ -187,7 +207,24 @@ function normaliseLines(s, depth = 0) {
     pipedFrom = o === '|' && FETCHERS.has(prevName) ? prevName : null;
     cur = [];
   };
-  for (const t of toks) { if (t.op) end(t.op); else cur.push(t.w); }
+  const stack = [];
+  for (const t of toks) {
+    if (t.op === '$(' || t.op === '$(+') {
+      stack.push({ cur, glued: t.op === '$(+', prevName, pipedFrom });
+      cur = []; prevName = null; pipedFrom = null; continue;
+    }
+    if (t.op === '(') { end('('); stack.push(null); continue; }
+    if (t.op === ')') {
+      end(')');
+      const fr = stack.pop();
+      if (fr) {
+        ({ cur, prevName, pipedFrom } = fr);
+        if (fr.glued && cur.length) cur[cur.length - 1] += '$()'; else cur.push('$()');
+      }
+      continue;
+    }
+    if (t.op) end(t.op); else cur.push(t.w);
+  }
   end(null);
   return lines;
 }
