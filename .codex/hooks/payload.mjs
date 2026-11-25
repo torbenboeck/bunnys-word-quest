@@ -128,7 +128,8 @@ const FETCHERS = new Set(['curl', 'wget', 'iwr', 'invoke-webrequest', 'irm', 'in
 // 20261125-173850 #3: curl | dash, zsh, ksh exited 0).
 const RUNNERS = new Set([...SHELLS, 'fish', 'csh', 'tcsh', 'busybox', 'iex', 'invoke-expression', 'pwsh',
   'powershell', 'python', 'python3', 'node', 'perl', 'ruby', 'php', 'source', '.']);
-const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', 'time']);
+// 'time' is NOT here: as a wrapper its options (-p, -f FMT) are consumed (Codex review 20261125-181657 #1).
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{']);
 
 // Short flags, combined or not, plus long flags mapped to their short letter.
 function flagSet(args, longMap = {}) {
@@ -251,8 +252,15 @@ function canon(words, depth) {
 function normaliseLines(s, depth = 0) {
   const toks = tokenise(s); const lines = []; let cur = []; let prevName = null; let pipedFrom = null;
   const end = (o) => {
+    // A download piped into a group ('curl x | ( sh )', 'curl x | { cd /; sh; }') would need the
+    // pipe's provenance carried through the group's commands. Not modelled: block (Codex review
+    // 20261125-181657 #2).
+    if (pipedFrom && ((o === '(' && !cur.length) || cur[0] === '{')) fail('a download piped into a ( ) or { } group: the hook does not model it, so it blocks');
     if (cur.length) {
       const { ws } = strip(cur);
+      // Whatever strip() could not account for leaves an option as the "name" (time -p git
+      // push did): a command name never starts with '-', so block.
+      if (ws.length && ws[0].startsWith('-')) fail('option ' + ws[0] + ' where the command name should be: the hook does not model it, so it blocks');
       // A command NAME that comes from a variable or a substitution ($x push, $(echo git) push,
       // g$(echo it) push) is not modelled: block. A substitution stands here as the word '$()'.
       if (ws.length && (ws[0].includes('$') || ws[0].includes(BT))) fail('variable or substitution as the command name (' + ws[0] + '): the hook does not model it, so it blocks');

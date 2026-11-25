@@ -1875,6 +1875,11 @@ byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and s
     `.`) now emits the canonical line `curl x | sh`, also when the runner comes later in the
     pipeline (`curl x | tee f | sh`). Cost: `curl … | python3 -m json.tool` blocks too; use `jq`
     or save the file first.
+- Codex review 20261125-181657 found two more, both exit 0 on both hook sets:
+  `time -p git -C . push` (`time` was stripped as a keyword, so `-p` became the command name)
+  and `curl x | ( sh )` (the group dropped the pipe's provenance). `time` is now only a wrapper,
+  so its options are consumed; a command name that starts with `-` blocks; and a download piped
+  into a `( )` or `{ }` group blocks, because the hook does not follow provenance into groups.
 - A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
   `HOOK_NODE` override.
 - This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,
@@ -1885,6 +1890,32 @@ of patterns had left another encoding open.
 **Reverse:** delete `payload.mjs` and `parse_payload`, then restore the grep extraction block
 (`FP_RE`, `fp_count`, escape ban), the `contain` mode and its `parse_payload contain` call, the raw-only `norm=` line in `pre_tool_bash.sh` and the two
 old smoke expectations.
+
+## 2026-11-25 — The Bash hook is a tripwire, not a sandbox [DECISION]
+
+Human decision by Torben, 25 Nov 2026, after five Codex rounds in a row each found new ways past
+the Bash hook's normaliser.
+
+The Bash hook blocks the plain and accidental spellings of the commands it guards, and every case
+in `scripts/smoke-perms.sh`. It is NOT proof against a deliberately obfuscated command: a shell
+is too rich to model, and every round has found another spelling. Containment against a
+deliberate bypass is elsewhere:
+- the pre-push hook (`scripts/githooks/pre-push`, needs `ALLOW_PUSH=1`);
+- the GitHub ruleset `protect-main` on the remote;
+- running the loop in a container or VM, so nothing outside the repo is in reach.
+
+The last Codex verdict on this branch (`chore/release-hygiene`) is 20261125-181657: FAIL with two
+findings (`time -p`, a download piped into a group). Both are fixed in the commit that records
+this decision and were NOT re-reviewed.
+
+The residual class (shell spellings the normaliser does not model) is tracked in
+`docs/backlog.md` with its stop rule: a new bypass is a blocker only if it regresses a smoke case
+or is a spelling an agent would plausibly type by accident; otherwise it is logged there.
+
+Rejected: more review rounds until Codex passes the Bash hook. Each round found a narrower
+spelling, and the hook was never meant to be the containment layer.
+**Reverse:** treat a Codex finding on the Bash hook as blocking again, and drop the backlog stop
+rule.
 
 ## 2026-11-23 — Review script: size-only summaries, contained log dir, redact-then-publish [DECISION]
 
