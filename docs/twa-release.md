@@ -48,9 +48,19 @@ https://bunnys-word-quest.tbjensen.dk/manifest-en-US.webmanifest`), with these s
   `*.jks`, `*.keystore` and `keystore.properties` are gitignored, and a test fails if any of
   them is ever tracked.
 
-**Toolchain.** Bubblewrap keeps its own JDK 17 + Android SDK under `~/.bubblewrap/`
-(`config.json`, `jdk/`, `android_sdk/`). On a new machine, the first `bubblewrap` command
-offers to download both there. Nothing toolchain-related lives in the repo.
+**Toolchain.** Bubblewrap reads its JDK 17 and Android SDK locations from
+`~/.bubblewrap/config.json` (`jdkPath`, `androidSdkPath`). On a new machine, the first
+`bubblewrap` command offers to download both under `~/.bubblewrap/`. Run that first command
+interactively once: the scripted steps below never answer prompts. Nothing toolchain-related
+lives in the repo.
+
+**64-bit JDK required (Windows).** On Windows, the JDK that Bubblewrap 1.27 downloads is a
+**32-bit** Temurin build (`OS_ARCH="x86"` in `~/.bubblewrap/jdk/<jdk>/release`), and Gradle
+cannot build this project with it. Install a 64-bit JDK 17 (for example the Microsoft Build of
+OpenJDK 17, x64), and set `jdkPath` in `~/.bubblewrap/config.json` to its folder. Keep a
+`config.json.bak` of the old file. Check the folder's `release` file: it must read
+`OS_ARCH="x86_64"` (or `amd64`/`aarch64`). `scripts/android-build.mjs` checks the same thing,
+and it refuses to run with a 32-bit, missing or unreadable JDK, or with a missing SDK.
 
 ### Rebuild the Play bundle
 
@@ -58,11 +68,13 @@ offers to download both there. Nothing toolchain-related lives in the repo.
    then set `storeFile` to the keystore's absolute path on this machine and fill in the two
    passwords (`keyAlias` is already `upload`). The script refuses placeholders, relative
    paths and a keystore inside the repo.
-2. Bump the version (below) in `android/twa-manifest.json`, then regenerate the Gradle
-   project from it:
-   `cd android && npx -y @bubblewrap/cli@1.27.0 update --skipVersionUpgrade`
-   (`--skipVersionUpgrade` because you just set the version yourself).
-3. `node scripts/android-build.mjs`. It reads `keystore.properties`, then runs
+2. Bump the version (below) in `android/twa-manifest.json`.
+3. `node scripts/android-build.mjs --update`. The update step regenerates the Gradle project
+   from the manifest, without prompts:
+   `bubblewrap update --skipVersionUpgrade` (`--skipVersionUpgrade` because you just set the
+   version yourself), run with stdin closed so any unexpected prompt fails instead of hanging.
+   Then the build runs (without `--update`, only the build): the script reads
+   `keystore.properties`, checks the toolchain (above), then runs
    `bubblewrap build` with `--signingKeyPath/--signingKeyAlias` (so the empty
    `signingKey.path` in `twa-manifest.json` is never used) and the passwords in
    `BUBBLEWRAP_KEYSTORE_PASSWORD` / `BUBBLEWRAP_KEY_PASSWORD`, so it never prompts.
@@ -107,10 +119,12 @@ fingerprints (uppercase colon-separated hex, 32 octets) and rejects any `REPLACE
 token outright. It is enforced twice: `npm test` goes red, and `npm run deploy` aborts
 before copying anything. Add a fingerprint only once you actually have it.
 
-**Fingerprint 1: the OLD upload key.**
-`A7:71:…:6B:53` belongs to the lost sibling-repo wrapper's `android.keystore` (alias
-`android`). It was read with `keytool -printcert -jarfile app-release-signed.apk`. It is
-now historical: uploads are signed with `bunnys-word-quest-upload.jks` (alias `upload`).
+**Fingerprint 1: the upload key.** `73:01:54:E6:…:D4:97:5A:9A` is the `upload` alias in
+`bunnys-word-quest-upload.jks`, the key every `android/` build is signed with
+(`keytool -printcert -jarfile` on the first signed AAB, versionCode 6). It lets a locally
+built, sideloaded `app-release-signed.apk` verify without browser UI. It replaced
+`A7:71:…:6B:53` on 2026-11-23: that was the old upload key, the lost sibling-repo wrapper's
+`android.keystore` (alias `android`), and no current build is signed with it.
 
 **Fingerprint 2: Play App Signing (committed in 82c35f9).** `54:3C:…:C7:E9`, from Play
 Console → *Test and release → App integrity → App signing key certificate*. This is the
@@ -118,11 +132,10 @@ cert end users actually get, because Play re-signs every install with it. It **d
 change when the upload key changes**, so the `android/` rebuild didn't touch
 `assetlinks.json`.
 
-**Locally sideloaded builds.** An `app-release-signed.apk` built from `android/` is signed
-with the *new* upload key, whose fingerprint is not in `assetlinks.json`. A sideloaded APK
-therefore shows browser UI; Play installs don't. To make sideloads verify too, append the
-new upload key's SHA-256 (`keytool -printcert -jarfile android/app-release-signed.apk`, no
-password needed) as a third entry. That is optional, and it's a human call.
+**If the upload key changes** (a Play upload-key reset), replace fingerprint 1 with the new
+key's SHA-256 (`keytool -printcert -jarfile android/app-release-signed.apk`, no password
+needed). Fingerprint 2 stays as it is. Until then, sideloaded builds show browser UI, but Play
+installs don't.
 
 Then ship it: bump **patch** in `package.json` → `npm run build` → `npm run deploy` →
 commit (explicit paths) → push. Cloudflare Pages publishes `deploy/latest/`.

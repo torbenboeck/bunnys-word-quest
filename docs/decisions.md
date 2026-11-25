@@ -1642,3 +1642,315 @@ Supporting choices made here:
 
 **Reverse:** delete `android/`, `scripts/android-build.mjs` and `tests/android.test.mjs`, and
 revert the `.gitignore`/`.gitattributes` additions.
+
+## 2026-11-23 — Review tooling synced with Bunny's Math Quest; `docs/reviews/` no longer exempt [DECISION]
+
+`scripts/codex-review.sh`, `scripts/personal-paths.mjs` and `tests/codex-review.test.mjs` (plus
+`tests/fixtures/fake-reviewer.mjs`) now match Bunny's Math Quest `main`. The script is fail-closed:
+`--base` is validated, exactly one exact `VERDICT:` line is required, a non-zero reviewer exit is
+FAIL, and only the reviewer's final message is saved. The `REVIEW_CMD` convention is unchanged:
+the default is still read-only `claude -p`, and `scripts/run-supervised.sh` never sets
+`REVIEW_CMD`. A test pins both.
+
+The `docs/reviews/` exemption from the personal-path scan is dropped (user call, 2026-11-23).
+Logs are redacted at the source, so a log that still matches is a real leak. The three oldest
+logs (20260610-215353, -215921, -221359) had their profile-path username segments replaced with
+`<profile-dir>` by `scripts/personal-paths.mjs` (user call: path-only redaction, no other edit),
+as did one leftover in 20261118-170430 (that log is rewritten in the next commit anyway).
+
+**Reverse:** restore `SCAN_EXEMPT = ['docs/reviews/']` in `tests/android.test.mjs`.
+
+**Follow-up (same day):** the three Codex logs saved by the old script (20261118-170837, -171104,
+-171641) held whole transcripts: loaded skills, CLAUDE.md dumps and every command. Each is now a
+short header (timestamp, base, reviewer command) plus Codex's final message and its single
+VERDICT line, which is the format the new script writes. The SUPERSEDED note on 171104 and the
+empty-diff statement in 170837 are kept. The other 20261118-17* logs were `claude -p` final
+messages already and are unchanged.
+
+## 2026-11-23 — Android build: non-interactive update step + 64-bit JDK preflight [DECISION]
+
+`node scripts/android-build.mjs --update` regenerates `android/` with
+`bubblewrap update --skipVersionUpgrade` (stdin closed, so a prompt fails instead of hanging),
+then builds. Both steps first check `~/.bubblewrap/config.json`: it must point at an existing
+64-bit JDK (`OS_ARCH` in `<jdkPath>/release`) and an existing Android SDK. On Windows,
+Bubblewrap 1.27's own JDK download is 32-bit Temurin 17.0.11 (`OS_ARCH="x86"`). This was
+verified on the build machine, where `jdkPath` had been moved to a 64-bit Microsoft JDK 17.
+`docs/twa-release.md` documents the fix.
+
+The request was to adopt Bunny's Math Quest's version "once that branch has landed". It has
+not: no math-quest branch has `scripts/android-build.mjs` or a 64-bit JDK note yet (its
+`chore/release-hygiene` sits at its `main` with no changes). So this is implemented here first,
+and math-quest should copy it.
+
+**Reverse:** drop `--update`, `toolchainProblems` and `jdkArchFromRelease` from
+`scripts/android-build.mjs`, and restore step 2 of "Rebuild the Play bundle".
+
+## 2026-11-23 — Review tooling: in-repo scratch, strict file mode, per-file summaries [DECISION]
+
+Fixes the two blocking items from review 20261123-121421, plus the oversized-input failure
+(user call). **This repo is now the reference** for the review tooling shared with Bunny's Math
+Quest (`docs/codex-review-setup.md`).
+
+- **Scratch files:** a per-run `mktemp -d` under the gitignored `tmp/review/` replaces the OS
+  temp dir. The run dir is removed on exit, then `tmp/review/` once empty, and the tests use the
+  same place. The untracked-file sweep also skips `tmp/review/*`, in case a repo doesn't ignore `tmp/`.
+- **File mode:** `codex exec`, or `REVIEW_OUTPUT=file`, never reads stdout. An empty or missing
+  final-message file is FAIL at any exit code, and the log gets the header plus a note.
+  Rejected: keeping the stdout fallback for a crashed Codex, which could save a transcript.
+- **Per-file summaries:** a deletion-only file, or one whose diff exceeds
+  `REVIEW_MAX_FILE_DIFF` (default 100000 chars), is sent as `=== SUMMARISED: path (+N/-M, reason) ===`
+  and listed in the log header. 100000 is about a tenth of Codex's 1,048,576-character input
+  limit. One file's own diff can't take the whole budget, and normal files still go in full.
+  Rejected: failing the review outright on oversized input, which would block every branch that
+  prunes old logs.
+
+**Reverse:** restore `mktemp -d`, the stdout fallback, and the single `git diff "$BASE"` capture.
+
+## 2026-11-23 — assetlinks: current upload key replaces the old one [DECISION]
+
+`.well-known/assetlinks.json` now lists the current upload key `73:01:54:E6:…:D4:97:5A:9A` (the
+`upload` alias in `bunnys-word-quest-upload.jks`, which signs every `android/` build) plus the
+Play App Signing key `54:3C:…:C7:E9`. The old upload key `A7:71:…:6B:53` (lost sibling-repo
+keystore) is removed, since no current build is signed with it (user call). Sideloaded builds
+now verify as well as Play installs. `docs/twa-release.md` is updated. Live after the next deploy.
+
+**Reverse:** put `A7:71:4C:CA:C6:9F:27:E7:AE:18:CC:66:DC:7C:B8:D4:88:8F:D7:11:69:50:41:45:47:7D:49:8A:2B:AD:6B:53`
+back as the first entry.
+
+## 2026-11-23 — `.codex/` hooks committed, fail-closed on containment [DECISION]
+
+The Codex-side safety hooks are now tracked, wired like time-tiles' (`a486efc`): `.codex/hooks.json`
+runs `bash .codex/hooks/pre_tool_bash.sh` / `pre_tool_write.sh` with repo-relative commands, so
+no personal absolute path is committed. `pre_tool_write.sh` loses its three holes (Codex review
+20261123-115922 #2). Any absolute path that merely contained `/sessions/` or `/mnt/` used to pass
+containment, and a payload without a readable `file_path` used to be allowed. All three are now
+blocked. `scripts/smoke-perms.sh` gains a Codex section with the escaping cases, including runs
+with `CLAUDE_PROJECT_DIR` unset (Codex takes the root from the working directory).
+`tests/codex-hooks.test.mjs` runs the smoke script and pins the relative wiring, so `npm test`
+gates it.
+
+Not changed here: time-tiles' `.codex/` hooks still carry all three holes. (The `.claude/`
+write hook kept its `/sessions/`, `/mnt/` allowance at this point; it was removed later the
+same day, see "Write hooks: escape-safe file_path extraction".)
+
+**Reverse:** `git rm -r .codex tests/codex-hooks.test.mjs` and drop the Codex section of
+`scripts/smoke-perms.sh`.
+
+## 2026-11-23 — Write hooks: escape-safe file_path extraction, case-insensitive protected names [DECISION]
+
+Fixes Codex review 20261123-132214 in BOTH `.claude/hooks/pre_tool_write.sh` (the loop's safety
+net) and `.codex/hooks/pre_tool_write.sh`. The hooks stay bash + grep, with no JSON parser
+dependency (user call). Each write hook now:
+- requires the payload to be a JSON object, and at most one `file_path` key in it;
+- reads `file_path` with an escape-aware regex, then blocks any JSON escape in it except `\\` (a
+  Windows separator). That covers unicode escapes (a hidden `..`), escaped quotes and the rest,
+  because real paths never need them. This is slightly stricter than "\u or \"": every other
+  escape is refused too, rather than decoded;
+- checks secret files and `.git` on a lower-cased copy, with `.git` matched as a whole path
+  segment, including at the start of a relative path;
+- refuses a colon anywhere but the drive letter at the start (`C:/...`), before the suffix
+  tests, so NTFS alternate data streams such as `.env::$DATA` (the file's own contents) cannot
+  slip past them (Codex review 20261123-155504 #1);
+- refuses any path segment that ends in a dot or a space, before the `.git` and secret checks.
+  Windows strips them, so `.git./config`, `.git /config` and `.env ` would reach the protected
+  files while matching no pattern (math-quest Codex review, round 2). This also refuses `.`
+  segments;
+- allows writes ONLY inside the repo root. The `.claude` hook loses its `/sessions/` and
+  `/mnt/` allowance (a cowork sandbox's paths; the loop never writes there) and its no-path
+  allowance (user call). The two hook sets are now byte-identical, and a test keeps them that way.
+`scripts/smoke-perms.sh` runs the four probes and their neighbours against both hook sets. The
+probe payloads build backslashes at run time, so no tool can decode them on the way into the
+file. Against the previous hooks, 26 of the new cases fail (the four trailing dot/space probes and
+the two `::$DATA` probes exit 0 there in both hook sets).
+
+**Reverse:** restore the old `fp=… grep '"[^"]+"'` extraction and case-sensitive `*/.git/*` checks.
+
+## 2026-11-25 — Hooks parse, they do not grep [DECISION]
+
+User call, after the time-tiles Codex review and word-quest reviews 20261123-160458 and
+20261125-114130. They found that both hook kinds pattern-matched raw JSON. The write hooks
+allowed a harmless top-level `"file_path"` when the real target sat in `tool_input` under a key
+spelled with a unicode escape, and they allowed malformed JSON. The Bash hook allowed
+`git<tab>push` and `rm<tab>-rf /` written with JSON escapes. Every earlier fix had added another
+pattern. This one stops patching patterns.
+
+One parser, `payload.mjs`, sits next to the hooks (in `.claude/hooks/` and `.codex/hooks/`,
+byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and sets `PARSED`.
+
+- The write hooks get the DECODED `tool_input.file_path`. node runs `JSON.parse` and requires an object whose
+  `tool_input` is an object and whose `tool_input.file_path` is a non-empty string with no
+  control characters. Then it prints the DECODED path. All existing bash checks (UNC, colon,
+  trailing dot/space, secret names, `.git` segment, `..`, repo-root containment) run on that
+  value. The grep extraction, the one-`file_path` count and the escape ban are gone: a decoded
+  path has no escapes left to hide anything.
+- Fail closed: if `node` is not found, every write is blocked with a message saying so. Node
+  is on PATH everywhere the loop runs. `HOOK_NODE` may name a node binary instead.
+- Two old smoke cases change meaning. An escaped quote in an in-repo name and a decoy
+  `file_path` outside `tool_input` both decode to an in-repo target, so they are now ALLOWED.
+  That is correct, because the harness writes to `tool_input.file_path` only.
+- New smoke cases cover both hook sets: an escaped key name, a nested target behind a top-level
+  decoy, malformed JSON, a non-string `file_path`, node missing (`HOOK_NODE` set to a missing
+  binary) and `HOOK_NODE` set to a real node. Against the previous hooks, the escaped-key and
+  malformed-JSON cases exit 0.
+- The Bash hook gets the decoded `tool_input.command`, NORMALISED (user call, as the reference
+  for math-quest and time-tiles):
+  - words are split on any whitespace, with quotes and escapes removed;
+  - combined short flags are expanded, so `rm -r -f`, `rm -fr`, `rm -Rf` and
+    `rm --recursive --force` are all `rm -rf`, and `git clean -x -d -f` is `git clean -fdx`;
+  - env prefixes and wrappers are stripped (`env X=1`, `command`, `nohup`, a path like
+    `/bin/rm`, a leading backslash), and `sudo` is recorded;
+  - `git` global options (`-C`, `-c`) are skipped, and a `+refspec` or a force flag counts as
+    `git push --force`;
+  - `$HOME` and `${HOME}` resolve to `~`;
+  - `bash -c` / `sh -c` and `eval` bodies are normalised too;
+  - a fetcher piped into a shell becomes `curl x | bash`, with wrappers stripped from both
+    ends of the pipe first (`curl … | command bash`, `env X=1 curl … | /bin/bash`);
+  - shell keywords in command position (`if`, `then`, `do`, `while`, `!` …) are skipped, so
+    `if true; then rm -r -f .git; fi` reaches the rm rule;
+  - a `$(…)` or backtick substitution inside double quotes is tokenised as its own command
+    (Codex review 20261125-115908 found all three of these gaps).
+
+  The existing block rules then run on three layers at once: the normalised lines, the decoded
+  command with whitespace collapsed, and the raw payload as before (the fixed-string layer, kept
+  as a second line of defence). Against the previous Bash hook, 24 of the 28 new block cases exit
+  0, including all three of Codex's escaped-whitespace probes.
+- This is a speed bump for an unattended loop, not a sandbox. Indirection the hook cannot see
+  (`x=rm; $x -rf /`, base64 into a shell) still needs the settings deny rules and review.
+- Containment is checked on the filesystem too (Codex review, round 3). The text checks passed
+  `tmp/link/x` when `tmp/link` was a link or junction to a directory outside the repo, and a
+  relative path was never compared with the root at all. `payload.mjs contain <root>` resolves
+  the target against the project root (not the hook's working directory), realpaths its nearest
+  existing ancestor (links and junctions followed) and blocks unless the result is inside the
+  realpathed root. An unresolvable ancestor (a dangling link, an access error) blocks. Smoke
+  cases build a junction (a symlink off Windows) to the repo's parent under `tmp/smoke-links/`;
+  against the previous hook both the relative and the absolute link case exit 0.
+- Constructs the canonicaliser does not model are BLOCKED, not guessed at (user call, after
+  review 20261125-140928 on the claude -p fallback while Codex was down). `payload.mjs` exits 3,
+  so the hook blocks, on:
+  - ANSI-C or locale quoting outside quotes (`$'...'`, `$"..."`): `rm -rf $'/'` exited 0;
+  - brace expansion (`{a,b}`, `{a..b}`) in any unquoted word, not only the command name:
+    `{git,push} origin main` exited 0, and `rm -rf /{,}` is the same hole;
+  - a variable or a command substitution as the command NAME: `x=git; $x push`,
+    `$(echo git) push` and the backtick form exited 0; `g$(echo it) push` is the glued
+    variant and blocks under the same rule. Substitutions now
+    nest: the body is normalised as its own command and stands as the word `$()` in the outer
+    one, so `echo $(date) $(date)` and `x=$(date)` still pass.
+
+  Of the probe list (`g\it`, `gi''t`, `"git"`, `$x`, `$(echo git)`, backticks, `eval`,
+  `command git`, `rm -rf /{,}`, `rm -rf "$HOME"`), the variable and both substitution forms
+  exited 0 before this; all block now, each has a smoke case in both hook sets.
+
+  What it costs: legitimate brace expansion must be spelled out or quoted (`mkdir -p src/a src/b`
+  instead of `mkdir -p src/{a,b}`; `echo '{a,b}'` passes). `$'\n'`-style quoting must become
+  `printf`. A command run from a variable (`$EDITOR file`, `"$NODE" x.mjs`) blocks; call it by
+  name. Heredocs are not modelled either: a heredoc body is tokenised like commands, whatever the
+  delimiter's quoting, so a brace list or `$'` in one blocks too; write such a file with the
+  editor tool, or a commit message to a file for `git commit -F`.
+- Codex review 20261125-171754 (the first Codex verdict after the outage) found two more:
+  - Wrapper option ARGUMENTS and redirections hid the command: `env -u UNUSED git -C . push`
+    left `UNUSED` as the command name, and `> /dev/null git -C . push` made `>` the name. Both
+    exited 0. Wrappers now consume the arguments of their options (`env -u/-C`, `nice -n`,
+    `timeout -s/-k` plus its duration, `stdbuf -i/-o/-e`, `exec -a`, `time -f/-o`,
+    `doas -u/-C`, also as the last letter of a combined flag), and `env -S` (re-splits a string
+    into a new command line) is not modelled, so it blocks. A redirection (`>`, `>>`, `2>&1`,
+    `&>`, `<`, `<<`, `<<<`, `>|`) is now a word of its own, even glued (`git>/dev/null push`),
+    and is dropped with its target before matching. `2>&1` used to split the command at its `&`.
+  - The secret and `.git` checks read only the spelling, so a junction `alias` to `.git` or
+    a link to `.env` under a harmless name passed: the resolved target is inside the repo. The
+    `contain` mode now repeats both checks on the RESOLVED path (realpath also expands 8.3
+    names such as `GIT~1`). A hard link has no target to resolve, so an existing file with
+    more than one link blocks; no tracked file has one (checked over all 6040).
+- Codex review 20261125-173850 found three more, all exit 0 on both hook sets:
+  - A quoted `)` ended a quoted substitution early: in `echo "$(printf ')'; git -C . push)"`
+    the push was left outside it, as plain text. The closing `)` is now found quote-aware
+    (quotes and escapes inside `$( )` skipped). A `case` clause's bare `)` would end it early
+    too, and `case` is not modelled, so a `case` inside a quoted substitution blocks.
+  - An option value attached to its flag: `env -uu git push` unsets `u`, but the hook took
+    `git` as the value. Short flags are now read as getopt does: the first letter that takes an
+    argument takes the rest of the word, and the next word only when nothing follows it. Long
+    options match unambiguous prefixes (`--un`, `--split`).
+  - `curl | dash`, `zsh`, `ksh` passed: the rules named only `sh` and `bash`. Any fetcher
+    (`curl`, `wget`, `iwr`, `irm`, `aria2c`, `fetch`) piped into any runner of stdin code
+    (all shells, `busybox`, `iex`, `pwsh`, `python`, `node`, `perl`, `ruby`, `php`, `source`,
+    `.`) now emits the canonical line `curl x | sh`, also when the runner comes later in the
+    pipeline (`curl x | tee f | sh`). Cost: `curl … | python3 -m json.tool` blocks too; use `jq`
+    or save the file first.
+- Codex review 20261125-181657 found two more, both exit 0 on both hook sets:
+  `time -p git -C . push` (`time` was stripped as a keyword, so `-p` became the command name)
+  and `curl x | ( sh )` (the group dropped the pipe's provenance). `time` is now only a wrapper,
+  so its options are consumed; a command name that starts with `-` blocks; and a download piped
+  into a `( )` or `{ }` group blocks, because the hook does not follow provenance into groups.
+- A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
+  `HOOK_NODE` override.
+- This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,
+  which copies these hooks from here; word-quest is the reference implementation).
+
+Rejected: more grep checks (escaped-key ban plus a token-level JSON shape check). Each round
+of patterns had left another encoding open.
+**Reverse:** delete `payload.mjs` and `parse_payload`, then restore the grep extraction block
+(`FP_RE`, `fp_count`, escape ban), the `contain` mode and its `parse_payload contain` call, the raw-only `norm=` line in `pre_tool_bash.sh` and the two
+old smoke expectations.
+
+## 2026-11-25 — The Bash hook is a tripwire, not a sandbox [DECISION]
+
+Human decision by Torben, 25 Nov 2026, after five Codex rounds in a row each found new ways past
+the Bash hook's normaliser.
+
+The Bash hook blocks the plain and accidental spellings of the commands it guards, and every case
+in `scripts/smoke-perms.sh`. It is NOT proof against a deliberately obfuscated command: a shell
+is too rich to model, and every round has found another spelling. Containment against a
+deliberate bypass is elsewhere:
+- the pre-push hook (`scripts/githooks/pre-push`, needs `ALLOW_PUSH=1`);
+- the GitHub ruleset `protect-main` on the remote;
+- running the loop in a container or VM, so nothing outside the repo is in reach.
+
+The last Codex verdict on this branch (`chore/release-hygiene`) is 20261125-181657: FAIL with two
+findings (`time -p`, a download piped into a group). Both are fixed in the commit that records
+this decision and were NOT re-reviewed.
+
+The residual class (shell spellings the normaliser does not model) is tracked in
+`docs/backlog.md` with its stop rule: a new bypass is a blocker only if it regresses a smoke case
+or is a spelling an agent would plausibly type by accident; otherwise it is logged there.
+
+Rejected: more review rounds until Codex passes the Bash hook. Each round found a narrower
+spelling, and the hook was never meant to be the containment layer.
+**Reverse:** treat a Codex finding on the Bash hook as blocking again, and drop the backlog stop
+rule.
+
+## 2026-11-23 — Review script: size-only summaries, contained log dir, redact-then-publish [DECISION]
+
+Fixes Codex review 20261123-131733 and restores a lost diagnostic (user call):
+- **Summaries by size only.** The deletion-only rule is gone. A small deletion (one removed
+  check, a small deleted file) is sent in full, because the reviewer can't recover deleted
+  lines from the working tree. Only a file whose own diff exceeds `REVIEW_MAX_FILE_DIFF` is
+  summarised.
+- **`REVIEW_LOG_DIR` contained.** It must resolve inside the repo, which is checked with Node
+  before anything is created.
+- **Redact, then publish.** The log is drafted and redacted in `tmp/review/run.*`, then moved to
+  the log dir. The stderr tail is redacted the same way before it is printed. On a redaction
+  failure nothing is published or printed, and the EXIT trap deletes the scratch dir.
+- **Stderr tail when there's no final message.** A file-mode reviewer that ends without a final
+  message now prints its last 20 stderr lines, redacted, as a non-zero exit already did. That
+  was in Bunny's Math Quest and was lost when the file-mode branch was added.
+Failure injection uses a `node` shim on PATH that fails `personal-paths.mjs` for chosen files,
+so the production script carries no test hook. All 6 new tests fail against the previous script.
+
+Summarised files keep their full patch readable (Codex review 20261123-155504 #2): it is written to
+`tmp/review/summarised/<path>.patch`, the summary line names it, and the directory is removed on
+exit, after publishing. A deleted file is no longer in the working tree and `claude -p` has no Bash
+for `git show`, so without it the reviewer could not see what was removed. The path is fixed (as
+specified), so the directory doubles as a lock: an existing one fails the run before the reviewer
+starts and is left alone. Rejected: a per-run `run.XXXXXX/summarised/`, which needs no lock but
+was not the path asked for.
+
+Containment follows links and junctions (Codex review 20261125-171754 #3). The text check let a
+`REVIEW_LOG_DIR` under an in-repo junction to an outside directory publish out of the repo, and
+a linked `tmp/review` take the unredacted scratch output with it. `in_repo` now realpaths the
+nearest existing ancestor (links and junctions followed) and the repo root, and the script
+checks both `REVIEW_LOG_DIR` and `tmp/review` before and after creating them. Two tests: a
+log dir through a junction to the repo's parent, and a throwaway repo whose `tmp/review` is a
+junction to a sibling dir; the second fails against the previous script (the first is not run
+against it, since the old script would create a directory outside the repo).
+
+**Reverse:** restore the deletion-only branch, write the log straight to `$out`, and drop the
+REVIEW_LOG_DIR check.

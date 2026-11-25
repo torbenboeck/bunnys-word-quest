@@ -9,7 +9,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { REPO } from './helpers.mjs';
 import { TWA_PACKAGE } from '../scripts/deploy.mjs';
-import { parseProperties, keystorePropertiesProblems } from '../scripts/android-build.mjs';
+import {
+  parseProperties, keystorePropertiesProblems, UPDATE_ARGS, jdkArchFromRelease, toolchainProblems,
+} from '../scripts/android-build.mjs';
 import {
   PROFILE_ROOT, HOME_ROOT, PLACEHOLDER, findPersonalPath, redactPersonalPaths,
 } from '../scripts/personal-paths.mjs';
@@ -55,19 +57,16 @@ test('twa-manifest: no keystore location committed (injected from keystore.prope
 // no self-exemption.
 const PROFILE = PROFILE_ROOT;
 const HOME = HOME_ROOT;
-// Reviewer logs are exempt from the SCAN (user call, 2026-11-18). They are generated text that
-// quotes these shapes, and scripts/codex-review.sh redacts every saved log at the source with
-// the same patterns (pinned by the tests below).
-const SCAN_EXEMPT = ['docs/reviews/'];
-
-test('no personal path in any tracked file (android/ and docs/ included)', () => {
+// No exemptions, reviewer logs included: scripts/codex-review.sh redacts every saved log at the
+// source with the same patterns (pinned by tests/codex-review.test.mjs), so a log that still
+// matches here is a real leak, not noise.
+test('no personal path in any tracked file (android/, docs/ and docs/reviews/ included)', () => {
   // Scans the working-tree content of every tracked text file, staged additions included.
   const files = execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean);
   assert.ok(files.some((f) => f.startsWith('android/')) && files.some((f) => f.startsWith('docs/')),
     'expected tracked files under android/ and docs/');
   const hits = [];
   for (const f of files) {
-    if (SCAN_EXEMPT.some((dir) => f.startsWith(dir))) continue;
     const abs = path.join(REPO, f);
     if (!fs.existsSync(abs)) continue; // deleted in the working tree, not yet staged
     const buf = fs.readFileSync(abs);
@@ -131,18 +130,19 @@ test('redaction removes every leak shape, keeps the prefix, and is idempotent', 
   assert.strictEqual(text.split('verdict text').length, log.split('verdict text').length);
 });
 
-test('codex-review.sh redacts every saved log and fails closed', () => {
+test('codex-review.sh redacts every log in scratch before publishing it, and fails closed', () => {
   const sh = fs.readFileSync(path.join(REPO, 'scripts', 'codex-review.sh'), 'utf8');
-  const save = sh.indexOf('> "$out"');
-  const redact = sh.indexOf('node scripts/personal-paths.mjs "$out"');
+  // Order: draft in the scratch dir -> redact the draft -> move it to the log dir -> verdict.
+  // Behaviour (nothing published on a redaction failure) is driven in tests/codex-review.test.mjs.
+  const draft = sh.indexOf('} > "$draft"');
+  const redact = sh.indexOf('redact "$draft" || fail "personal-path redaction failed');
+  const publish = sh.indexOf('mv "$draft" "$out"');
   const verdict = sh.indexOf('echo "Saved review to $out"');
-  assert.ok(save > 0 && redact > save && verdict > redact, 'redaction must run after save, before the verdict');
-  // On failure the unredacted log is deleted (never left for a later `git add`), then FAIL.
-  assert.match(sh, /if ! node scripts\/personal-paths\.mjs "\$out"[^\n]*\n[\s\S]*?rm -f "\$out"[\s\S]*?VERDICT: FAIL[\s\S]*?exit 1/);
-});
-
-test('the review-log exemption covers only docs/reviews/', () => {
-  assert.deepStrictEqual(SCAN_EXEMPT, ['docs/reviews/']);
+  assert.ok(draft > 0 && redact > draft && publish > redact && verdict > publish,
+    'the draft must be redacted before it is published, and published before the verdict');
+  assert.match(sh, /^draft="\$tmpdir\/log\.md"$/m, 'the draft lives in the scratch dir');
+  assert.match(sh, /^redact\(\) \{ node scripts\/personal-paths\.mjs "\$1"/m);
+  assert.match(sh, /^fail\(\) \{[\s\S]*?echo "VERDICT: FAIL[\s\S]*?exit 1\n\}/m);
 });
 
 test('generated gradle project targets/compiles SDK 36 and mirrors the manifest version', () => {
@@ -191,4 +191,37 @@ test('keystore.properties parser + validation', () => {
     'keyPassword is still the template placeholder',
   ]);
   assert.deepStrictEqual(keystorePropertiesProblems({}), ['missing storeFile', 'missing storePassword', 'missing keyAlias', 'missing keyPassword']);
+});
+
+// Non-interactive update step: --skipVersionUpgrade (the version was bumped by hand), and the
+// script runs it with stdin closed so an unexpected prompt fails instead of hanging.
+test('android-build: the update step is non-interactive', () => {
+  assert.deepStrictEqual(UPDATE_ARGS, ['update', '--skipVersionUpgrade']);
+  const src = fs.readFileSync(path.join(REPO, 'scripts', 'android-build.mjs'), 'utf8');
+  assert.match(src, /\.\.\.UPDATE_ARGS\]\s*,\s*\{\s*cwd: androidDir, stdio: \['ignore', 'inherit', 'inherit'\]/);
+});
+
+// Bubblewrap's own Windows JDK download is 32-bit (OS_ARCH="x86"), which Gradle cannot use
+// here; a missing toolchain would start Bubblewrap's interactive installer. Both are refused.
+test('android-build: toolchain preflight requires an existing 64-bit JDK and an SDK', () => {
+  const JDK = 'D:\\tools\\jdk-17';
+  const SDK = 'D:\\tools\\android_sdk';
+  const releases = { x64: 'JAVA_VERSION="17.0.21"\nOS_ARCH="x86_64"\n', amd64: 'OS_ARCH=amd64\r\n', x86: 'IMPLEMENTOR="Eclipse Adoptium"\nOS_ARCH="x86"\n', none: 'JAVA_VERSION="17"\n' };
+  const fsFor = (release, existing = [JDK, SDK]) => ({
+    exists: (p) => existing.includes(p),
+    readText: (p) => (p === path.join(JDK, 'release') && release !== undefined ? release : null),
+  });
+  const cfg = { jdkPath: JDK, androidSdkPath: SDK };
+  assert.strictEqual(jdkArchFromRelease(releases.x64), 'x86_64');
+  assert.strictEqual(jdkArchFromRelease(releases.amd64), 'amd64');
+  assert.strictEqual(jdkArchFromRelease(releases.none), null);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x64)), []);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.amd64)), []);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x86)), ['jdkPath is a x86 (32-bit) JDK; point it at a 64-bit JDK 17']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.none)), ['cannot tell the JDK architecture (no OS_ARCH in <jdkPath>/release)']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(undefined)), ['cannot tell the JDK architecture (no OS_ARCH in <jdkPath>/release)']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x64, [JDK])), ['androidSdkPath does not exist']);
+  assert.deepStrictEqual(toolchainProblems(cfg, fsFor(releases.x64, [SDK])), ['jdkPath does not exist']);
+  assert.deepStrictEqual(toolchainProblems({}, fsFor(releases.x64)), ['config.json has no jdkPath', 'config.json has no androidSdkPath']);
+  assert.match(toolchainProblems(null, fsFor(releases.x64))[0], /config\.json not found/);
 });

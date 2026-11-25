@@ -21,6 +21,20 @@ markup — are never deferred here; they are fixed or escalated.)
 
 ---
 
+## Bash hook — unmodelled shell spellings (residual class, open)
+- **Finding (Codex reviews 20261125-114130 to 20261125-181657):** each round found a new spelling
+  that the Bash hook's normaliser (`.claude/hooks/payload.mjs`, `.codex/` copy) did not model,
+  and so did not block. The hook is a tripwire, not a sandbox (docs/decisions.md, Torben's
+  decision of 2026-11-25); deliberate bypasses are contained by the pre-push hook, the
+  `protect-main` ruleset and running the loop in a container/VM.
+- **Stop rule:** a new bypass is a BLOCKER only if (a) it regresses a case in
+  `scripts/smoke-perms.sh`, or (b) it is a spelling an agent would plausibly type by accident.
+  Otherwise log it here (the command, the review that found it, the date) and move on.
+- **Logged bypasses:** none open. The findings of 20261125-181657 (`time -p`, a download piped
+  into a group) were fixed with the decision.
+- **Suggested fix, if one becomes a blocker:** block the construct rather than model it (the rule
+  since 20261125-140928), add the smoke case to both hook sets.
+
 - **T-017** · Three reviewer notes on the trim pipeline (cycle-1 PASS, backlog-grade):
   (a) `scripts/lib/png.mjs` has no unit round-trip test — verification today is
   validate-assets (same codec, partially circular), the e2e `naturalWidth > 0` browser
