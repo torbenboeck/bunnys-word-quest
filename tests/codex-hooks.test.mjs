@@ -95,6 +95,10 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'nice -n 5 git push', 'timeout -s KILL 10 git push', 'exec -a name git push',
       'leading redirection then git push', 'glued redirection git>file push', '2>&1 then git push',
       '&> redirection then rm -rf /',
+      // Codex review 20261125-173850.
+      'quoted paren ends substitution early', 'case inside a quoted substitution',
+      'env -uu git push (attached value)', 'env --un X git push (long prefix)', 'env --split (long prefix of -S)',
+      'curl | /bin/dash', 'curl | zsh', 'curl | ksh', 'curl | python3', 'wget | tee f | sh (later in pipe)', 'irm | iex',
       'node missing (HOOK_NODE not found)']) {
       assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
     }
@@ -104,7 +108,8 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'echo two dollar-paren substitutions', 'echo backtick date', 'x=dollar-paren date && git status',
       'single-quoted braces', 'find -exec with {}', 'braces inside a quoted node -e',
       'ls ${HOME}/x (parameter braces)', 'npm test 2>&1 | tail -5', 'git status > tmp/s.txt',
-      'env -u FOO npm test', 'timeout 60 npm test']) {
+      'env -u FOO npm test', 'timeout 60 npm test', 'quoted paren in a quoted substitution',
+      'env -uFOO npm test (attached value)', 'curl | jq']) {
       assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
     }
     for (const name of ['write unicode-escaped .. traversal',

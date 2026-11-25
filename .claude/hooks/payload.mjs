@@ -37,11 +37,21 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // A '$' right before '{' is parameter expansion, not brace expansion.
 const BRACE = /(^|[^$])[{][^{}]*(,|[.][.])[^{}]*[}]/;
 // Index of the ')' closing a '$(' whose body starts at k (nesting counted), or s.length.
+// Quote-aware: a ')' inside quotes or escaped does not close it ("$(printf ')'; git push)" ended
+// early and hid the push: Codex review 20261125-173850 #1). Inside $( ) quoting starts afresh.
+// A case clause's bare ')' would close it early too, and case is not modelled: block.
 function closeParen(s, k) {
   let depth = 1;
   for (let i = k; i < s.length; i++) {
-    if (s[i] === '(') depth++;
-    else if (s[i] === ')' && --depth === 0) return i;
+    const c = s[i];
+    if (c === BS) { i++; continue; }
+    if (c === SQ) { const j = s.indexOf(SQ, i + 1); if (j < 0) return s.length; i = j; continue; }
+    if (c === DQ) { i++; while (i < s.length && s[i] !== DQ) { if (s[i] === BS) i++; i++; } continue; }
+    if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) {
+      if (/(^|[^A-Za-z0-9_])case([^A-Za-z0-9_]|$)/.test(s.slice(k, i))) fail('case inside a command substitution: the hook does not model it, so it blocks');
+      return i;
+    }
   }
   return s.length;
 }
@@ -112,8 +122,12 @@ const WRAP_ARG = {
   exec: ['-a'], time: ['-f', '--format', '-o', '--output'], doas: ['-u', '-C'],
 };
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
-const FETCHERS = new Set(['curl', 'wget', 'iwr', 'invoke-webrequest']);
-const RUNNERS = new Set([...SHELLS, 'iex', 'invoke-expression']);
+const FETCHERS = new Set(['curl', 'wget', 'iwr', 'invoke-webrequest', 'irm', 'invoke-restmethod', 'aria2c', 'fetch']);
+// Anything that runs code read from stdin. A fetcher piped into ANY of these emits the canonical
+// line 'curl x | sh', which the pipe-to-shell rule matches whatever the names were (Codex review
+// 20261125-173850 #3: curl | dash, zsh, ksh exited 0).
+const RUNNERS = new Set([...SHELLS, 'fish', 'csh', 'tcsh', 'busybox', 'iex', 'invoke-expression', 'pwsh',
+  'powershell', 'python', 'python3', 'node', 'perl', 'ruby', 'php', 'source', '.']);
 const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', 'time']);
 
 // Short flags, combined or not, plus long flags mapped to their short letter.
@@ -155,10 +169,18 @@ function strip(words) {
         const a = ws[0];
         if (a === '--') { ws.shift(); break; }
         if (a.startsWith('-') && a.length > 1) {
-          if (n === 'env' && (a.split('=')[0] === '--split-string' || /^-[A-Za-z]*S/.test(a))) fail('env -S (split string): the hook does not model it, so it blocks');
+          // getopt_long accepts any unambiguous prefix (--sp for --split-string, --un for --unset).
+          const k = a.split('=')[0];
+          const isLong = (full) => a.startsWith('--') && k.length > 3 && full.startsWith(k);
+          if (n === 'env' && (isLong('--split-string') || /^-[A-Za-z]*S/.test(a))) fail('env -S (split string): the hook does not model it, so it blocks');
           ws.shift();
-          const short = !a.startsWith('--') && a.length > 2 ? '-' + a[a.length - 1] : a;
-          if (!a.includes('=') && (takes.includes(a) || takes.includes(short)) && ws.length) ws.shift();
+          // Short flags are read as getopt does: the FIRST letter that takes an argument takes the
+          // rest of the word as its value ('env -uu git' unsets u, so git is the command: Codex
+          // review 20261125-173850 #2) and consumes the next word only when nothing follows it.
+          let consume = false;
+          if (a.startsWith('--')) consume = !a.includes('=') && takes.some((t) => t.startsWith('--') && isLong(t));
+          else for (let q = 1; q < a.length; q++) if (takes.includes('-' + a[q])) { consume = q === a.length - 1; break; }
+          if (consume && ws.length) ws.shift();
           continue;
         }
         if (isAssign(a)) { ws.shift(); continue; }
@@ -235,11 +257,12 @@ function normaliseLines(s, depth = 0) {
       // g$(echo it) push) is not modelled: block. A substitution stands here as the word '$()'.
       if (ws.length && (ws[0].includes('$') || ws[0].includes(BT))) fail('variable or substitution as the command name (' + ws[0] + '): the hook does not model it, so it blocks');
       const name = ws.length ? base(ws[0]) : '';
-      if (pipedFrom && RUNNERS.has(name)) lines.push(pipedFrom + ' x | ' + name);
+      if (pipedFrom && RUNNERS.has(name)) lines.push(pipedFrom + ' x | ' + name, 'curl x | sh');
       lines.push(...canon(cur, depth));
       prevName = name;
     }
-    pipedFrom = o === '|' && FETCHERS.has(prevName) ? prevName : null;
+    // Sticky within one pipeline: curl x | tee f | sh still pipes the download into sh.
+    pipedFrom = o === '|' ? (FETCHERS.has(prevName) ? prevName : pipedFrom) : null;
     cur = [];
   };
   const stack = []; let skip = false;

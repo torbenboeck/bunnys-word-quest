@@ -1860,6 +1860,21 @@ byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and s
     `contain` mode now repeats both checks on the RESOLVED path (realpath also expands 8.3
     names such as `GIT~1`). A hard link has no target to resolve, so an existing file with
     more than one link blocks; no tracked file has one (checked over all 6040).
+- Codex review 20261125-173850 found three more, all exit 0 on both hook sets:
+  - A quoted `)` ended a quoted substitution early: in `echo "$(printf ')'; git -C . push)"`
+    the push was left outside it, as plain text. The closing `)` is now found quote-aware
+    (quotes and escapes inside `$( )` skipped). A `case` clause's bare `)` would end it early
+    too, and `case` is not modelled, so a `case` inside a quoted substitution blocks.
+  - An option value attached to its flag: `env -uu git push` unsets `u`, but the hook took
+    `git` as the value. Short flags are now read as getopt does: the first letter that takes an
+    argument takes the rest of the word, and the next word only when nothing follows it. Long
+    options match unambiguous prefixes (`--un`, `--split`).
+  - `curl | dash`, `zsh`, `ksh` passed: the rules named only `sh` and `bash`. Any fetcher
+    (`curl`, `wget`, `iwr`, `irm`, `aria2c`, `fetch`) piped into any runner of stdin code
+    (all shells, `busybox`, `iex`, `pwsh`, `python`, `node`, `perl`, `ruby`, `php`, `source`,
+    `.`) now emits the canonical line `curl x | sh`, also when the runner comes later in the
+    pipeline (`curl x | tee f | sh`). Cost: `curl … | python3 -m json.tool` blocks too; use `jq`
+    or save the file first.
 - A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
   `HOOK_NODE` override.
 - This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,
