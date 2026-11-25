@@ -15,6 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The unit suite runs scripts/smoke-perms.sh, which fails unless git is pointed at the
+      # repo's hooks (a guard that exists but is not wired must not pass). A fresh checkout is
+      # not, so wire it here exactly as a human clone is wired.
+      - name: Wire git hooks
+        run: git config core.hooksPath scripts/githooks
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
