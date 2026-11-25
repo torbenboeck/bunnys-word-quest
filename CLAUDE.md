@@ -94,6 +94,8 @@ solver scaffolding) into a kit both inline at build time. See `spec/06-shared-ki
 
 ## Non-negotiable invariants (STOP and ASK if blocked)
 - **Loop commits locally; pushing is HUMAN-ONLY.** The autonomous loop commits locally and **never pushes**. A git remote may exist (GitHub backup + CI), but `git push` is a human action, gated by the `scripts/githooks/pre-push` guard (requires `ALLOW_PUSH=1`; activate with `git config core.hooksPath scripts/githooks`). Commit locally; revert to roll back.
+- **No force-push, no history rewrite of `main`.** Never `git push --force` / `--force-with-lease` / a `+refspec`, and never rewrite history that `main` contains (the `protect-main` ruleset guards the remote too). This holds for the human-gated push as well.
+- **No deploy outside the landing sequence.** `node scripts/deploy.mjs` runs only as the `/ship` → self-verify → review `VERDICT: PASS` → local commit sequence, followed by the continuous-deploy step above; never ad hoc, never before a green review. Deploy builds the runnable set that Cloudflare Pages publishes.
 - **One agent at a time.** Never run the loop and a manual agent session on the repo simultaneously — concurrent writers corrupt each other's commits, deploys, and files.
 - **Stay in the repo.** No out-of-repo writes; no secrets; no pipe-to-shell, sudo, destructive rm/reset.
 - **Never commit red.** Tests + build green AND adversarial-review `VERDICT: PASS` before any
