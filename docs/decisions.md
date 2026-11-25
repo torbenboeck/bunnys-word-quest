@@ -1846,6 +1846,20 @@ byte-identical like every hook file). `parse_payload` in `_lib.sh` runs it and s
   name. Heredocs are not modelled either: a heredoc body is tokenised like commands, whatever the
   delimiter's quoting, so a brace list or `$'` in one blocks too; write such a file with the
   editor tool, or a commit message to a file for `git commit -F`.
+- Codex review 20261125-171754 (the first Codex verdict after the outage) found two more:
+  - Wrapper option ARGUMENTS and redirections hid the command: `env -u UNUSED git -C . push`
+    left `UNUSED` as the command name, and `> /dev/null git -C . push` made `>` the name. Both
+    exited 0. Wrappers now consume the arguments of their options (`env -u/-C`, `nice -n`,
+    `timeout -s/-k` plus its duration, `stdbuf -i/-o/-e`, `exec -a`, `time -f/-o`,
+    `doas -u/-C`, also as the last letter of a combined flag), and `env -S` (re-splits a string
+    into a new command line) is not modelled, so it blocks. A redirection (`>`, `>>`, `2>&1`,
+    `&>`, `<`, `<<`, `<<<`, `>|`) is now a word of its own, even glued (`git>/dev/null push`),
+    and is dropped with its target before matching. `2>&1` used to split the command at its `&`.
+  - The secret and `.git` checks read only the spelling, so a junction `alias` to `.git` or
+    a link to `.env` under a harmless name passed: the resolved target is inside the repo. The
+    `contain` mode now repeats both checks on the RESOLVED path (realpath also expands 8.3
+    names such as `GIT~1`). A hard link has no target to resolve, so an existing file with
+    more than one link blocks; no tracked file has one (checked over all 6040).
 - A missing node now blocks every Bash call too. That is the same fail-closed rule, with the same
   `HOOK_NODE` override.
 - This resolves the Bash-hook normalisation backlog item (tracked in Bunny's Math Quest's backlog,
@@ -1882,6 +1896,15 @@ for `git show`, so without it the reviewer could not see what was removed. The p
 specified), so the directory doubles as a lock: an existing one fails the run before the reviewer
 starts and is left alone. Rejected: a per-run `run.XXXXXX/summarised/`, which needs no lock but
 was not the path asked for.
+
+Containment follows links and junctions (Codex review 20261125-171754 #3). The text check let a
+`REVIEW_LOG_DIR` under an in-repo junction to an outside directory publish out of the repo, and
+a linked `tmp/review` take the unredacted scratch output with it. `in_repo` now realpaths the
+nearest existing ancestor (links and junctions followed) and the repo root, and the script
+checks both `REVIEW_LOG_DIR` and `tmp/review` before and after creating them. Two tests: a
+log dir through a junction to the repo's parent, and a throwaway repo whose `tmp/review` is a
+junction to a sibling dir; the second fails against the previous script (the first is not run
+against it, since the old script would create a directory outside the repo).
 
 **Reverse:** restore the deletion-only branch, write the log straight to `$out`, and drop the
 REVIEW_LOG_DIR check.

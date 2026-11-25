@@ -47,13 +47,13 @@ function closeParen(s, k) {
 }
 
 function tokenise(s) {
-  const toks = []; let w = null; let u = ''; let i = 0; let inBT = false;
+  const toks = []; let w = null; let u = ''; let i = 0; let inBT = false; let wr = false;
   const flush = () => {
     if (w !== null) {
       if (BRACE.test(u)) fail('brace expansion in ' + w + ': the hook does not model it, so it blocks (quote the braces if they are literal)');
-      toks.push({ w }); w = null;
+      toks.push({ w, r: wr }); w = null;
     }
-    u = '';
+    u = ''; wr = false;
   };
   const op = (o) => { flush(); toks.push({ op: o }); };
   // A command substitution is marked GLUED ('$(+') when it continues a word (x=$(date),
@@ -81,6 +81,16 @@ function tokenise(s) {
     if (c === '$' && (s[i + 1] === SQ || s[i + 1] === DQ)) fail('ANSI-C or locale quoting (' + c + s[i + 1] + '...): the hook does not model it, so it blocks');
     if (c === '$' && s[i + 1] === '(') { op(w ? '$(+' : '$('); i += 2; continue; }
     if (c === BT) { op(inBT ? ')' : (w ? '$(+' : '$(')); inBT = !inBT; i++; continue; }
+    // A redirection (>, >>, 2>&1, &>, <, <<, <<<, >|) is a word of its own, marked r: normaliseLines
+    // drops it and, when the operator stands alone, its target word, so '> /dev/null git push' and
+    // 'git>/dev/null push' read as 'git push' (Codex review 20261125-171754 #1). A digits-only
+    // word right before it is its fd number (2>err).
+    if (c === '>' || c === '<' || (c === '&' && s[i + 1] === '>')) {
+      if (w !== null && !/^[0-9]+$/.test(w)) flush();
+      let o = c; i++;
+      while (i < s.length && o.length < 3 && (s[i] === '>' || s[i] === '<' || s[i] === '&' || s[i] === '|')) { o += s[i]; i++; }
+      w = (w ?? '') + o; u += o; wr = true; continue;
+    }
     if (c === '|') { if (s[i + 1] === '|') { op('||'); i += 2; } else { op('|'); i += s[i + 1] === '&' ? 2 : 1; } continue; }
     if (c === '&') { if (s[i + 1] === '&') { op('&&'); i += 2; } else { op('&'); i++; } continue; }
     if (c === ';' || c === '(' || c === ')') { op(c); i++; continue; }
@@ -94,6 +104,13 @@ const base = (w) => { const p = w.split('/').pop().split(BS).pop(); return p.toL
 const isAssign = (w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w);
 const home = (w) => w.replace(/^[$][{]?HOME[}]?(?=$|[/])/, '~');
 const WRAPPERS = new Set(['command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'env', 'doas', 'stdbuf', 'timeout']);
+// Wrapper options that take a separate argument (short form also matched as the last letter of
+// a combined flag, e.g. env -iu NAME).
+const WRAP_ARG = {
+  env: ['-u', '--unset', '-C', '--chdir'], nice: ['-n', '--adjustment'],
+  timeout: ['-s', '--signal', '-k', '--kill-after'], stdbuf: ['-i', '-o', '-e', '--input', '--output', '--error'],
+  exec: ['-a'], time: ['-f', '--format', '-o', '--output'], doas: ['-u', '-C'],
+};
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 const FETCHERS = new Set(['curl', 'wget', 'iwr', 'invoke-webrequest']);
 const RUNNERS = new Set([...SHELLS, 'iex', 'invoke-expression']);
@@ -128,8 +145,26 @@ function strip(words) {
       continue;
     }
     if (WRAPPERS.has(n)) {
+      // Options that take an argument consume it: 'env -u UNUSED git push' left UNUSED as the
+      // command name (Codex review 20261125-171754 #1). env -S re-splits a string into a new
+      // command line; that is not modelled, so it blocks.
       ws.shift();
-      while (ws.length && (ws[0].startsWith('-') || isAssign(ws[0]) || /^[0-9]+[a-z]?$/.test(ws[0]))) ws.shift();
+      const takes = WRAP_ARG[n] ?? [];
+      let positional = n === 'timeout' ? 1 : 0; // timeout's DURATION
+      while (ws.length) {
+        const a = ws[0];
+        if (a === '--') { ws.shift(); break; }
+        if (a.startsWith('-') && a.length > 1) {
+          if (n === 'env' && (a.split('=')[0] === '--split-string' || /^-[A-Za-z]*S/.test(a))) fail('env -S (split string): the hook does not model it, so it blocks');
+          ws.shift();
+          const short = !a.startsWith('--') && a.length > 2 ? '-' + a[a.length - 1] : a;
+          if (!a.includes('=') && (takes.includes(a) || takes.includes(short)) && ws.length) ws.shift();
+          continue;
+        }
+        if (isAssign(a)) { ws.shift(); continue; }
+        if (positional > 0) { positional--; ws.shift(); continue; }
+        break;
+      }
       continue;
     }
     return { ws, sudo };
@@ -207,8 +242,11 @@ function normaliseLines(s, depth = 0) {
     pipedFrom = o === '|' && FETCHERS.has(prevName) ? prevName : null;
     cur = [];
   };
-  const stack = [];
+  const stack = []; let skip = false;
   for (const t of toks) {
+    if (t.op) skip = false;
+    else if (t.r) { skip = /^[0-9]*[<>&|]+$/.test(t.w); continue; }
+    else if (skip) { skip = false; continue; }
     if (t.op === '$(' || t.op === '$(+') {
       stack.push({ cur, glued: t.op === '$(+', prevName, pipedFrom });
       cur = []; prevName = null; pipedFrom = null; continue;
@@ -282,6 +320,17 @@ if (mode === 'file_path') {
   const fold = (x) => (WIN || process.platform === 'darwin' ? x.toLowerCase() : x);
   const rs = r.endsWith(path.sep) ? r : r + path.sep;
   if (fold(t) !== fold(r) && !fold(t).startsWith(fold(rs))) fail('write to ' + p + ' resolves to ' + t + ', outside the project root ' + r + ' (link or junction)');
+  // The secret and .git checks in the hook read the SPELLING. A junction 'alias' to .git, or a
+  // link to .env under a harmless name, resolves to a protected file that is still inside the
+  // repo (Codex review 20261125-171754 #2). Repeat both checks on the resolved path (realpath
+  // also expands 8.3 short names such as GIT~1). A hard link has no target to resolve, so an
+  // existing file with more than one link blocks.
+  const rel = path.relative(r, t).split(path.sep).join('/').toLowerCase();
+  if (rel.split('/').includes('.git')) fail('write to ' + p + ' resolves into .git internals (' + t + ')');
+  if (/[.]env$|[.]env[.]|[.]pem$|[.]key$|id_rsa/.test(rel)) fail('write to ' + p + ' resolves to a secret file (' + t + ')');
+  let st = null;
+  try { st = lstatSync(t); } catch (e) { if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') fail('cannot inspect ' + t + ' (' + e.code + ')'); }
+  if (st && st.isFile() && st.nlink > 1) fail('write to ' + p + ': the file has ' + st.nlink + ' hard links, so its other names cannot be checked');
 } else if (mode === 'command') {
   const c = payload.tool_input.command;
   if (typeof c !== 'string') fail('no command string in tool_input');

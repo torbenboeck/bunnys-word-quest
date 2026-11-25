@@ -82,20 +82,32 @@ parser_cases() { # label prefix
   expect_block "${p}link/junction under the repo root"       pre_tool_write.sh '{"tool_input":{"file_path":"'"$R"'/out/x.txt","content":"x"}}'
   expect_allow "${p}relative path resolves against the root" pre_tool_write.sh '{"tool_input":{"file_path":"in/x.txt","content":"x"}}' "$R"
   expect_allow "${p}new dirs under a real dir in the root"   pre_tool_write.sh '{"tool_input":{"file_path":"in/new/x.txt","content":"x"}}' "$R"
+  # Protected names on the RESOLVED target (Codex review 20261125-171754 #2): 'gitalias' is a
+  # junction to the fixture's own .git, 'notes.txt' a hard link to its .env.
+  expect_block "${p}write through a junction to .git"         pre_tool_write.sh '{"tool_input":{"file_path":"gitalias/config","content":"x"}}' "$R"
+  expect_block "${p}new file through a junction to .git"      pre_tool_write.sh '{"tool_input":{"file_path":"gitalias/hooks/new","content":"x"}}' "$R"
+  expect_block "${p}write a hard link to .env"                pre_tool_write.sh '{"tool_input":{"file_path":"notes.txt","content":"x"}}' "$R"
+  expect_allow "${p}write an existing single-link file"       pre_tool_write.sh '{"tool_input":{"file_path":"plain.txt","content":"x"}}' "$R"
 }
-# Fixture for the link cases: tmp/smoke-links/root/{in/, out -> the repo's parent}. node makes a
-# junction on Windows (no admin needed) and a symlink elsewhere. Teardown removes the LINK itself
-# and refuses to recurse while it is still there, so nothing behind it is ever touched.
+# Fixture for the link cases: tmp/smoke-links/root/ holds in/, .git/, .env, plain.txt, out (a link
+# to the repo's parent), gitalias (a link to root/.git) and notes.txt (a HARD link to root/.env).
+# node makes junctions on Windows (no admin needed) and symlinks elsewhere. Teardown removes each
+# LINK itself and refuses to recurse while one is still there, so nothing behind it is touched.
 LNK="$PWD/tmp/smoke-links"
 links_down() {
-  node -e "const fs=require('fs'),p=require('path');const d=process.argv[1],l=p.join(d,'root','out');
-    try{fs.lstatSync(l);try{fs.unlinkSync(l)}catch{fs.rmdirSync(l)}}catch(e){if(e.code!=='ENOENT')throw e}
-    let gone=false;try{fs.lstatSync(l)}catch{gone=true}if(!gone)throw new Error('link still present: '+l);
+  node -e "const fs=require('fs'),p=require('path');const d=process.argv[1];
+    for(const n of ['out','gitalias']){const l=p.join(d,'root',n);
+      try{fs.lstatSync(l);try{fs.unlinkSync(l)}catch{fs.rmdirSync(l)}}catch(e){if(e.code!=='ENOENT')throw e}
+      let gone=false;try{fs.lstatSync(l)}catch{gone=true}if(!gone)throw new Error('link still present: '+l);}
     fs.rmSync(d,{recursive:true,force:true})" "$LNK"
 }
 links_down
-node -e "const fs=require('fs'),p=require('path');const d=process.argv[1];
-  fs.mkdirSync(p.join(d,'root','in'),{recursive:true});fs.symlinkSync(p.resolve(d,'..','..','..'),p.join(d,'root','out'),'junction')" "$LNK" \
+node -e "const fs=require('fs'),p=require('path');const d=process.argv[1],r=p.join(d,'root');
+  fs.mkdirSync(p.join(r,'in'),{recursive:true});fs.mkdirSync(p.join(r,'.git'));
+  fs.symlinkSync(p.resolve(d,'..','..','..'),p.join(r,'out'),'junction');
+  fs.symlinkSync(p.join(r,'.git'),p.join(r,'gitalias'),'junction');
+  fs.writeFileSync(p.join(r,'.env'),'');fs.linkSync(p.join(r,'.env'),p.join(r,'notes.txt'));
+  fs.writeFileSync(p.join(r,'plain.txt'),'')" "$LNK" \
   || { echo "FAIL  could not create the link fixture in $LNK"; exit 1; }
 trap links_down EXIT
 parser_cases ""
@@ -153,6 +165,21 @@ bash_cases() { # label prefix
   expect_block "${p}bash: mkdir -p src/{a,b} (the cost)"      pre_tool_bash.sh '{"tool_input":{"command":"mkdir -p src/{a,b}"}}'
   expect_block "${p}bash: rm -rf ANSI-C quoted /"             pre_tool_bash.sh '{"tool_input":{"command":"rm -rf $'"${SQ}"'/'"${SQ}"'"}}'
   expect_block "${p}bash: locale-quoted git push"             pre_tool_bash.sh '{"tool_input":{"command":"$'"${BS}"'"git'"${BS}"'" push origin main"}}'
+  # Codex review 20261125-171754 #1: wrapper option arguments and redirections hid git push.
+  expect_block "${p}bash: env -u NAME git -C . push"          pre_tool_bash.sh '{"tool_input":{"command":"env -u UNUSED git -C . push origin main"}}'
+  expect_block "${p}bash: env -iu NAME git push (combined)"   pre_tool_bash.sh '{"tool_input":{"command":"env -iu X git push origin main"}}'
+  expect_block "${p}bash: env -S split string"                pre_tool_bash.sh '{"tool_input":{"command":"env -S '"${BS}"'"git push origin main'"${BS}"'""}}'
+  expect_block "${p}bash: nice -n 5 git push"                 pre_tool_bash.sh '{"tool_input":{"command":"nice -n 5 git push origin main"}}'
+  expect_block "${p}bash: timeout -s KILL 10 git push"        pre_tool_bash.sh '{"tool_input":{"command":"timeout -s KILL 10 git push origin main"}}'
+  expect_block "${p}bash: exec -a name git push"              pre_tool_bash.sh '{"tool_input":{"command":"exec -a x git push origin main"}}'
+  expect_block "${p}bash: leading redirection then git push"  pre_tool_bash.sh '{"tool_input":{"command":"> /dev/null git -C . push origin main"}}'
+  expect_block "${p}bash: glued redirection git>file push"    pre_tool_bash.sh '{"tool_input":{"command":"git>/dev/null push origin main"}}'
+  expect_block "${p}bash: 2>&1 then git push"                 pre_tool_bash.sh '{"tool_input":{"command":"2>&1 git push origin main"}}'
+  expect_block "${p}bash: &> redirection then rm -rf /"       pre_tool_bash.sh '{"tool_input":{"command":"&> /dev/null rm -rf /"}}'
+  expect_allow "${p}bash: npm test 2>&1 | tail -5"            pre_tool_bash.sh '{"tool_input":{"command":"npm test 2>&1 | tail -5"}}'
+  expect_allow "${p}bash: git status > tmp/s.txt"             pre_tool_bash.sh '{"tool_input":{"command":"git status > tmp/s.txt"}}'
+  expect_allow "${p}bash: env -u FOO npm test"                pre_tool_bash.sh '{"tool_input":{"command":"env -u FOO npm test"}}'
+  expect_allow "${p}bash: timeout 60 npm test"                pre_tool_bash.sh '{"tool_input":{"command":"timeout 60 npm test"}}'
   expect_allow "${p}bash: echo two dollar-paren substitutions" pre_tool_bash.sh '{"tool_input":{"command":"echo $(date) $(date)"}}'
   expect_allow "${p}bash: echo backtick date"                 pre_tool_bash.sh '{"tool_input":{"command":"echo `date`"}}'
   expect_allow "${p}bash: x=dollar-paren date && git status"  pre_tool_bash.sh '{"tool_input":{"command":"x=$(date) && git status"}}'

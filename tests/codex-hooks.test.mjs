@@ -90,6 +90,11 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'eval git push', 'command git push', 'rm -rf /{,} (brace expansion)', '{git,push} origin main',
       'echo {a..c} (sequence expansion)', 'mkdir -p src/{a,b} (the cost)', 'rm -rf ANSI-C quoted /',
       'locale-quoted git push',
+      // Codex review 20261125-171754 #1: wrapper option arguments and redirections.
+      'env -u NAME git -C . push', 'env -iu NAME git push (combined)', 'env -S split string',
+      'nice -n 5 git push', 'timeout -s KILL 10 git push', 'exec -a name git push',
+      'leading redirection then git push', 'glued redirection git>file push', '2>&1 then git push',
+      '&> redirection then rm -rf /',
       'node missing (HOOK_NODE not found)']) {
       assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
     }
@@ -98,7 +103,8 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'npm run build', 'quoted date substitution then git status', 'if-then npm test',
       'echo two dollar-paren substitutions', 'echo backtick date', 'x=dollar-paren date && git status',
       'single-quoted braces', 'find -exec with {}', 'braces inside a quoted node -e',
-      'ls ${HOME}/x (parameter braces)']) {
+      'ls ${HOME}/x (parameter braces)', 'npm test 2>&1 | tail -5', 'git status > tmp/s.txt',
+      'env -u FOO npm test', 'timeout 60 npm test']) {
       assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}bash: ${name}`), `missing smoke case: ${prefix}bash: ${name}`);
     }
     for (const name of ['write unicode-escaped .. traversal',
@@ -114,13 +120,16 @@ test('smoke-perms.sh: every .claude/ and .codex/ hook case passes', () => {
       'write .env::$DATA (NTFS stream)', 'write private.key::$DATA (NTFS stream)',
       // Links and junctions resolved on the filesystem (Codex review, round 3).
       'write through a link/junction (absolute)', 'relative path through a link/junction',
-      'new dirs under a link/junction', 'link/junction under the repo root']) {
+      'new dirs under a link/junction', 'link/junction under the repo root',
+      // Protected names on the resolved target (Codex review 20261125-171754 #2).
+      'write through a junction to .git', 'new file through a junction to .git', 'write a hard link to .env']) {
       assert.ok(r.stdout.includes(`PASS  (blocked) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
     }
     for (const name of ['write escaped Windows path with users dir', 'write my.gitignore (not a .git segment)',
       'write C:/proj/src/a.ts (drive colon only)', 'escaped quote decodes to an in-repo name',
       'decoy file_path outside tool_input is ignored', 'HOOK_NODE pointing at node',
-      'relative path resolves against the root', 'new dirs under a real dir in the root']) {
+      'relative path resolves against the root', 'new dirs under a real dir in the root',
+      'write an existing single-link file']) {
       assert.ok(r.stdout.includes(`PASS  (allowed) ${prefix}${name}`), `missing smoke case: ${prefix}${name}`);
     }
   }
