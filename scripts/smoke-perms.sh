@@ -261,5 +261,19 @@ containment_cases "codex: "
 expect_allow "codex: in-repo write, root from cwd"   pre_tool_write.sh '{"tool_input":{"file_path":"'"$PWD"'/src/a.ts","content":"x"}}' '-'
 expect_block "codex: escape, root from cwd"          pre_tool_write.sh '{"tool_input":{"file_path":"/outside/sessions/escape.txt","content":"x"}}' '-'
 
+# --- Wiring: the cases above run the hook scripts directly, so they prove the scripts work, not
+# that git runs them. The pre-push guard (scripts/githooks/pre-push, human-only push) only exists
+# if git is pointed at scripts/githooks. That is per-clone state: a fresh clone starts WITHOUT it,
+# and a guard that exists but is not wired must not pass a smoke run (as the harness's smoke
+# script checks its own wiring).
+echo ""
+hooks_path="$(git config --get core.hooksPath 2>/dev/null)"
+if [ "$hooks_path" = "scripts/githooks" ]; then
+  echo "PASS  (wired)   git core.hooksPath = scripts/githooks"
+else
+  echo "FAIL  (NOT wired) git core.hooksPath is '${hooks_path:-<unset>}', not scripts/githooks, so the pre-push guard never runs (fix: git config core.hooksPath scripts/githooks)"
+  fail=1
+fi
+
 echo ""
 if [ "$fail" = "0" ]; then echo "ALL SMOKE CHECKS PASSED — hooks are wired and fail-closed."; else echo "SMOKE CHECKS FAILED — DO NOT run unattended until fixed."; exit 1; fi
